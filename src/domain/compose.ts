@@ -1,0 +1,160 @@
+import type {
+  CycleConfig,
+  DayKey,
+  ExerciseDef,
+  ExerciseResistanceState,
+  LoadMode,
+  Prescription,
+  RepUnit,
+  ResistanceTier,
+  TechniqueKind,
+  TierRules,
+  Week,
+} from '../types/models';
+
+export interface ComposedExerciseTarget {
+  exerciseId: string;
+  displayName: string;
+  sets: number;
+  targetReps: number;
+  tempo: string;
+  restSec: number;
+  weightKg?: number;
+  tier: ResistanceTier;
+  loadMode: LoadMode;
+  repUnit: RepUnit;
+  technique?: TechniqueKind;
+  cues: [string, string, string];
+  deload: boolean;
+  toFailure: boolean;
+}
+
+export function parseTempo(tempo: string): [number, number, number] {
+  const parts = tempo.split('-').map((n) => Number.parseInt(n, 10));
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n) || n < 0)) {
+    return [2, 0, 1];
+  }
+  return [parts[0], parts[1], parts[2]];
+}
+
+/**
+ * 比较两个节奏谁更慢（更难）：先比三段总秒数，再比离心（第一段）秒数。
+ * 返回 > 0 表示 a 更慢；< 0 表示 b 更慢；0 表示相等。
+ */
+export function compareTempo(a: string, b: string): number {
+  const [ae, ap, ac] = parseTempo(a);
+  const [be, bp, bc] = parseTempo(b);
+  const sumDiff = ae + ap + ac - (be + bp + bc);
+  if (sumDiff !== 0) return sumDiff;
+  return ae - be;
+}
+
+export function pickSlowerTempo(a: string, b: string): string {
+  return compareTempo(a, b) >= 0 ? a : b;
+}
+
+export function isDeloadSession(
+  cycle: Pick<CycleConfig, 'deloadSessions'>,
+  week: Week,
+  day: DayKey,
+): boolean {
+  return cycle.deloadSessions.some((s) => s.week === week && s.day === day);
+}
+
+/**
+ * 等级 × 波浪表纯函数合成规则（见 DESIGN.md 3.5）：
+ * - 减载课忽略等级：2-0-1、波浪表组次与 90s 组休、保持 L1 基础形态，不加 repBonus，不叠特殊技术。
+ * - 非减载课：节奏取波浪表与等级节奏中更慢者；组休取更短者；L3 技术仅在 L3 叠加，L4 切变式时不叠加 L3 技术。
+ */
+export function composeExerciseTarget(
+  prescription: Prescription,
+  exercise: ExerciseDef,
+  resistance: Pick<ExerciseResistanceState, 'tier' | 'weightKg' | 'repBonus'> | undefined,
+  tierRules: Pick<TierRules, 'tempo' | 'restCapSec'>,
+  deload: boolean,
+): ComposedExerciseTarget {
+  const maxTier: ResistanceTier = exercise.maxTier ?? 4;
+  const rawTier: ResistanceTier = resistance?.tier ?? 1;
+  const effectiveTier: ResistanceTier = Math.min(rawTier, maxTier) as ResistanceTier;
+  const baseReps = prescription.reps ?? 10;
+
+  if (deload) {
+    const l1Override = exercise.tierOverrides?.[1];
+    const usesWeight =
+      exercise.kind === 'dumbbell' || l1Override?.allowWeight === true;
+    return {
+      exerciseId: exercise.id,
+      displayName: l1Override?.name ?? exercise.name,
+      sets: prescription.sets,
+      targetReps: baseReps,
+      tempo: '2-0-1',
+      restSec: Math.max(prescription.restSec, 90),
+      weightKg: usesWeight ? resistance?.weightKg : undefined,
+      tier: 1,
+      loadMode: l1Override?.loadMode ?? exercise.loadMode,
+      repUnit: l1Override?.repUnit ?? exercise.repUnit ?? 'total',
+      technique: undefined,
+      cues: l1Override?.cues ?? exercise.cues,
+      deload: true,
+      toFailure: Boolean(exercise.toFailure),
+    };
+  }
+
+  const tierOverride = exercise.tierOverrides?.[effectiveTier];
+  const waveTempo = prescription.tempo ?? '2-0-1';
+  const tierTempo = tierRules.tempo[effectiveTier] ?? '2-0-1';
+  const finalTempo = pickSlowerTempo(waveTempo, tierTempo);
+
+  const restCap = tierRules.restCapSec[effectiveTier];
+  const finalRestSec =
+    restCap !== undefined ? Math.min(prescription.restSec, restCap) : prescription.restSec;
+
+  // L3 技术仅在 L3 叠加，L4 切变式时不继承 L3 技术
+  const technique: TechniqueKind | undefined =
+    effectiveTier === 3 ? tierOverride?.technique : undefined;
+
+  const usesWeight =
+    exercise.kind === 'dumbbell' || tierOverride?.allowWeight === true;
+  const repBonus = resistance?.repBonus ?? 0;
+
+  return {
+    exerciseId: exercise.id,
+    displayName: tierOverride?.name ?? exercise.name,
+    sets: prescription.sets,
+    targetReps: baseReps + repBonus,
+    tempo: finalTempo,
+    restSec: finalRestSec,
+    weightKg: usesWeight ? resistance?.weightKg : undefined,
+    tier: effectiveTier,
+    loadMode: tierOverride?.loadMode ?? exercise.loadMode,
+    repUnit: tierOverride?.repUnit ?? exercise.repUnit ?? 'total',
+    technique,
+    cues: tierOverride?.cues ?? exercise.cues,
+    deload: false,
+    toFailure: Boolean(exercise.toFailure),
+  };
+}
+
+/**
+ * 将目标重量（如热身 50% 目标重）匹配到器械档位列表中最接近的档位。
+ * 距离相同时优先取较轻档位（热身更安全）。
+ */
+export function snapWeightToStep(targetKg: number, stepsKg: number[]): number | undefined {
+  if (stepsKg.length === 0) return undefined;
+  const sorted = [...stepsKg].sort((a, b) => a - b);
+  let best = sorted[0];
+  let bestDist = Math.abs(sorted[0] - targetKg);
+  for (let i = 1; i < sorted.length; i++) {
+    const dist = Math.abs(sorted[i] - targetKg);
+    if (dist < bestDist) {
+      best = sorted[i];
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+export function getNextWeightStep(currentKg: number, stepsKg: number[]): number | undefined {
+  const sorted = [...stepsKg].sort((a, b) => a - b);
+  return sorted.find((s) => s > currentKg);
+}

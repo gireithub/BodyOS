@@ -1,0 +1,21 @@
+node_modules
+dist
+dist-ssr
+*.local
+.DS_Store
+coverage
+.vitest
+
+# 个人隐私与本地数据文件（严禁推送到公开仓库）
+docs/DESIGN.md
+bodyos-backup*.json
+state.json
+plans.json
+logs/
+backups/
+.env
+.env.*
+.pat
+*.token
+*pat*.txt
+*token*.txt

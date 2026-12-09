@@ -1,0 +1,217 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Award, ChevronLeft } from 'lucide-react';
+import { EXERCISE_MAP } from '../catalog/exercises';
+import { deriveQueueState } from '../domain/queue';
+import { computeCycleSettlement } from '../domain/settlement';
+import { navigateTo } from '../router';
+import { useAppStore } from '../stores/useAppStore';
+import type { ResistanceTier, SettlementDecision } from '../types/models';
+
+export function SettlementPage() {
+  const { plans, state, workouts, queueEvents, settlements, submitCycleSettlement } = useAppStore();
+
+  const queueState = useMemo(() => {
+    if (!plans) return null;
+    return deriveQueueState(plans.cycle, workouts, queueEvents, settlements);
+  }, [plans, workouts, queueEvents, settlements]);
+
+  const cycleNum =
+    queueState?.status === 'pending_settlement'
+      ? queueState.cycle
+      : queueState?.session.cycle ?? 1;
+
+  const initialDecisions = useMemo(() => {
+    if (!plans || !state) return [];
+    return computeCycleSettlement(cycleNum, plans, state, EXERCISE_MAP, workouts);
+  }, [cycleNum, plans, state, workouts]);
+
+  const [decisions, setDecisions] = useState<SettlementDecision[]>(initialDecisions);
+
+  useEffect(() => {
+    setDecisions(initialDecisions);
+  }, [initialDecisions]);
+
+  if (!plans || !state) return null;
+
+  const stepsKg = [...state.equipment.dumbbellStepsKg].sort((a, b) => a - b);
+
+  const patchDecision = (
+    idx: number,
+    patch: Partial<SettlementDecision['to']>,
+  ) => {
+    setDecisions((prev) =>
+      prev.map((d, i) =>
+        i === idx
+          ? {
+              ...d,
+              to: { ...d.to, ...patch },
+              overridden: true,
+            }
+          : d,
+      ),
+    );
+  };
+
+  return (
+    <div className="flex h-full flex-col bg-[var(--bg-page)]">
+      <header className="shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3">
+        <div className="mx-auto flex max-w-2xl items-center justify-between">
+          <button
+            type="button"
+            onClick={() => navigateTo('today')}
+            className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)]"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            返回
+          </button>
+          <div className="flex items-center gap-1.5 font-extrabold">
+            <Award className="h-5 w-5 text-[var(--accent)]" />
+            <span>第 {cycleNum} 周期结算</span>
+          </div>
+          <span className="w-10" />
+        </div>
+      </header>
+
+      <div className="flex-1 overflow-y-auto px-4 py-4 pb-24">
+        <div className="mx-auto max-w-2xl space-y-3">
+          <p className="text-xs text-[var(--text-secondary)]">
+            以下推荐基于本周期非减载课次的重量与次数达标率（≥90%）及峰值周表现自动计算；可逐项手动覆写，确认后自动开启第{' '}
+            {cycleNum + 1} 周期 W1·D1。
+          </p>
+
+          {decisions.map((d, idx) => {
+            const ex = EXERCISE_MAP[d.exerciseId] ?? plans.customExercises[d.exerciseId];
+            const maxTier = ex?.maxTier ?? 4;
+            const tiers: ResistanceTier[] = ([1, 2, 3, 4] as const).filter((t) => t <= maxTier);
+            const usesWeight =
+              ex?.kind === 'dumbbell' || ex?.tierOverrides?.[d.to.tier]?.allowWeight === true;
+            const changed =
+              d.from.tier !== d.to.tier ||
+              d.from.weightKg !== d.to.weightKg ||
+              d.from.repBonus !== d.to.repBonus;
+
+            return (
+              <div
+                key={d.exerciseId}
+                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-bold">{ex?.name ?? d.exerciseId}</div>
+                    <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+                      <span className="rounded bg-[var(--bg-card-elevated)] px-2 py-0.5 text-[var(--text-secondary)]">
+                        完成率 {Math.round(d.passRate * 100)}%
+                      </span>
+                      <span
+                        className={`rounded px-2 py-0.5 ${
+                          d.peakOk
+                            ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
+                            : 'bg-zinc-500/15 text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {d.peakOk ? '峰值周达标' : '峰值周未达标'}
+                      </span>
+                      {d.manuallyAdjusted && (
+                        <span className="rounded bg-amber-500/15 px-2 py-0.5 text-amber-300">
+                          本周期已手动调整，默认维持
+                        </span>
+                      )}
+                      {d.overridden && (
+                        <span className="rounded bg-sky-500/15 px-2 py-0.5 text-sky-300">
+                          已手动覆写
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <span
+                    className={`shrink-0 rounded-xl px-2.5 py-1 text-xs font-bold ${
+                      changed
+                        ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
+                        : 'bg-[var(--bg-card-elevated)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    L{d.from.tier}
+                    {d.from.weightKg !== undefined ? `·${d.from.weightKg}kg` : ''} → L{d.to.tier}
+                    {d.to.weightKg !== undefined ? `·${d.to.weightKg}kg` : ''}
+                    {d.to.repBonus > 0 ? ` (+${d.to.repBonus}次)` : ''}
+                  </span>
+                </div>
+
+                {/* 手动覆写控件 */}
+                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-3 text-xs">
+                  <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-0.5">
+                    {tiers.map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => patchDecision(idx, { tier: t })}
+                        className={`rounded-lg px-2.5 py-1 font-bold ${
+                          d.to.tier === t
+                            ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                            : 'text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        L{t}
+                      </button>
+                    ))}
+                  </div>
+
+                  {usesWeight && (
+                    <select
+                      aria-label={`${ex?.name ?? d.exerciseId} 下周期重量`}
+                      value={d.to.weightKg ?? stepsKg[0]}
+                      onChange={(e) =>
+                        patchDecision(idx, { weightKg: Number.parseFloat(e.target.value) })
+                      }
+                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-1 font-bold"
+                    >
+                      {stepsKg.map((s) => (
+                        <option key={s} value={s}>
+                          {s} kg
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1">
+                    <span className="text-[var(--text-secondary)]">附加次数</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        patchDecision(idx, { repBonus: Math.max(0, d.to.repBonus - 2) })
+                      }
+                      className="px-1.5 font-bold"
+                    >
+                      -2
+                    </button>
+                    <span className="font-mono font-bold">+{d.to.repBonus}</span>
+                    <button
+                      type="button"
+                      onClick={() => patchDecision(idx, { repBonus: d.to.repBonus + 2 })}
+                      className="px-1.5 font-bold"
+                    >
+                      +2
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="pb-safe shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 pt-3">
+        <div className="mx-auto max-w-2xl pb-3">
+          <button
+            type="button"
+            onClick={() => void submitCycleSettlement(cycleNum, decisions)}
+            className="w-full rounded-2xl bg-[var(--accent)] py-4 text-base font-extrabold text-[var(--accent-fg)]"
+          >
+            确认结算并开启第 {cycleNum + 1} 周期
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

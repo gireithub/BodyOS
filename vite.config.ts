@@ -109,7 +109,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,jpg,webp}'],
+        cleanupOutdatedCaches: true,
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        globIgnores: ['exercises/**'],
         runtimeCaching: [
           {
             urlPattern: /\/version\.json(?:\?.*)?$/i,
@@ -118,6 +120,20 @@ export default defineConfig({
           {
             urlPattern: /^https:\/\/api\.github\.com\/.*/i,
             handler: 'NetworkOnly',
+          },
+          {
+            urlPattern: ({ url }) => /\/exercises\/.+\.(?:jpg|jpeg|png|webp)$/i.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'bodyos-exercise-images',
+              expiration: {
+                maxEntries: 120,
+                maxAgeSeconds: 60 * 60 * 24 * 60,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
           },
         ],
       },

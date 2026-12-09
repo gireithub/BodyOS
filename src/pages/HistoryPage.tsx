@@ -32,7 +32,7 @@ export function HistoryPage() {
     .slice(0, 10);
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-4">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 pt-1.5 pb-3">
       <header>
         <h1 className="text-2xl font-extrabold tracking-tight">记录</h1>
         <p className="text-xs text-[var(--text-secondary)]">

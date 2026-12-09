@@ -62,10 +62,6 @@ export function App() {
 
   return (
     <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--bg-page)] text-[var(--text-primary)]">
-      <div
-        aria-hidden="true"
-        className="status-bar-frost pointer-events-none absolute inset-x-0 top-0 z-40"
-      />
       <main
         className={
           showTabChrome

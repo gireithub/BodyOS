@@ -590,6 +590,130 @@ export async function getStorageEstimate(): Promise<{
   }
 }
 
+export const EXERCISE_IMAGE_CACHE_NAME = 'bodyos-exercise-images';
+
+const EXERCISE_IMAGE_PATH_RE = /(?:^|\/)exercises\/.+\.(?:jpg|jpeg|png|webp)$/i;
+
+export function isExerciseImageUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url, 'http://localhost');
+    return EXERCISE_IMAGE_PATH_RE.test(parsed.pathname);
+  } catch {
+    return EXERCISE_IMAGE_PATH_RE.test(url.split('?')[0] ?? url);
+  }
+}
+
+export interface CacheBucketStat {
+  bytes: number;
+  entries: number;
+}
+
+export interface OfflineCacheBreakdown {
+  supported: boolean;
+  exerciseImages: CacheBucketStat;
+  appShell: CacheBucketStat;
+}
+
+async function measureResponseBytes(response: Response): Promise<number> {
+  const header = response.headers?.get('content-length');
+  if (header !== null && header !== undefined && header.trim() !== '') {
+    const parsed = Number.parseInt(header, 10);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      return parsed;
+    }
+  }
+  try {
+    const blob = await response.clone().blob();
+    return Number.isFinite(blob.size) && blob.size >= 0 ? blob.size : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function resolveCacheStorage(cacheStorage?: CacheStorage): CacheStorage | undefined {
+  if (cacheStorage) return cacheStorage;
+  if (typeof window !== 'undefined' && 'caches' in window) {
+    return window.caches;
+  }
+  return undefined;
+}
+
+/**
+ * 直接遍历 Cache Storage 精确统计「动作图库缓存」与「应用核心离线壳」占用，
+ * 不依赖 navigator.storage.estimate()，避免 iOS WebKit SQLite WAL/配额对齐导致的统计漂移。
+ */
+export async function getOfflineCacheBreakdown(
+  cacheStorage?: CacheStorage,
+): Promise<OfflineCacheBreakdown> {
+  const cachesApi = resolveCacheStorage(cacheStorage);
+  if (!cachesApi) {
+    return {
+      supported: false,
+      exerciseImages: { bytes: 0, entries: 0 },
+      appShell: { bytes: 0, entries: 0 },
+    };
+  }
+  const exerciseImages: CacheBucketStat = { bytes: 0, entries: 0 };
+  const appShell: CacheBucketStat = { bytes: 0, entries: 0 };
+  try {
+    const names = await cachesApi.keys();
+    for (const name of names) {
+      const cache = await cachesApi.open(name);
+      const requests = await cache.keys();
+      for (const req of requests) {
+        const resp = await cache.match(req);
+        const bytes = resp ? await measureResponseBytes(resp) : 0;
+        if (name === EXERCISE_IMAGE_CACHE_NAME || isExerciseImageUrl(req.url)) {
+          exerciseImages.bytes += bytes;
+          exerciseImages.entries += 1;
+        } else {
+          appShell.bytes += bytes;
+          appShell.entries += 1;
+        }
+      }
+    }
+    return { supported: true, exerciseImages, appShell };
+  } catch {
+    return { supported: false, exerciseImages, appShell };
+  }
+}
+
+/**
+ * 仅清理动作图库缓存（包含按需缓存桶及旧版预缓存中残留的 /exercises/*.jpg），
+ * 严禁触碰 IndexedDB 个人数据，也不注销 Service Worker 或重载页面。
+ */
+export async function clearExerciseImageCache(
+  cacheStorage?: CacheStorage,
+): Promise<{ deletedEntries: number }> {
+  const cachesApi = resolveCacheStorage(cacheStorage);
+  if (!cachesApi) return { deletedEntries: 0 };
+
+  let deletedEntries = 0;
+  try {
+    const names = await cachesApi.keys();
+    for (const name of names) {
+      if (name === EXERCISE_IMAGE_CACHE_NAME) {
+        const cache = await cachesApi.open(name);
+        const keys = await cache.keys();
+        deletedEntries += keys.length;
+        await cachesApi.delete(name);
+        continue;
+      }
+      const cache = await cachesApi.open(name);
+      const keys = await cache.keys();
+      for (const req of keys) {
+        if (isExerciseImageUrl(req.url)) {
+          const removed = await cache.delete(req);
+          if (removed) deletedEntries += 1;
+        }
+      }
+    }
+  } catch {
+    // ignore cache clear errors
+  }
+  return { deletedEntries };
+}
+
 export async function getOfflineCacheEntryCount(): Promise<number | undefined> {
   if (typeof window === 'undefined' || !('caches' in window)) {
     return undefined;

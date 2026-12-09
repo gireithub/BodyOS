@@ -109,7 +109,7 @@ export function TodayPage() {
   const weeks = Array.from({ length: plans.cycle.weeks }, (_, i) => i + 1);
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-4">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 pt-1.5 pb-3">
       <header className="flex items-baseline justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight">今日</h1>
@@ -453,6 +453,109 @@ export function TodayPage() {
         </section>
       </div>
 
+      {/* 其他自定义康复模块卡片 */}
+      {(() => {
+        const extraRehabMods = Object.values(plans.rehabModules).filter(
+          (m) =>
+            !m.deletedAt &&
+            m.id !== 'right-ankle' &&
+            m.id !== 'core-back' &&
+            state.rehabStates[m.id]?.enabled !== false,
+        );
+        if (extraRehabMods.length === 0) return null;
+        return (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {extraRehabMods.map((mod) => {
+              const rState = state.rehabStates[mod.id] ?? {
+                enabled: true,
+                stage: mod.stages[0]?.stage ?? 1,
+                useResistanceBand: false,
+              };
+              const draft = activeSessions.find((d) => d.slot === `rehab:${mod.id}`);
+              const streak =
+                mod.schedule.type === 'daily'
+                  ? computeRehabStreak(mod.id, today, rehabLogs)
+                  : null;
+              const weeklyProg =
+                mod.schedule.type === 'weekly'
+                  ? computeWeeklyRehabProgress(mod.id, today, rehabLogs, workouts, plans)
+                  : null;
+              const doneToday = rehabLogs.some(
+                (r) => !r.deletedAt && r.moduleId === mod.id && r.date === today,
+              );
+              return (
+                <section
+                  key={mod.id}
+                  className="flex flex-col justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="h-5 w-5 text-[var(--accent)]" />
+                        <h2 className="font-bold">{mod.name}</h2>
+                      </div>
+                      <span className="text-xs font-bold text-[var(--accent)]">
+                        {mod.schedule.type === 'weekly' && weeklyProg
+                          ? `${weeklyProg.count}/${weeklyProg.target}`
+                          : `阶段 ${rState.stage}${streak ? ` · 连续 ${streak} 天` : ''}`}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {draft ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => resumeRehab(mod.id)}
+                          className="flex-1 rounded-xl bg-[var(--accent)] py-2 text-xs font-extrabold text-[var(--accent-fg)]"
+                        >
+                          继续{mod.name}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void discardRehabDraft(`rehab:${mod.id}`)}
+                          className="shrink-0 whitespace-nowrap rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-2 text-xs font-medium text-red-500 hover:border-red-500/40 hover:bg-red-500/10 dark:text-red-400"
+                        >
+                          放弃草稿
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void startRehab(mod.id, 'daily')}
+                          className="flex-1 rounded-xl bg-[var(--bg-card-elevated)] py-2 text-xs font-bold"
+                        >
+                          {doneToday ? '今日已完成 · 再练一次' : `开始${mod.name}`}
+                        </button>
+                        {mod.quickItems && mod.quickItems.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => void startRehab(mod.id, 'core_quick')}
+                            className="rounded-xl border border-[var(--border-subtle)] px-2.5 py-2 text-xs text-[var(--text-secondary)]"
+                          >
+                            快捷版
+                          </button>
+                        )}
+                        {mod.minimalItems && mod.minimalItems.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => void startRehab(mod.id, 'minimal')}
+                            className="rounded-xl border border-[var(--border-subtle)] px-2.5 py-2 text-xs text-[var(--text-secondary)]"
+                          >
+                            2 分钟保底
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        );
+      })()}
+
       {/* 10 秒两段式每日微日志 */}
       <CheckInCard />
 
@@ -541,7 +644,7 @@ export function TodayPage() {
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+4.25rem)] z-30 flex justify-center px-4"
+          className="pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom,0px)-12px,4px)+3.5rem)] z-30 flex justify-center px-4"
         >
           <div className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card-elevated)]/95 px-4 py-3 text-xs shadow-2xl backdrop-blur">
             <span className="min-w-0 truncate text-[var(--text-primary)]">

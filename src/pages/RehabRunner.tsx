@@ -307,7 +307,7 @@ export function RehabRunner({ acute = false }: RehabRunnerProps) {
       )}
 
       {/* 顶部栏 */}
-      <header className="pt-safe-header shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 pb-2.5">
+      <header className="pt-safe-header shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 pb-2">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
           <button
             type="button"
@@ -352,7 +352,7 @@ export function RehabRunner({ acute = false }: RehabRunnerProps) {
         </div>
       </header>
 
-      <div className="pb-safe-scroll-md flex-1 overflow-y-auto overscroll-y-contain px-4 pt-4">
+      <div className="pb-safe-scroll-md flex-1 overflow-y-auto overscroll-y-contain px-4 pt-2.5">
         <div className="mx-auto max-w-2xl space-y-4">
           {/* 步骤切换胶囊 */}
           <div className="flex gap-2 overflow-x-auto pb-1">

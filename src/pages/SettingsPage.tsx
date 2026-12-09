@@ -21,10 +21,10 @@ import { DEFAULT_DUMBBELL_STEPS_KG } from '../catalog/defaultPlans';
 import { usePwaUpdater } from '../pwa/usePwaUpdater';
 import { formatVersionLabel } from '../pwa/version';
 import {
+  clearExerciseImageCache,
   clearOfflineResourceCaches,
   db,
-  getOfflineCacheEntryCount,
-  getStorageEstimate,
+  getOfflineCacheBreakdown,
 } from '../storage/db';
 import { useAppStore } from '../stores/useAppStore';
 import { exportFullBackup, importBackupMerge } from '../sync/backup';
@@ -82,16 +82,21 @@ export function SettingsPage() {
   } = usePwaUpdater();
 
   const [toast, setToast] = useState('');
+  const toastTimerRef = useRef<number | null>(null);
   const [diagOpen, setDiagOpen] = useState(false);
   const [diagLoading, setDiagLoading] = useState(false);
   const [retryingPersist, setRetryingPersist] = useState(false);
+  const [clearingImageCache, setClearingImageCache] = useState(false);
+  const [showAdvancedRepair, setShowAdvancedRepair] = useState(false);
   const [confirmClearCache, setConfirmClearCache] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
   const [storageDiag, setStorageDiag] = useState<{
-    totalBytes?: number;
     personalBytes?: number;
-    offlineCacheBytes?: number;
-    cacheEntries?: number;
+    exerciseImageBytes?: number;
+    exerciseImageEntries?: number;
+    appShellBytes?: number;
+    appShellEntries?: number;
+    cacheSupported?: boolean;
   }>({});
 
   // GitHub 表单状态
@@ -110,20 +115,18 @@ export function SettingsPage() {
   const refreshStorageDiag = useCallback(async () => {
     setDiagLoading(true);
     try {
-      const [est, backupJson, cacheEntries] = await Promise.all([
-        getStorageEstimate(),
+      const [backupJson, cacheBreakdown] = await Promise.all([
         exportFullBackup(db),
-        getOfflineCacheEntryCount(),
+        getOfflineCacheBreakdown(),
       ]);
       const personalBytes = new TextEncoder().encode(backupJson).length;
-      const totalBytes = est.usageBytes;
-      const offlineCacheBytes =
-        totalBytes !== undefined ? Math.max(0, totalBytes - personalBytes) : undefined;
       setStorageDiag({
-        totalBytes,
         personalBytes,
-        offlineCacheBytes,
-        cacheEntries,
+        exerciseImageBytes: cacheBreakdown.exerciseImages.bytes,
+        exerciseImageEntries: cacheBreakdown.exerciseImages.entries,
+        appShellBytes: cacheBreakdown.appShell.bytes,
+        appShellEntries: cacheBreakdown.appShell.entries,
+        cacheSupported: cacheBreakdown.supported,
       });
     } finally {
       setDiagLoading(false);
@@ -152,9 +155,23 @@ export function SettingsPage() {
     }
   }, [state?.equipment.updatedAt]);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
   const showToast = (msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast(''), 2500);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast('');
+      toastTimerRef.current = null;
+    }, 2500);
   };
 
   const handleSaveGithub = async () => {
@@ -223,7 +240,7 @@ export function SettingsPage() {
   const metronomeDefault = state?.syncedPrefs.metronomeDefault ?? false;
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-4">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 pt-1.5 pb-3">
       <header className="flex items-baseline justify-between gap-2">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight">设置</h1>
@@ -231,12 +248,6 @@ export function SettingsPage() {
             离线优先 · GitHub 私有仓 CRDT 多端同步
           </p>
         </div>
-        {toast && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)]/15 px-3 py-1 text-xs font-bold text-[var(--accent)]">
-            <Check className="h-3.5 w-3.5" />
-            {toast}
-          </span>
-        )}
       </header>
 
       {/* GitHub 私有数据仓同步 */}
@@ -548,6 +559,8 @@ export function SettingsPage() {
       {(() => {
         const isStandalone = isRunningStandalone();
         const cloudProtected = Boolean(githubConfig?.enabled);
+        const showRetryPersistButton =
+          storageSupported && !storagePersisted && !(isStandalone && cloudProtected);
 
         const persistBadge = storagePersisted
           ? {
@@ -591,6 +604,7 @@ export function SettingsPage() {
               type="button"
               onClick={() => {
                 setDiagOpen((v) => !v);
+                setShowAdvancedRepair(false);
                 setConfirmClearCache(false);
               }}
               aria-expanded={diagOpen}
@@ -740,8 +754,8 @@ export function SettingsPage() {
                   <div className="mb-2 font-semibold text-[var(--text-primary)]">本地空间明细</div>
                   <dl className="space-y-1.5">
                     <div className="flex justify-between gap-2">
-                      <dt className="text-[var(--text-secondary)]">个人训练与配置数据（IndexedDB）</dt>
-                      <dd className="font-mono font-semibold text-[var(--text-primary)]">
+                      <dt className="text-[var(--text-secondary)]">个人训练与配置数据（必要，不清理）</dt>
+                      <dd className="shrink-0 font-mono font-semibold text-[var(--text-primary)]">
                         {diagLoading && storageDiag.personalBytes === undefined
                           ? '计算中…'
                           : storageDiag.personalBytes !== undefined
@@ -750,29 +764,27 @@ export function SettingsPage() {
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className="text-[var(--text-secondary)]">离线动作图库与页面缓存（PWA）</dt>
-                      <dd className="font-mono font-semibold text-[var(--text-primary)]">
-                        {diagLoading && storageDiag.offlineCacheBytes === undefined
+                      <dt className="text-[var(--text-secondary)]">动作图库缓存（按需缓存，可清理）</dt>
+                      <dd className="shrink-0 font-mono font-semibold text-[var(--text-primary)]">
+                        {diagLoading && storageDiag.exerciseImageBytes === undefined
                           ? '计算中…'
-                          : storageDiag.offlineCacheBytes !== undefined
-                            ? `约 ${formatBytes(storageDiag.offlineCacheBytes)}${
-                                storageDiag.cacheEntries !== undefined
-                                  ? `（${storageDiag.cacheEntries} 项）`
-                                  : ''
-                              }`
-                            : storageDiag.cacheEntries !== undefined
-                              ? `${storageDiag.cacheEntries} 项缓存`
+                          : storageDiag.cacheSupported === false
+                            ? '不支持'
+                            : storageDiag.exerciseImageBytes !== undefined
+                              ? `${formatBytes(storageDiag.exerciseImageBytes)}（${storageDiag.exerciseImageEntries ?? 0} 张）`
                               : '—'}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2 border-t border-[var(--border-subtle)] pt-1.5">
-                      <dt className="text-[var(--text-secondary)]">浏览器总占用估算</dt>
-                      <dd className="font-mono font-bold text-[var(--text-primary)]">
-                        {diagLoading && storageDiag.totalBytes === undefined
+                      <dt className="text-[var(--text-secondary)]">应用核心离线壳（PWA）</dt>
+                      <dd className="shrink-0 font-mono font-semibold text-[var(--text-primary)]">
+                        {diagLoading && storageDiag.appShellBytes === undefined
                           ? '计算中…'
-                          : storageDiag.totalBytes !== undefined
-                            ? formatBytes(storageDiag.totalBytes)
-                            : '浏览器未提供'}
+                          : storageDiag.cacheSupported === false
+                            ? '不支持'
+                            : storageDiag.appShellBytes !== undefined
+                              ? `${formatBytes(storageDiag.appShellBytes)}（${storageDiag.appShellEntries ?? 0} 项）`
+                              : '—'}
                       </dd>
                     </div>
                   </dl>
@@ -782,24 +794,30 @@ export function SettingsPage() {
                 <div className="flex flex-wrap gap-2 pt-1">
                   <button
                     type="button"
-                    disabled={retryingPersist || !storageSupported}
+                    disabled={
+                      clearingImageCache ||
+                      diagLoading ||
+                      storageDiag.cacheSupported === false ||
+                      (storageDiag.exerciseImageEntries ?? 0) === 0
+                    }
                     onClick={async () => {
-                      setRetryingPersist(true);
+                      setClearingImageCache(true);
                       try {
-                        const res = await retryStoragePersistence();
-                        if (res.persisted) {
-                          showToast('已授予系统持久化存储保护');
-                        } else {
-                          showToast('系统仍未授予（iOS/Safari 常静默忽略，主屏与云同步已兜底）');
-                        }
+                        const { deletedEntries } = await clearExerciseImageCache();
+                        await refreshStorageDiag();
+                        showToast(
+                          deletedEntries > 0
+                            ? `已清理 ${deletedEntries} 张动作图库缓存，个人数据不受影响`
+                            : '当前没有可清理的动作图库缓存',
+                        );
                       } finally {
-                        setRetryingPersist(false);
+                        setClearingImageCache(false);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-elevated)] px-3 py-2 font-bold disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-elevated)] px-3 py-2 font-bold text-[var(--text-primary)] disabled:opacity-50"
                   >
-                    <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
-                    <span>{retryingPersist ? '申请中…' : '重新申请持久化'}</span>
+                    <Trash2 className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    <span>{clearingImageCache ? '清理中…' : '清理动作图库缓存'}</span>
                   </button>
 
                   <button
@@ -815,51 +833,96 @@ export function SettingsPage() {
                     <span>刷新统计</span>
                   </button>
 
-                  {!confirmClearCache ? (
+                  {showRetryPersistButton && (
                     <button
                       type="button"
-                      onClick={() => {
-                        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-                          showToast('当前处于离线状态，请联网后再清理离线缓存');
-                          return;
+                      disabled={retryingPersist}
+                      onClick={async () => {
+                        setRetryingPersist(true);
+                        try {
+                          const res = await retryStoragePersistence();
+                          if (res.persisted) {
+                            showToast('已授予系统持久化存储保护');
+                          } else {
+                            showToast('系统仍未授予（iOS/Safari 常静默忽略，建议开启云同步兜底）');
+                          }
+                        } finally {
+                          setRetryingPersist(false);
                         }
-                        setConfirmClearCache(true);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/35 px-3 py-2 font-bold text-red-300 hover:bg-red-500/10"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-elevated)] px-3 py-2 font-bold disabled:opacity-50"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>清理离线资源缓存并重载</span>
+                      <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
+                      <span>{retryingPersist ? '申请中…' : '重新申请持久化'}</span>
                     </button>
-                  ) : (
-                    <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2">
-                      <span className="text-[11px] text-red-200">
-                        仅清理动作图库与页面缓存并重新拉取，绝不删除本地训练记录、进行中草稿与 PAT。
-                      </span>
-                      <div className="flex gap-1.5">
+                  )}
+                </div>
+
+                {/* 次级故障修复折叠区 */}
+                <div className="border-t border-[var(--border-subtle)] pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAdvancedRepair((v) => !v);
+                      setConfirmClearCache(false);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  >
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${showAdvancedRepair ? 'rotate-180' : ''}`}
+                    />
+                    <span>故障修复：重建应用离线缓存</span>
+                  </button>
+
+                  {showAdvancedRepair && (
+                    <div className="mt-2">
+                      {!confirmClearCache ? (
                         <button
                           type="button"
-                          disabled={clearingCache}
-                          onClick={async () => {
-                            setClearingCache(true);
-                            try {
-                              await clearOfflineResourceCaches();
-                              window.location.reload();
-                            } finally {
-                              setClearingCache(false);
+                          onClick={() => {
+                            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                              showToast('当前处于离线状态，请联网后再重建应用缓存');
+                              return;
                             }
+                            setConfirmClearCache(true);
                           }}
-                          className="rounded-lg bg-red-500 px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/35 px-3 py-2 font-bold text-red-300 hover:bg-red-500/10"
                         >
-                          {clearingCache ? '清理中…' : '确认清理并重载'}
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>重建应用缓存并重载</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmClearCache(false)}
-                          className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)]"
-                        >
-                          取消
-                        </button>
-                      </div>
+                      ) : (
+                        <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2">
+                          <span className="text-[11px] text-red-200">
+                            将清空应用离线壳与图库缓存并重新拉取，绝不删除本地训练记录、进行中草稿与 PAT。
+                          </span>
+                          <div className="flex gap-1.5">
+                            <button
+                              type="button"
+                              disabled={clearingCache}
+                              onClick={async () => {
+                                setClearingCache(true);
+                                try {
+                                  await clearOfflineResourceCaches();
+                                  window.location.reload();
+                                } finally {
+                                  setClearingCache(false);
+                                }
+                              }}
+                              className="rounded-lg bg-red-500 px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-50"
+                            >
+                              {clearingCache ? '重建中…' : '确认重建并重载'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmClearCache(false)}
+                              className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)]"
+                            >
+                              取消
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -868,6 +931,20 @@ export function SettingsPage() {
           </section>
         );
       })()}
+
+      {/* 全局吸底悬浮 Toast（滚到任何位置都清晰可见） */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom,0px)-12px,4px)+3.5rem)] z-40 flex justify-center px-4"
+        >
+          <div className="pointer-events-auto inline-flex max-w-md items-center gap-1.5 rounded-2xl border border-[var(--accent)]/40 bg-[var(--bg-card-elevated)]/95 px-4 py-2.5 text-xs font-bold text-[var(--text-primary)] shadow-2xl backdrop-blur">
+            <Check className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+            <span>{toast}</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

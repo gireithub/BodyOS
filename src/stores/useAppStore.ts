@@ -193,6 +193,7 @@ interface AppStoreState {
   initRemoteRepo: () => Promise<SyncRunResult>;
   scheduleDebouncedSync: () => void;
   savePlansFromJson: (rawJson: string) => Promise<{ changedCount: number }>;
+  commitPlansUpdate: (updater: (prev: PlansFileV3) => PlansFileV3) => Promise<{ changedCount: number }>;
   resetPlansToDefault: () => Promise<void>;
   updateEquipment: (
     equipment: Omit<EquipmentState, 'updatedAt' | 'updatedBy' | 'deletedAt'>,
@@ -704,8 +705,15 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   },
 
   updateRehabState: async (moduleId, patch) => {
-    const current = get().state?.rehabStates[moduleId];
-    if (!current) return;
+    const mod = get().plans?.rehabModules[moduleId];
+    const current: Omit<RehabState, 'updatedAt' | 'updatedBy'> = get().state?.rehabStates[
+      moduleId
+    ] ?? {
+      enabled: true,
+      stage: mod?.stages[0]?.stage ?? 1,
+      useResistanceBand: false,
+      ...(mod?.sided ? { affectedSide: 'right' as const } : {}),
+    };
     const { clearSnooze, ...rest } = patch;
     const nextPayload: Omit<RehabState, 'updatedAt' | 'updatedBy'> = {
       enabled: rest.enabled ?? current.enabled,
@@ -782,11 +790,11 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     }, 3000);
   },
 
-  savePlansFromJson: async (rawJson) => {
+  commitPlansUpdate: async (updater) => {
     const prevPlans = get().plans;
     if (!prevPlans) throw new Error('计划尚未加载');
-    const parsed = JSON.parse(rawJson) as unknown;
-    const validated = migratePlans(parsed);
+    const candidate = updater(prevPlans);
+    const validated = migratePlans(candidate);
     const { updatedAt, updatedBy } = await stampNextClock(db);
     const { plans: stamped, changedKeys } = diffAndStampPlans(
       prevPlans,
@@ -794,13 +802,34 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       updatedAt,
       updatedBy,
     );
+    let stateCreated = false;
     if (changedKeys.length > 0) {
       await replacePlansFromMerged(db, stamped);
       await markSyncFileDirty(db, 'plans.json');
+      const existingRehabStates = get().state?.rehabStates ?? {};
+      for (const mod of Object.values(stamped.rehabModules)) {
+        if (mod.deletedAt) continue;
+        if (!existingRehabStates[mod.id]) {
+          await putStateUnit(db, `rehabStates:${mod.id}`, {
+            enabled: true,
+            stage: mod.stages[0]?.stage ?? 1,
+            useResistanceBand: false,
+            ...(mod.sided ? { affectedSide: 'right' as const } : {}),
+          });
+          stateCreated = true;
+        }
+      }
       await get().reloadData();
       get().scheduleDebouncedSync();
+    } else if (stateCreated) {
+      await get().reloadData();
     }
     return { changedCount: changedKeys.length };
+  },
+
+  savePlansFromJson: async (rawJson) => {
+    const parsed = JSON.parse(rawJson) as unknown;
+    return get().commitPlansUpdate(() => parsed as PlansFileV3);
   },
 
   resetPlansToDefault: async () => {

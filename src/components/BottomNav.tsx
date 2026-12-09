@@ -17,7 +17,7 @@ export function BottomNav({ current, onChange }: BottomNavProps) {
   return (
     <nav
       aria-label="主导航"
-      className="pb-safe shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-card)]/95 backdrop-blur"
+      className="pb-safe-compact shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-card)]/95 backdrop-blur"
     >
       <div className="mx-auto grid max-w-2xl grid-cols-4">
         {ITEMS.map(({ id, label, Icon }) => {
@@ -27,7 +27,7 @@ export function BottomNav({ current, onChange }: BottomNavProps) {
               key={id}
               type="button"
               onClick={() => onChange(id)}
-              className={`flex min-h-[52px] flex-col items-center justify-center gap-1 pt-2 pb-1.5 text-xs font-medium transition-colors ${
+              className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 text-[11px] font-medium transition-colors ${
                 active
                   ? 'text-[var(--accent)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

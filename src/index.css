@@ -11,12 +11,6 @@
   --text-secondary: #a1a1aa;
   --accent: #a3e635;
   --accent-fg: #09090b;
-  --status-bar-scrim: linear-gradient(
-    to bottom,
-    rgba(9, 9, 11, 0.82) 0%,
-    rgba(9, 9, 11, 0.45) 68%,
-    rgba(9, 9, 11, 0) 100%
-  );
 }
 
 [data-theme="light"] {
@@ -29,17 +23,11 @@
   --text-secondary: #52525b;
   --accent: #16a34a;
   --accent-fg: #ffffff;
-  --status-bar-scrim: linear-gradient(
-    to bottom,
-    rgba(15, 23, 42, 0.34) 0%,
-    rgba(15, 23, 42, 0.14) 68%,
-    rgba(244, 244, 245, 0) 100%
-  );
 }
 
 html {
   height: 100%;
-  min-height: 100%;
+  height: 100dvh;
   background-color: var(--bg-page);
 }
 
@@ -48,8 +36,7 @@ body {
   padding: 0;
   width: 100%;
   height: 100%;
-  min-height: 100vh;
-  min-height: -webkit-fill-available;
+  height: 100dvh;
   overflow: hidden;
   background-color: var(--bg-page);
   color: var(--text-primary);
@@ -68,31 +55,35 @@ body {
   background-color: var(--bg-page);
 }
 
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html,
+  body,
+  #root {
+    height: 100vh;
+    min-height: 100vh;
+  }
+}
+
 .pt-safe {
   padding-top: env(safe-area-inset-top, 0px);
 }
 
 .pt-safe-header {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 0.625rem);
+  padding-top: calc(env(safe-area-inset-top, 0px) + 0.25rem);
 }
 
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+.pb-safe-compact {
+  padding-bottom: max(calc(env(safe-area-inset-bottom, 0px) - 12px), 4px);
+}
+
 .pb-safe-scroll-lg {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 7rem);
+  padding-bottom: calc(max(env(safe-area-inset-bottom, 0px) - 12px, 4px) + 5.5rem);
 }
 
 .pb-safe-scroll-md {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 4rem);
-}
-
-.status-bar-frost {
-  height: env(safe-area-inset-top, 0px);
-  background: var(--status-bar-scrim);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+  padding-bottom: calc(max(env(safe-area-inset-bottom, 0px) - 12px, 4px) + 2.5rem);
 }

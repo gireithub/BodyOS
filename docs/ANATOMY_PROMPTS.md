@@ -2,7 +2,7 @@
 
 > 本文件由 `npm run anatomy:sync` 根据 [anatomy-specs.mjs](../scripts/anatomy-specs.mjs) 自动生成。
 
-当前进度：**9 / 77** 张独立图已入库（覆盖 **12 / 82** 个动作位，含 5 项精确动作复用）。
+当前进度：**14 / 77** 张独立图已入库（覆盖 **17 / 82** 个动作位，含 5 项精确动作复用）。
 
 ## 一、Antigravity 一键续跑指令（直接复制发送）
 
@@ -59,7 +59,7 @@ STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #0909
 
 | 批次 | 已入库 / 总独立图 | 说明 |
 | :--- | :---: | :--- |
-| Batch 1 · 主训力量与 L4 变式 | **9 / 28** | 28 双格 · 0 单格特写 |
+| Batch 1 · 主训力量与 L4 变式 | **14 / 28** | 28 双格 · 0 单格特写 |
 | Batch 2 · 脚踝康复、护腰核心与开车急救 | **0 / 21** | 15 双格 · 6 单格特写 |
 | Batch 3 · 动态热身 | **0 / 14** | 14 双格 · 0 单格特写 |
 | Batch 4 · 静态拉伸 | **0 / 14** | 2 双格 · 12 单格特写 |
@@ -310,7 +310,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `bent-over-rear-delt-fly.jpg` · 俯身哑铃反向飞鸟
+### ✅ 已入库 `bent-over-rear-delt-fly.jpg` · 俯身哑铃反向飞鸟
 
 - **动作 ID**：`bent-over-rear-delt-fly` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/bent-over-rear-delt-fly.png`（或 `.jpg`）
@@ -340,7 +340,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `db-hammer-curl.jpg` · 哑铃锤式弯举
+### ✅ 已入库 `db-hammer-curl.jpg` · 哑铃锤式弯举
 
 - **动作 ID**：`db-hammer-curl` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/db-hammer-curl.png`（或 `.jpg`）
@@ -401,7 +401,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `b-stance-rdl.jpg` · 错步哑铃硬拉
+### ✅ 已入库 `b-stance-rdl.jpg` · 错步哑铃硬拉
 
 - **动作 ID**：`b-stance-rdl` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/b-stance-rdl.png`（或 `.jpg`）
@@ -432,7 +432,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `heel-elevated-db-squat.jpg` · 垫高脚跟哑铃深蹲
+### ✅ 已入库 `heel-elevated-db-squat.jpg` · 垫高脚跟哑铃深蹲
 
 - **动作 ID**：`heel-elevated-db-squat` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/heel-elevated-db-squat.png`（或 `.jpg`）
@@ -462,7 +462,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `bird-dog.jpg` · 四足跪立触碰
+### ✅ 已入库 `bird-dog.jpg` · 四足跪立触碰
 
 - **动作 ID**：`bird-dog` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/bird-dog.png`（或 `.jpg`）

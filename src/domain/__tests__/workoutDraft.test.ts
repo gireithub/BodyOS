@@ -30,7 +30,7 @@ describe('domain/workoutDraft', () => {
 
     const payload = draft.payload as WorkoutDraftPayload;
     const ohpWarmup = payload.warmupItems.find((i) => i.exerciseId === 'wu-kneeling-ohp-light');
-    expect(ohpWarmup?.warmupWeightKg).toBe(5); // 11 * 0.5 = 5.5 -> snaps to 5 kg
+    expect(ohpWarmup?.warmupWeightKg).toBe(7.5); // 11 * 0.5 = 5.5 -> snaps to min step 7.5 kg
     expect(payload.mainExercises.length).toBe(5);
     expect(payload.stretchItems.length).toBe(4);
   });

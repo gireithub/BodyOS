@@ -81,18 +81,18 @@ describe('domain/settlement', () => {
     const plans = createDefaultPlans();
     const state = createDefaultState();
     state.exerciseResistance['weighted-pullup'].tier = 3;
-    state.exerciseResistance['weighted-pullup'].weightKg = 5;
+    state.exerciseResistance['weighted-pullup'].weightKg = 7.5;
 
     const logs = buildFullCycleWorkouts('weighted-pullup', 'D2', {
       tier: 3,
-      targetWeightKg: 5,
-      actualWeightKg: 5,
+      targetWeightKg: 7.5,
+      actualWeightKg: 7.5,
     });
     const decisions = computeCycleSettlement(1, plans, state, EXERCISE_MAP, logs);
     const pullup = decisions.find((d) => d.exerciseId === 'weighted-pullup')!;
     expect(pullup.passRate).toBe(1);
     expect(pullup.peakOk).toBe(true);
-    expect(pullup.to).toEqual({ tier: 1, weightKg: 7.5, repBonus: 0 });
+    expect(pullup.to).toEqual({ tier: 1, weightKg: 8, repBonus: 0 });
   });
 
   it('adds repBonus +2 when already at maxTier and at equipment max weight', () => {

@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import { createDefaultPlans, createDefaultState, TEMPLATE_VERSION } from '../catalog/defaultPlans';
-import { generateDeviceId, nextHlc, toMonthKey } from '../sync/clock';
+import { generateDeviceId, isSeedUnit, nextHlc, toMonthKey } from '../sync/clock';
 import type {
   ActiveSessionDraft,
   CycleSettlement,
@@ -166,6 +166,17 @@ export async function ensureSeeded(database: BodyOSDB = db): Promise<void> {
   if (stateCount === 0) {
     const defaultState = createDefaultState();
     await database.stateUnits.bulkPut(flattenStateToUnits(defaultState));
+  } else {
+    const existingRows = await database.stateUnits.toArray();
+    const existingMap = new Map(existingRows.map((row) => [row.key, row]));
+    const defaultUnits = flattenStateToUnits(createDefaultState());
+    const toRefresh = defaultUnits.filter((unit) => {
+      const existing = existingMap.get(unit.key);
+      return !existing || isSeedUnit(existing.value);
+    });
+    if (toRefresh.length > 0) {
+      await database.stateUnits.bulkPut(toRefresh);
+    }
   }
 
   if (planCount === 0) {

@@ -48,6 +48,27 @@ describe('sync/githubSync & backup', () => {
     await testDb.delete();
   });
 
+  it('invokes fetchImpl with globalThis as receiver so Safari Window.fetch does not throw', async () => {
+    const testDb = new BodyOSDB(`BodyOS_gh_${Math.random().toString(36).slice(2)}`);
+    await ensureSeeded(testDb);
+
+    const strictWindowFetch: typeof fetch = async function (this: unknown, input) {
+      if (this !== globalThis) {
+        throw new TypeError('Can only call Window.fetch on instances of Window');
+      }
+      const url = String(input);
+      if (url.includes('/contents?')) return jsonRes(404, { message: 'This repository is empty.' });
+      if (url.endsWith('/repos/tester/bodyos-data')) return jsonRes(200, { id: 1 });
+      return jsonRes(404, {});
+    };
+
+    const engine = new GitHubSyncEngine(testDb, strictWindowFetch);
+    const res = await engine.syncNow(CONFIG);
+    expect(res.status).toBe('empty_repo');
+
+    await testDb.delete();
+  });
+
   it('performs sequential PUTs, handles 409 conflict retry with CRDT merge, and handles 401 auth error', async () => {
     const testDb = new BodyOSDB(`BodyOS_gh_${Math.random().toString(36).slice(2)}`);
     await ensureSeeded(testDb);

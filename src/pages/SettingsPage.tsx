@@ -12,6 +12,7 @@ import {
   Volume2,
   Wrench,
 } from 'lucide-react';
+import { DEFAULT_DUMBBELL_STEPS_KG } from '../catalog/defaultPlans';
 import { db, getStorageEstimate } from '../storage/db';
 import { useAppStore } from '../stores/useAppStore';
 import { exportFullBackup, importBackupMerge } from '../sync/backup';
@@ -52,7 +53,7 @@ export function SettingsPage() {
 
   // 器械表单状态
   const [stepsInput, setStepsInput] = useState(
-    (state?.equipment.dumbbellStepsKg ?? [2.5, 5, 7.5, 10, 11]).join(', '),
+    (state?.equipment.dumbbellStepsKg ?? DEFAULT_DUMBBELL_STEPS_KG).join(', '),
   );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -428,7 +429,7 @@ export function SettingsPage() {
               type="text"
               value={stepsInput}
               onChange={(e) => setStepsInput(e.target.value)}
-              placeholder="2.5, 5, 7.5, 10, 11"
+              placeholder="7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11"
               className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 py-2 text-xs outline-none focus:border-[var(--accent)]"
             />
             <button

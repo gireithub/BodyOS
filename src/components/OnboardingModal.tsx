@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { DEFAULT_DUMBBELL_STEPS_KG } from '../catalog/defaultPlans';
 import { useAppStore } from '../stores/useAppStore';
 
 export function OnboardingModal() {
   const { onboardingDone, state, completeOnboarding } = useAppStore();
   const [stepsText, setStepsText] = useState(
-    (state?.equipment.dumbbellStepsKg ?? [2.5, 5, 7.5, 10, 11]).join(', '),
+    (state?.equipment.dumbbellStepsKg ?? DEFAULT_DUMBBELL_STEPS_KG).join(', '),
   );
   const [hasPullupBar, setHasPullupBar] = useState(state?.equipment.hasPullupBar ?? true);
   const [hasPushupBars, setHasPushupBars] = useState(state?.equipment.hasPushupBars ?? true);
@@ -27,7 +28,7 @@ export function OnboardingModal() {
 
     const unique = Array.from(new Set(parsed));
     if (unique.length === 0) {
-      setError('请至少输入一个有效的哑铃重量档位（如 2.5, 5, 7.5, 10, 11）');
+      setError('请至少输入一个有效的哑铃重量档位（如 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11）');
       return;
     }
 

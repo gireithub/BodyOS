@@ -104,9 +104,9 @@ export class GitHubSyncEngine {
   private fetchImpl: typeof fetch;
   private database: BodyOSDB;
 
-  constructor(database: BodyOSDB, fetchImpl: typeof fetch = fetch) {
+  constructor(database: BodyOSDB, fetchImpl?: typeof fetch) {
     this.database = database;
-    this.fetchImpl = fetchImpl;
+    this.fetchImpl = fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
   }
 
   /**
@@ -157,7 +157,8 @@ export class GitHubSyncEngine {
     init?: RequestInit & { etag?: string },
   ): Promise<Response> {
     const { etag, headers, ...rest } = init ?? {};
-    return this.fetchImpl(url, {
+    const doFetch = this.fetchImpl;
+    return doFetch.call(globalThis, url, {
       ...rest,
       cache: 'no-store',
       headers: {
@@ -523,31 +524,41 @@ export class GitHubSyncEngine {
     const paths = ['state.json', 'plans.json', ...months.map((m) => `logs/${m}.json`)];
     const pushedPaths: string[] = [];
 
-    for (const path of paths) {
-      const existing = await this.database.syncFiles.get(path);
-      await this.database.syncFiles.put({ ...existing, path, dirty: true });
-      const res = await this.pushFileWithRetry(config, path);
-      if (res.authError) {
-        return {
-          ok: false,
-          status: 'auth_error',
-          pulledPaths: [],
-          pushedPaths,
-          error: res.error,
-        };
+    try {
+      for (const path of paths) {
+        const existing = await this.database.syncFiles.get(path);
+        await this.database.syncFiles.put({ ...existing, path, dirty: true });
+        const res = await this.pushFileWithRetry(config, path);
+        if (res.authError) {
+          return {
+            ok: false,
+            status: 'auth_error',
+            pulledPaths: [],
+            pushedPaths,
+            error: res.error,
+          };
+        }
+        if (res.error) {
+          return {
+            ok: false,
+            status: 'error',
+            pulledPaths: [],
+            pushedPaths,
+            error: res.error,
+          };
+        }
+        if (res.pushed) pushedPaths.push(path);
       }
-      if (res.error) {
-        return {
-          ok: false,
-          status: 'error',
-          pulledPaths: [],
-          pushedPaths,
-          error: res.error,
-        };
-      }
-      if (res.pushed) pushedPaths.push(path);
-    }
 
-    return { ok: true, status: 'synced', pulledPaths: [], pushedPaths };
+      return { ok: true, status: 'synced', pulledPaths: [], pushedPaths };
+    } catch (err) {
+      return {
+        ok: false,
+        status: 'error',
+        pulledPaths: [],
+        pushedPaths,
+        error: err instanceof Error ? err.message : '初始化仓库失败',
+      };
+    }
   }
 }

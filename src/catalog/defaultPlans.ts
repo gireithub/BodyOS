@@ -568,6 +568,10 @@ export function createDefaultPlans(): PlansFileV3 {
   };
 }
 
+export const DEFAULT_DUMBBELL_STEPS_KG: readonly number[] = [
+  7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11,
+];
+
 export function createDefaultState(): StateFileV3 {
   const res = (weightKg?: number) =>
     makeSeedUnit({
@@ -581,7 +585,7 @@ export function createDefaultState(): StateFileV3 {
     // 公开默认模板中 profile 保持空白，绝不硬编码个人体征
     profile: makeSeedUnit({}),
     equipment: makeSeedUnit({
-      dumbbellStepsKg: [2.5, 5, 7.5, 10, 11],
+      dumbbellStepsKg: [...DEFAULT_DUMBBELL_STEPS_KG],
       hasPullupBar: true,
       hasPushupBars: true,
       hasResistanceBand: false,
@@ -592,10 +596,10 @@ export function createDefaultState(): StateFileV3 {
       'kneeling-db-ohp': res(11),
       'db-lateral-raise': res(7.5),
       'overhead-db-triceps': res(11),
-      'weighted-pullup': res(5),
+      'weighted-pullup': res(7.5),
       'one-arm-supported-row': res(11),
       chinup: res(),
-      'bent-over-rear-delt-fly': res(5),
+      'bent-over-rear-delt-fly': res(7.5),
       'db-hammer-curl': res(11),
       'bulgarian-split-squat': res(11),
       'b-stance-rdl': res(11),

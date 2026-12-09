@@ -29,7 +29,7 @@ describe('Dexie storage & seed-epoch guard', () => {
       testDb,
       'equipment',
       {
-        dumbbellStepsKg: [2.5, 5, 7.5, 10, 11],
+        dumbbellStepsKg: [7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11],
         hasPullupBar: true,
         hasPushupBars: true,
         hasResistanceBand: true,

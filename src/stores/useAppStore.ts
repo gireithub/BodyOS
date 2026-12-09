@@ -31,6 +31,7 @@ import {
   saveWorkoutLog,
   setLocalSetting,
   stampNextClock,
+  tombstoneStateUnit,
 } from '../storage/db';
 import { addDays, toLocalDate } from '../sync/clock';
 import {
@@ -150,6 +151,11 @@ interface AppStoreState {
     exerciseId: string,
     patch: { tier: ResistanceTier; weightKg?: number; repBonus: number },
   ) => Promise<void>;
+  setExerciseVideoOverride: (
+    videoKey: string,
+    payload: { url: string; startSec?: number; note?: string },
+  ) => Promise<void>;
+  clearExerciseVideoOverride: (videoKey: string) => Promise<void>;
   updateSessionTemplate: (
     dayId: string,
     template: Omit<SessionTemplate, 'updatedAt' | 'updatedBy' | 'deletedAt'>,
@@ -479,6 +485,35 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       ...(patch.weightKg !== undefined ? { weightKg: patch.weightKg } : {}),
     };
     await putStateUnit(db, `exerciseResistance:${exerciseId}`, payload);
+    await get().reloadData();
+    get().scheduleDebouncedSync();
+  },
+
+  setExerciseVideoOverride: async (videoKey, payload) => {
+    const cleanUrl = payload.url.trim();
+    if (!cleanUrl) return;
+    const cleanNote = payload.note?.trim();
+    const startSec =
+      typeof payload.startSec === 'number' && Number.isFinite(payload.startSec) && payload.startSec >= 0
+        ? Math.floor(payload.startSec)
+        : undefined;
+    await putStateUnit(db, `exerciseVideos:${videoKey}`, {
+      url: cleanUrl,
+      ...(startSec !== undefined ? { startSec } : {}),
+      ...(cleanNote ? { note: cleanNote } : {}),
+    });
+    await get().reloadData();
+    get().scheduleDebouncedSync();
+  },
+
+  clearExerciseVideoOverride: async (videoKey) => {
+    const existing = get().state?.exerciseVideos?.[videoKey];
+    if (!existing || existing.deletedAt) return;
+    await tombstoneStateUnit(db, `exerciseVideos:${videoKey}`, {
+      url: existing.url,
+      ...(existing.startSec !== undefined ? { startSec: existing.startSec } : {}),
+      ...(existing.note ? { note: existing.note } : {}),
+    });
     await get().reloadData();
     get().scheduleDebouncedSync();
   },

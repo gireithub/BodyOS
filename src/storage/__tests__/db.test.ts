@@ -1,6 +1,14 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { BodyOSDB, ensureSeeded, getLocalSetting, loadPlansFile, loadStateFile, putStateUnit } from '../db';
+import {
+  BodyOSDB,
+  ensureSeeded,
+  getLocalSetting,
+  loadPlansFile,
+  loadStateFile,
+  putStateUnit,
+  tombstoneStateUnit,
+} from '../db';
 import { isSeedUnit } from '../../sync/clock';
 
 describe('Dexie storage & seed-epoch guard', () => {
@@ -43,6 +51,45 @@ describe('Dexie storage & seed-epoch guard', () => {
     expect(isSeedUnit(updated)).toBe(false);
     expect(maxSeen).toBe(updated.updatedAt);
     expect(meta?.dirty).toBe(true);
+
+    await testDb.delete();
+  });
+
+  it('persists and tombstones exerciseVideos overrides in stateUnits roundtrip', async () => {
+    const testDb = new BodyOSDB(`BodyOS_test_${Math.random().toString(36).slice(2)}`);
+    await ensureSeeded(testDb);
+
+    await putStateUnit(
+      testDb,
+      'exerciseVideos:decline-deficit-pushup',
+      {
+        url: 'https://youtu.be/abcDEF12345?t=15',
+        startSec: 15,
+        note: '支架深度',
+      },
+      1_796_800_000_000,
+    );
+
+    const loaded1 = await loadStateFile(testDb);
+    expect(loaded1.exerciseVideos?.['decline-deficit-pushup']?.url).toBe(
+      'https://youtu.be/abcDEF12345?t=15',
+    );
+    expect(loaded1.exerciseVideos?.['decline-deficit-pushup']?.deletedAt).toBeUndefined();
+
+    const tombstoned = await tombstoneStateUnit(
+      testDb,
+      'exerciseVideos:decline-deficit-pushup',
+      {
+        url: 'https://youtu.be/abcDEF12345?t=15',
+        startSec: 15,
+      },
+      1_796_800_060_000,
+    );
+
+    const loaded2 = await loadStateFile(testDb);
+    expect(loaded2.exerciseVideos?.['decline-deficit-pushup']?.deletedAt).toBe(
+      tombstoned.updatedAt,
+    );
 
     await testDb.delete();
   });

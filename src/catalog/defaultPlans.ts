@@ -631,5 +631,6 @@ export function createDefaultState(): StateFileV3 {
       metronomeDefault: false,
       weekStartsOn: 1 as const,
     }),
+    exerciseVideos: {},
   };
 }

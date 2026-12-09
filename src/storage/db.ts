@@ -93,6 +93,12 @@ export function flattenStateToUnits(state: StateFileV3): UnitRow[] {
       value: val as unknown as Unit & Record<string, unknown>,
     });
   }
+  for (const [id, val] of Object.entries(state.exerciseVideos ?? {})) {
+    rows.push({
+      key: `exerciseVideos:${id}`,
+      value: val as unknown as Unit & Record<string, unknown>,
+    });
+  }
   return rows;
 }
 
@@ -191,6 +197,9 @@ export async function loadStateFile(database: BodyOSDB = db): Promise<StateFileV
   const base = createDefaultState();
   const exerciseResistance: StateFileV3['exerciseResistance'] = { ...base.exerciseResistance };
   const rehabStates: StateFileV3['rehabStates'] = { ...base.rehabStates };
+  const exerciseVideos: NonNullable<StateFileV3['exerciseVideos']> = {
+    ...(base.exerciseVideos ?? {}),
+  };
   let profile = base.profile;
   let equipment = base.equipment;
   let syncedPrefs = base.syncedPrefs;
@@ -208,6 +217,11 @@ export async function loadStateFile(database: BodyOSDB = db): Promise<StateFileV
     } else if (row.key.startsWith('rehabStates:')) {
       const id = row.key.slice('rehabStates:'.length);
       rehabStates[id] = row.value as unknown as StateFileV3['rehabStates'][string];
+    } else if (row.key.startsWith('exerciseVideos:')) {
+      const id = row.key.slice('exerciseVideos:'.length);
+      exerciseVideos[id] = row.value as unknown as NonNullable<
+        StateFileV3['exerciseVideos']
+      >[string];
     }
   }
 
@@ -218,6 +232,7 @@ export async function loadStateFile(database: BodyOSDB = db): Promise<StateFileV
     exerciseResistance,
     rehabStates,
     syncedPrefs,
+    exerciseVideos,
   };
 }
 
@@ -299,6 +314,24 @@ export async function putStateUnit<T extends object>(
 ): Promise<T & Unit> {
   const { updatedAt, updatedBy } = await stampNextClock(database, nowMs);
   const unit: T & Unit = { ...payload, updatedAt, updatedBy };
+  await database.transaction('rw', database.stateUnits, database.syncFiles, async () => {
+    await database.stateUnits.put({
+      key,
+      value: unit as unknown as Unit & Record<string, unknown>,
+    });
+    await markSyncFileDirty(database, 'state.json');
+  });
+  return unit;
+}
+
+export async function tombstoneStateUnit<T extends object>(
+  database: BodyOSDB,
+  key: string,
+  payload: T,
+  nowMs?: number,
+): Promise<T & Unit> {
+  const { updatedAt, updatedBy } = await stampNextClock(database, nowMs);
+  const unit: T & Unit = { ...payload, updatedAt, updatedBy, deletedAt: updatedAt };
   await database.transaction('rw', database.stateUnits, database.syncFiles, async () => {
     await database.stateUnits.put({
       key,

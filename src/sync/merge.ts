@@ -93,6 +93,7 @@ export function mergeStateFiles(a: StateFileV3, b: StateFileV3): StateFileV3 {
     exerciseResistance: mergeUnitMap(a.exerciseResistance, b.exerciseResistance),
     rehabStates: mergeUnitMap(a.rehabStates, b.rehabStates),
     syncedPrefs: mergeUnit(a.syncedPrefs, b.syncedPrefs)!,
+    exerciseVideos: mergeUnitMap(a.exerciseVideos ?? {}, b.exerciseVideos ?? {}),
   };
 }
 

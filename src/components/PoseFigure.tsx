@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Columns2, Maximize2, Pause, Play } from 'lucide-react';
+import { Columns2, Maximize2, Pause, Play, ZoomIn } from 'lucide-react';
 import {
   computeFullbodySkeleton,
   GROUND_Y,
@@ -1056,25 +1056,23 @@ export function PoseFigure({
   const [playing, setPlaying] = useState(!prefersReducedMotion);
   const [speed, setSpeed] = useState<0.5 | 1>(1);
   const [freezeAt, setFreezeAt] = useState<'start' | 'end' | null>(null);
-  const [sideBySide, setSideBySide] = useState(false);
+  const [zoomPanel, setZoomPanel] = useState<'left' | 'right' | null>(null);
   const [imgError, setImgError] = useState(false);
 
-  const mediaKey = media ? `${media.frames[0]}|${media.frames[1]}` : '';
+  const mediaKey = media ? `${media.src}|${media.layout}` : '';
 
   useEffect(() => {
     setFreezeAt(null);
-    setSideBySide(false);
+    setZoomPanel(null);
     setImgError(false);
     setPlaying(!prefersReducedMotion);
   }, [pose, mediaKey, prefersReducedMotion]);
 
-  const usePhoto = Boolean(media) && !imgError;
-  const shouldAnimate =
-    (usePhoto || Boolean(pose)) &&
-    playing &&
-    freezeAt === null &&
-    !sideBySide &&
-    !(isThumb && prefersReducedMotion);
+  const useIllustration = Boolean(media) && !imgError;
+  const hasCadence = Boolean(tempo || holdSecPerRep);
+  const shouldAnimate = useIllustration
+    ? !isThumb && hasCadence && playing && !prefersReducedMotion
+    : Boolean(pose) && playing && freezeAt === null && !(isThumb && prefersReducedMotion);
   const elapsedMs = useAnimationClock(shouldAnimate);
 
   const phase = useMemo(
@@ -1085,7 +1083,7 @@ export function PoseFigure({
         technique,
         holdSecPerRep,
         speed,
-        freezeAt,
+        freezeAt: useIllustration ? null : freezeAt,
         phaseLabels: media?.phaseLabels ?? pose?.phaseLabels,
       }),
     [
@@ -1096,12 +1094,13 @@ export function PoseFigure({
       holdSecPerRep,
       speed,
       freezeAt,
+      useIllustration,
       media?.phaseLabels,
       pose?.phaseLabels,
     ],
   );
 
-  if (!usePhoto && !pose) {
+  if (!useIllustration && !pose) {
     return (
       <div
         className={`flex flex-col items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 text-center ${
@@ -1122,17 +1121,22 @@ export function PoseFigure({
     );
   }
 
-  const containerHeight =
-    isThumb
-      ? 'h-14 w-20 shrink-0'
+  const containerSizeClass = isThumb
+    ? 'h-14 w-20 shrink-0'
+    : useIllustration
+      ? 'aspect-video w-full'
       : resolvedSize === 'compact'
         ? 'h-36 w-full'
         : 'h-52 sm:h-60 w-full';
 
   const baseUrl = import.meta.env.BASE_URL;
-  const frame0Url = media ? `${baseUrl}${media.frames[0]}` : '';
-  const frame1Url = media ? `${baseUrl}${media.frames[1]}` : '';
-  const activeFrameIdx: 0 | 1 = phase.t >= 0.5 ? 1 : 0;
+  const illustrationUrl = media ? `${baseUrl}${media.src}` : '';
+  const leftLabel = media?.phaseLabels?.[0] ?? pose?.phaseLabels?.[0] ?? '起始位';
+  const rightLabel = media?.phaseLabels?.[1] ?? pose?.phaseLabels?.[1] ?? '底部/顶峰位';
+  const isTwoPanel = media?.layout === 'two-panel';
+  const thumbFocus = media?.thumbFocus ?? (isTwoPanel ? 'right' : 'center');
+  const activeSide: 'left' | 'right' = phase.t >= 0.5 ? 'right' : 'left';
+  const canZoomPanels = useIllustration && isTwoPanel && interactive && !isThumb && !onExpand;
 
   return (
     <div className={isThumb ? 'shrink-0' : 'w-full space-y-2'}>
@@ -1152,66 +1156,141 @@ export function PoseFigure({
         }
         aria-label={onExpand ? '打开完整动作示范' : undefined}
         className={`relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] ${
-          usePhoto ? 'bg-zinc-950' : 'bg-[var(--bg-page)]'
-        } ${isThumb ? (usePhoto ? 'p-0' : 'p-1') : usePhoto ? 'p-0' : 'p-2'} ${containerHeight} ${
+          useIllustration ? 'bg-[#09090b]' : 'bg-[var(--bg-page)]'
+        } ${isThumb ? (useIllustration ? 'p-0' : 'p-1') : useIllustration ? 'p-0' : 'p-2'} ${containerSizeClass} ${
           onExpand ? 'cursor-pointer transition-colors hover:border-[var(--accent)]/60' : ''
         }`}
       >
-        {usePhoto && media ? (
-          sideBySide && !isThumb ? (
-            <div className="grid h-full w-full grid-cols-2 gap-0.5 bg-zinc-900">
-              <div className="relative h-full w-full overflow-hidden bg-zinc-950">
-                <img
-                  src={frame0Url}
-                  alt="动作起始位"
-                  loading="lazy"
-                  onError={() => setImgError(true)}
-                  className="h-full w-full object-contain"
-                />
-                <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                  1. 起始位
-                </span>
-              </div>
-              <div className="relative h-full w-full overflow-hidden bg-zinc-950">
-                <img
-                  src={frame1Url}
-                  alt="动作底部或顶峰位"
-                  loading="lazy"
-                  onError={() => setImgError(true)}
-                  className="h-full w-full object-contain"
-                />
-                <span className="pointer-events-none absolute bottom-1.5 left-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-lime-300">
-                  2. 底部/顶峰位
-                </span>
-              </div>
-            </div>
+        {useIllustration && media ? (
+          isThumb ? (
+            <img
+              src={illustrationUrl}
+              alt="动作解剖图解"
+              loading="lazy"
+              onError={() => setImgError(true)}
+              className={
+                isTwoPanel
+                  ? `h-full w-[200%] max-w-none object-cover ${
+                      thumbFocus === 'left' ? 'translate-x-0' : '-translate-x-1/2'
+                    }`
+                  : 'h-full w-full object-cover object-center'
+              }
+            />
+          ) : isTwoPanel && zoomPanel ? (
+            <button
+              type="button"
+              onClick={() => setZoomPanel(null)}
+              aria-label="恢复双格对比视图"
+              className="relative block h-full w-full overflow-hidden text-left"
+            >
+              <img
+                src={illustrationUrl}
+                alt={zoomPanel === 'left' ? leftLabel : rightLabel}
+                loading="lazy"
+                onError={() => setImgError(true)}
+                className={`h-full w-[200%] max-w-none object-contain transition-transform duration-200 ${
+                  zoomPanel === 'right' ? '-translate-x-1/2' : 'translate-x-0'
+                }`}
+              />
+              <span className="pointer-events-none absolute bottom-2 left-2 rounded-lg bg-black/75 px-2 py-0.5 text-[11px] font-bold text-[var(--accent)] backdrop-blur-xs">
+                {zoomPanel === 'left' ? `1. ${leftLabel}` : `2. ${rightLabel}`} · 点击恢复双格
+              </span>
+            </button>
           ) : (
             <>
               <img
-                src={frame0Url}
-                alt="动作起始位"
+                src={illustrationUrl}
+                alt="动作解剖分步图解"
                 loading="lazy"
                 onError={() => setImgError(true)}
-                className={`absolute inset-0 h-full w-full transition-opacity duration-200 ${
-                  isThumb ? 'object-cover' : 'object-contain'
-                } ${activeFrameIdx === 0 ? 'opacity-100' : 'opacity-0'}`}
+                className="h-full w-full object-contain"
               />
-              <img
-                src={frame1Url}
-                alt="动作底部或顶峰位"
-                loading="lazy"
-                onError={() => setImgError(true)}
-                className={`absolute inset-0 h-full w-full transition-opacity duration-200 ${
-                  isThumb ? 'object-cover' : 'object-contain'
-                } ${activeFrameIdx === 1 ? 'opacity-100' : 'opacity-0'}`}
-              />
-              {!isThumb && (
-                <div className="pointer-events-none absolute right-0 bottom-0 left-0 h-1 bg-white/15">
-                  <div
-                    className="h-full bg-[var(--accent)] transition-all duration-100"
-                    style={{ width: `${Math.round(phase.t * 100)}%` }}
-                  />
+
+              {isTwoPanel && (
+                <div className="absolute inset-0 grid grid-cols-2">
+                  {/* 左格：起始位 */}
+                  {canZoomPanels ? (
+                    <button
+                      type="button"
+                      onClick={() => setZoomPanel('left')}
+                      aria-label={`放大查看 ${leftLabel}`}
+                      className={`group relative h-full w-full text-left transition-all duration-200 ${
+                        hasCadence && playing && activeSide === 'left'
+                          ? 'bg-[var(--accent)]/[0.04] ring-1 ring-inset ring-[var(--accent)]/60'
+                          : 'hover:bg-white/[0.02]'
+                      }`}
+                    >
+                      <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-zinc-100 backdrop-blur-xs">
+                        1. {leftLabel}
+                      </span>
+                      <span className="pointer-events-none absolute top-2 left-2 hidden items-center gap-0.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] text-zinc-300 group-hover:inline-flex">
+                        <ZoomIn className="h-3 w-3" />
+                        细看
+                      </span>
+                    </button>
+                  ) : (
+                    <div
+                      className={`relative h-full w-full transition-all duration-200 ${
+                        hasCadence && playing && activeSide === 'left'
+                          ? 'bg-[var(--accent)]/[0.04] ring-1 ring-inset ring-[var(--accent)]/60'
+                          : ''
+                      }`}
+                    >
+                      <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-zinc-100 backdrop-blur-xs">
+                        1. {leftLabel}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* 右格：底部/顶峰位 */}
+                  {canZoomPanels ? (
+                    <button
+                      type="button"
+                      onClick={() => setZoomPanel('right')}
+                      aria-label={`放大查看 ${rightLabel}`}
+                      className={`group relative h-full w-full text-left transition-all duration-200 ${
+                        hasCadence && playing && activeSide === 'right'
+                          ? 'bg-[var(--accent)]/[0.04] ring-1 ring-inset ring-[var(--accent)]/60'
+                          : 'hover:bg-white/[0.02]'
+                      }`}
+                    >
+                      <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-lime-300 backdrop-blur-xs">
+                        2. {rightLabel}
+                      </span>
+                      <span className="pointer-events-none absolute top-2 right-2 hidden items-center gap-0.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] text-zinc-300 group-hover:inline-flex">
+                        <ZoomIn className="h-3 w-3" />
+                        细看
+                      </span>
+                    </button>
+                  ) : (
+                    <div
+                      className={`relative h-full w-full transition-all duration-200 ${
+                        hasCadence && playing && activeSide === 'right'
+                          ? 'bg-[var(--accent)]/[0.04] ring-1 ring-inset ring-[var(--accent)]/60'
+                          : ''
+                      }`}
+                    >
+                      <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-lime-300 backdrop-blur-xs">
+                        2. {rightLabel}
+                      </span>
+                    </div>
+                  )}
                 </div>
+              )}
+
+              {/* 节奏联动：仅微细阶段条与轻胶囊，画面主体零闪烁 */}
+              {hasCadence && (
+                <>
+                  <div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 rounded-full bg-black/75 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-100 backdrop-blur-xs">
+                    {phase.stageLabel}
+                  </div>
+                  <div className="pointer-events-none absolute right-0 bottom-0 left-0 h-1 bg-white/10">
+                    <div
+                      className="h-full bg-[var(--accent)] transition-all duration-100"
+                      style={{ width: `${Math.round(phase.t * 100)}%` }}
+                    />
+                  </div>
+                </>
               )}
             </>
           )
@@ -1226,18 +1305,11 @@ export function PoseFigure({
           <FullbodySvg def={pose} t={phase.t} markerId={markerId} />
         ) : null}
 
-        {/* 阶段/节奏实时标签（非缩略图且非并排模式显示） */}
-        {!isThumb && !sideBySide && (
+        {/* 矢量回退模式下的实时阶段标签 */}
+        {!isThumb && !useIllustration && (
           <div className="pointer-events-none absolute bottom-2 left-2 rounded-lg bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-zinc-100 backdrop-blur-xs">
             {phase.stageLabel}
           </div>
-        )}
-
-        {/* 实拍来源角标 */}
-        {!isThumb && usePhoto && (
-          <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-bold text-lime-300">
-            {media?.referenceNote ? '实拍参考' : '真人实拍'}
-          </span>
         )}
 
         {/* 放大提示角标 */}
@@ -1248,104 +1320,131 @@ export function PoseFigure({
         )}
       </div>
 
-      {/* 参考图差异提醒（防止与本课动作细节混淆） */}
-      {!isThumb && usePhoto && media?.referenceNote && (
-        <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-300">
-          {media.referenceNote}
-        </div>
-      )}
-
-      {/* 交互控制栏（播放/暂停、起始位/顶峰位定格、并排对比、0.5x 慢放） */}
+      {/* 交互控制栏 */}
       {interactive && !isThumb && (
-        <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
-          <div className="flex flex-wrap items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                setSideBySide(false);
-                if (freezeAt !== null) {
-                  setFreezeAt(null);
-                  setPlaying(true);
-                } else {
-                  setPlaying((v) => !v);
-                }
-              }}
-              className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-elevated)] px-2.5 py-1.5 font-bold text-[var(--text-primary)]"
-            >
-              {playing && freezeAt === null && !sideBySide ? (
-                <>
-                  <Pause className="h-3.5 w-3.5" />
-                  <span>暂停</span>
-                </>
-              ) : (
-                <>
-                  <Play className="h-3.5 w-3.5" />
-                  <span>播放</span>
-                </>
+        useIllustration ? (
+          (hasCadence || isTwoPanel) && (
+            <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {hasCadence && (
+                  <button
+                    type="button"
+                    onClick={() => setPlaying((v) => !v)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-elevated)] px-2.5 py-1.5 font-bold text-[var(--text-primary)]"
+                  >
+                    {playing ? (
+                      <>
+                        <Pause className="h-3.5 w-3.5" />
+                        <span>暂停节奏</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-3.5 w-3.5" />
+                        <span>节奏指示</span>
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {isTwoPanel && zoomPanel && (
+                  <button
+                    type="button"
+                    onClick={() => setZoomPanel(null)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--accent)] bg-[var(--accent)]/15 px-2.5 py-1.5 font-bold text-[var(--accent)]"
+                  >
+                    <Columns2 className="h-3.5 w-3.5" />
+                    <span>恢复双格</span>
+                  </button>
+                )}
+
+                {isTwoPanel && !zoomPanel && !onExpand && (
+                  <span className="text-[11px] text-[var(--text-secondary)]">
+                    点击左/右格可放大细看
+                  </span>
+                )}
+              </div>
+
+              {hasCadence && (
+                <button
+                  type="button"
+                  onClick={() => setSpeed((s) => (s === 1 ? 0.5 : 1))}
+                  className={`rounded-xl border px-2.5 py-1.5 font-mono font-bold ${
+                    speed === 0.5
+                      ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {speed === 0.5 ? '0.5× 慢放中' : '0.5× 慢放'}
+                </button>
               )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setSideBySide(false);
-                setFreezeAt((prev) => (prev === 'start' ? null : 'start'));
-              }}
-              className={`rounded-xl border px-2.5 py-1.5 font-bold ${
-                freezeAt === 'start' && !sideBySide
-                  ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-secondary)]'
-              }`}
-            >
-              起始位
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setSideBySide(false);
-                setFreezeAt((prev) => (prev === 'end' ? null : 'end'));
-              }}
-              className={`rounded-xl border px-2.5 py-1.5 font-bold ${
-                freezeAt === 'end' && !sideBySide
-                  ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-secondary)]'
-              }`}
-            >
-              底部/顶峰位
-            </button>
-
-            {usePhoto && (
+            </div>
+          )
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
                 onClick={() => {
-                  setFreezeAt(null);
-                  setSideBySide((v) => !v);
+                  if (freezeAt !== null) {
+                    setFreezeAt(null);
+                    setPlaying(true);
+                  } else {
+                    setPlaying((v) => !v);
+                  }
                 }}
-                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 font-bold ${
-                  sideBySide
+                className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-elevated)] px-2.5 py-1.5 font-bold text-[var(--text-primary)]"
+              >
+                {playing && freezeAt === null ? (
+                  <>
+                    <Pause className="h-3.5 w-3.5" />
+                    <span>暂停</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3.5 w-3.5" />
+                    <span>播放</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFreezeAt((prev) => (prev === 'start' ? null : 'start'))}
+                className={`rounded-xl border px-2.5 py-1.5 font-bold ${
+                  freezeAt === 'start'
                     ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-secondary)]'
                 }`}
               >
-                <Columns2 className="h-3.5 w-3.5" />
-                <span>并排对比</span>
+                起始位
               </button>
-            )}
-          </div>
 
-          <button
-            type="button"
-            onClick={() => setSpeed((s) => (s === 1 ? 0.5 : 1))}
-            className={`rounded-xl border px-2.5 py-1.5 font-mono font-bold ${
-              speed === 0.5
-                ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)]'
-                : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-secondary)]'
-            }`}
-          >
-            {speed === 0.5 ? '0.5× 慢放中' : '0.5× 慢放'}
-          </button>
-        </div>
+              <button
+                type="button"
+                onClick={() => setFreezeAt((prev) => (prev === 'end' ? null : 'end'))}
+                className={`rounded-xl border px-2.5 py-1.5 font-bold ${
+                  freezeAt === 'end'
+                    ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-secondary)]'
+                }`}
+              >
+                底部/顶峰位
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSpeed((s) => (s === 1 ? 0.5 : 1))}
+              className={`rounded-xl border px-2.5 py-1.5 font-mono font-bold ${
+                speed === 0.5
+                  ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-secondary)]'
+              }`}
+            >
+              {speed === 0.5 ? '0.5× 慢放中' : '0.5× 慢放'}
+            </button>
+          </div>
+        )
       )}
     </div>
   );

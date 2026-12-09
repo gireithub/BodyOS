@@ -141,8 +141,9 @@ describe('planEditor domain helpers', () => {
         2: {
           name: '慢速阿诺德推举',
           media: {
-            frames: ['exercises/test/0.jpg', 'exercises/test/1.jpg'],
-            source: 'illustrated',
+            src: 'exercises/anatomy/custom-arnold.jpg',
+            layout: 'two-panel',
+            source: 'anatomy-illustrated',
           },
         },
       },

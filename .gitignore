@@ -19,3 +19,8 @@ backups/
 *.token
 *pat*.txt
 *token*.txt
+
+# 解剖图解原始生图收件箱与本地生成审图页
+assets/anatomy-inbox/*
+!assets/anatomy-inbox/README.md
+scripts/anatomy-review.html

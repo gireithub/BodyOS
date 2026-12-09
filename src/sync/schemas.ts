@@ -99,10 +99,11 @@ const poseDefSchema = z.discriminatedUnion('mode', [
 ]);
 
 const exerciseMediaSchema = z.object({
-  frames: z.tuple([z.string().min(1), z.string().min(1)]),
-  source: z.enum(['free-exercise-db', 'illustrated']),
+  src: z.string().min(1),
+  layout: z.enum(['two-panel', 'single-closeup']),
+  source: z.literal('anatomy-illustrated'),
   phaseLabels: z.tuple([z.string(), z.string()]).optional(),
-  referenceNote: z.string().optional(),
+  thumbFocus: z.enum(['left', 'right', 'center']).optional(),
 });
 
 const tierOverrideSchema = z.object({
@@ -291,6 +292,16 @@ export const StateFileV3Schema = z.object({
     metronomeDefault: z.boolean(),
     weekStartsOn: z.literal(1),
   }),
+  exerciseVideos: z
+    .record(
+      unitSchema.extend({
+        url: z.string().min(1),
+        startSec: z.number().int().nonnegative().optional(),
+        note: z.string().optional(),
+      }),
+    )
+    .optional()
+    .default({}),
 });
 
 const workoutLogSchema = syncRecordSchema.extend({

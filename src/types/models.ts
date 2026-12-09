@@ -28,12 +28,31 @@ export interface SyncRecord extends Unit {
 export type TechniqueKind = '1.5-rep' | 'peak-hold-2s' | 'bottom-pause-2s';
 
 export interface ExerciseMedia {
-  /** 相对于 public/ 的两帧图路径，如 ['exercises/fedb-Pullups/0.jpg', 'exercises/fedb-Pullups/1.jpg'] */
-  frames: [string, string];
-  source: 'free-exercise-db' | 'illustrated';
+  /** 相对于 public/ 的单张解剖分步图路径，如 'exercises/anatomy/decline-deficit-pushup.jpg' */
+  src: string;
+  /** 'two-panel': 16:9 左右双格（左=起始位，右=底部/顶峰位）；'single-closeup': 单格居中特写 */
+  layout: 'two-panel' | 'single-closeup';
+  source: 'anatomy-illustrated';
   phaseLabels?: [string, string];
-  /** 若为相近动作实拍参考图，明确提示本课姿势/器械差异，防止误导 */
-  referenceNote?: string;
+  /** 缩略图裁切焦点，two-panel 默认 'right'（核心发力姿），single-closeup 默认 'center' */
+  thumbFocus?: 'left' | 'right' | 'center';
+}
+
+export type VideoProvider = 'youtube' | 'bilibili' | 'xiaohongshu' | 'other';
+
+export interface CuratedVideo {
+  provider: 'youtube';
+  videoId: string;
+  startSec?: number;
+  endSec?: number;
+  channel?: string;
+  title?: string;
+}
+
+export interface ExerciseVideoOverride extends Unit {
+  url: string;
+  startSec?: number;
+  note?: string;
 }
 
 export interface TierOverride {
@@ -326,6 +345,7 @@ export interface StateFileV3 {
   exerciseResistance: Record<string, ExerciseResistanceState>;
   rehabStates: Record<string, RehabState>;
   syncedPrefs: SyncedPrefsState;
+  exerciseVideos?: Record<string, ExerciseVideoOverride>;
 }
 
 // ───────── logs/YYYY-MM.json ─────────

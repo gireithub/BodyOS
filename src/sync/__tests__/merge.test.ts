@@ -8,6 +8,7 @@ import {
   mergeStateFiles,
 } from '../merge';
 import { canonicalizeJson } from '../serialize';
+import { migrateState } from '../schemas';
 import type { DailyCheckInLog, LogsMonthFileV3 } from '../../types/models';
 
 describe('sync/merge (CRDT properties & seed-epoch guard)', () => {
@@ -144,5 +145,57 @@ describe('sync/merge (CRDT properties & seed-epoch guard)', () => {
     // Merge with another device that still has old D5 → tombstone wins
     const merged = mergePlansFiles(prev, stamped);
     expect(merged.sessions.D5.deletedAt).toBe('2026-12-09T15:00:00.000Z');
+  });
+
+  it('migrates legacy state.json without exerciseVideos and merges per-exercise video overrides with tombstones', () => {
+    const legacyRaw = structuredClone(createDefaultState()) as unknown as Record<string, unknown>;
+    delete legacyRaw.exerciseVideos;
+    const migrated = migrateState(legacyRaw);
+    expect(migrated.exerciseVideos).toEqual({});
+
+    const phoneState = createDefaultState();
+    phoneState.exerciseVideos = {
+      'decline-deficit-pushup': {
+        url: 'https://youtu.be/abcDEF12345?t=30',
+        startSec: 30,
+        updatedAt: '2026-12-09T10:00:00.000Z',
+        updatedBy: 'dev-iphone',
+      },
+      'bulgarian-split-squat': {
+        url: 'https://www.bilibili.com/video/BV1xx411c7mD',
+        updatedAt: '2026-12-09T10:05:00.000Z',
+        updatedBy: 'dev-iphone',
+      },
+    };
+
+    const macState = createDefaultState();
+    macState.exerciseVideos = {
+      'decline-deficit-pushup': {
+        url: 'https://youtu.be/abcDEF12345?t=30',
+        startSec: 30,
+        deletedAt: '2026-12-09T12:00:00.000Z',
+        updatedAt: '2026-12-09T12:00:00.000Z',
+        updatedBy: 'dev-mac',
+      },
+      'wu-open-book': {
+        url: 'https://www.xiaohongshu.com/explore/999999',
+        updatedAt: '2026-12-09T11:00:00.000Z',
+        updatedBy: 'dev-mac',
+      },
+    };
+
+    const mergedAB = mergeStateFiles(phoneState, macState);
+    const mergedBA = mergeStateFiles(macState, phoneState);
+
+    expect(canonicalizeJson(mergedAB)).toBe(canonicalizeJson(mergedBA));
+    expect(mergedAB.exerciseVideos?.['decline-deficit-pushup']?.deletedAt).toBe(
+      '2026-12-09T12:00:00.000Z',
+    );
+    expect(mergedAB.exerciseVideos?.['bulgarian-split-squat']?.url).toBe(
+      'https://www.bilibili.com/video/BV1xx411c7mD',
+    );
+    expect(mergedAB.exerciseVideos?.['wu-open-book']?.url).toBe(
+      'https://www.xiaohongshu.com/explore/999999',
+    );
   });
 });

@@ -1,7 +1,7 @@
 {
   "name": "bodyos",
   "private": true,
-  "version": "0.1.5",
+  "version": "0.1.6",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check:privacy": "node scripts/privacy-check.mjs"
+    "check:privacy": "node scripts/privacy-check.mjs",
+    "anatomy:sync": "node scripts/anatomy-sync.mjs",
+    "anatomy:prompt": "node scripts/anatomy-prompt.mjs"
   },
   "dependencies": {
     "dexie": "^4.0.11",

@@ -66,6 +66,30 @@ import type {
 
 const syncEngine = new GitHubSyncEngine(db);
 let debounceTimer: number | null = null;
+const DISCARD_UNDO_MS = 5000;
+let discardUndoTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearDiscardUndoTimer(): void {
+  if (discardUndoTimer !== null) {
+    clearTimeout(discardUndoTimer);
+    discardUndoTimer = null;
+  }
+}
+
+export interface DiscardedDraftUndo {
+  draft: ActiveSessionDraft;
+  label: string;
+  discardedAtMs: number;
+}
+
+function formatDraftUndoLabel(draft: ActiveSessionDraft): string {
+  if (draft.kind === 'workout') {
+    const payload = draft.payload as WorkoutDraftPayload;
+    return `W${payload.session.week}·${payload.session.day} ${payload.sessionName}`;
+  }
+  const payload = draft.payload as RehabDraftPayload;
+  return payload.moduleName || '康复';
+}
 
 export type ThemeMode = 'dark' | 'light';
 
@@ -86,6 +110,7 @@ interface AppStoreState {
   settlements: CycleSettlement[];
   activeSessions: ActiveSessionDraft[];
   activeRehabSlot: string | null;
+  discardedDraftUndo: DiscardedDraftUndo | null;
 
   // Phase 4: GitHub 同步状态
   githubConfig: GitHubSyncConfig | null;
@@ -113,6 +138,8 @@ interface AppStoreState {
   resumeWorkout: () => void;
   updateWorkoutDraft: (updater: (prev: WorkoutDraftPayload) => WorkoutDraftPayload) => Promise<void>;
   discardWorkoutDraft: () => Promise<void>;
+  restoreDiscardedDraft: () => Promise<void>;
+  clearDiscardedDraftUndo: () => void;
   finishWorkout: (opts: {
     outcome: 'completed' | 'incomplete';
     advancesQueue: boolean;
@@ -208,6 +235,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   settlements: [],
   activeSessions: [],
   activeRehabSlot: null,
+  discardedDraftUndo: null,
   githubConfig: null,
   syncFiles: [],
   syncing: false,
@@ -333,10 +361,11 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   startWorkout: async (sessionRef, isAdHoc = false) => {
     const { plans, state } = get();
     if (!plans || !state) return;
+    clearDiscardUndoTimer();
     const draft = buildWorkoutDraft(sessionRef, isAdHoc, plans, state, EXERCISE_MAP);
     await saveActiveSessionDraft(db, draft);
     const activeSessions = await db.activeSessions.toArray();
-    set({ activeSessions });
+    set({ activeSessions, discardedDraftUndo: null });
     navigateTo('runner/workout');
   },
 
@@ -365,10 +394,43 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   },
 
   discardWorkoutDraft: async () => {
+    const currentDraft = get().activeSessions.find((d) => d.slot === WORKOUT_DRAFT_SLOT);
     await deleteActiveSessionDraft(db, WORKOUT_DRAFT_SLOT);
     const activeSessions = await db.activeSessions.toArray();
-    set({ activeSessions });
+    if (currentDraft) {
+      clearDiscardUndoTimer();
+      const undoEntry: DiscardedDraftUndo = {
+        draft: currentDraft,
+        label: formatDraftUndoLabel(currentDraft),
+        discardedAtMs: Date.now(),
+      };
+      set({ activeSessions, discardedDraftUndo: undoEntry });
+      discardUndoTimer = setTimeout(() => {
+        discardUndoTimer = null;
+        set((s) =>
+          s.discardedDraftUndo?.discardedAtMs === undoEntry.discardedAtMs
+            ? { discardedDraftUndo: null }
+            : s,
+        );
+      }, DISCARD_UNDO_MS);
+    } else {
+      set({ activeSessions });
+    }
     navigateTo('today');
+  },
+
+  restoreDiscardedDraft: async () => {
+    const undo = get().discardedDraftUndo;
+    if (!undo) return;
+    clearDiscardUndoTimer();
+    await saveActiveSessionDraft(db, undo.draft);
+    const activeSessions = await db.activeSessions.toArray();
+    set({ activeSessions, discardedDraftUndo: null });
+  },
+
+  clearDiscardedDraftUndo: () => {
+    clearDiscardUndoTimer();
+    set({ discardedDraftUndo: null });
   },
 
   finishWorkout: async ({ outcome, advancesQueue, note }) => {
@@ -389,6 +451,10 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     });
     await saveWorkoutLog(db, log);
     await deleteActiveSessionDraft(db, WORKOUT_DRAFT_SLOT);
+    if (get().discardedDraftUndo?.draft.slot === WORKOUT_DRAFT_SLOT) {
+      clearDiscardUndoTimer();
+      set({ discardedDraftUndo: null });
+    }
     await get().reloadData();
     navigateTo('today');
     void get().syncNow();
@@ -509,6 +575,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       note: '',
     };
 
+    clearDiscardUndoTimer();
     await saveActiveSessionDraft(db, {
       slot,
       kind: 'rehab',
@@ -518,7 +585,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       payload,
     });
     const activeSessions = await db.activeSessions.toArray();
-    set({ activeSessions, activeRehabSlot: slot });
+    set({ activeSessions, activeRehabSlot: slot, discardedDraftUndo: null });
     navigateTo('runner/rehab');
   },
 
@@ -543,9 +610,28 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   },
 
   discardRehabDraft: async (slot) => {
+    const currentDraft = get().activeSessions.find((d) => d.slot === slot);
     await deleteActiveSessionDraft(db, slot);
     const activeSessions = await db.activeSessions.toArray();
-    set({ activeSessions, activeRehabSlot: null });
+    if (currentDraft) {
+      clearDiscardUndoTimer();
+      const undoEntry: DiscardedDraftUndo = {
+        draft: currentDraft,
+        label: formatDraftUndoLabel(currentDraft),
+        discardedAtMs: Date.now(),
+      };
+      set({ activeSessions, activeRehabSlot: null, discardedDraftUndo: undoEntry });
+      discardUndoTimer = setTimeout(() => {
+        discardUndoTimer = null;
+        set((s) =>
+          s.discardedDraftUndo?.discardedAtMs === undoEntry.discardedAtMs
+            ? { discardedDraftUndo: null }
+            : s,
+        );
+      }, DISCARD_UNDO_MS);
+    } else {
+      set({ activeSessions, activeRehabSlot: null });
+    }
     navigateTo('today');
   },
 
@@ -576,6 +662,10 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     });
 
     await deleteActiveSessionDraft(db, slot);
+    if (get().discardedDraftUndo?.draft.slot === slot) {
+      clearDiscardUndoTimer();
+      set({ discardedDraftUndo: null });
+    }
     await get().reloadData();
     set({ activeRehabSlot: null });
     navigateTo('today');

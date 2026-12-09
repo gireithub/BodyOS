@@ -37,11 +37,15 @@ export function TodayPage() {
     queueEvents,
     settlements,
     activeSessions,
+    discardedDraftUndo,
     startWorkout,
     resumeWorkout,
+    discardWorkoutDraft,
+    restoreDiscardedDraft,
     jumpToSession,
     startRehab,
     resumeRehab,
+    discardRehabDraft,
     startAcuteDriving,
     confirmRehabUpgrade,
     snoozeRehabUpgrade,
@@ -203,16 +207,25 @@ export function TodayPage() {
 
         <div className="mt-4">
           {workoutDraft && draftProgress ? (
-            <button
-              type="button"
-              onClick={resumeWorkout}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] py-3.5 text-sm font-extrabold text-[var(--accent-fg)]"
-            >
-              <Play className="h-4 w-4" />
-              <span>
-                继续训练（已完成 {draftProgress.completedSets}/{draftProgress.totalSets} 组）
-              </span>
-            </button>
+            <div className="flex items-stretch gap-2">
+              <button
+                type="button"
+                onClick={resumeWorkout}
+                className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-3 py-3.5 text-sm font-extrabold text-[var(--accent-fg)]"
+              >
+                <Play className="h-4 w-4 shrink-0" />
+                <span className="truncate">
+                  继续训练（已完成 {draftProgress.completedSets}/{draftProgress.totalSets} 组）
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void discardWorkoutDraft()}
+                className="shrink-0 whitespace-nowrap rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-3.5 text-xs font-medium text-red-500 hover:border-red-500/40 hover:bg-red-500/10 dark:text-red-400"
+              >
+                放弃草稿
+              </button>
+            </div>
           ) : queueState.status === 'pending_settlement' ? (
             <button
               type="button"
@@ -295,13 +308,22 @@ export function TodayPage() {
 
           <div className="mt-3 flex gap-2">
             {ankleDraft ? (
-              <button
-                type="button"
-                onClick={() => resumeRehab('right-ankle')}
-                className="flex-1 rounded-xl bg-[var(--accent)] py-2.5 text-xs font-extrabold text-[var(--accent-fg)]"
-              >
-                继续脚踝康复
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => resumeRehab('right-ankle')}
+                  className="flex-1 rounded-xl bg-[var(--accent)] py-2.5 text-xs font-extrabold text-[var(--accent-fg)]"
+                >
+                  继续脚踝康复
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void discardRehabDraft('rehab:right-ankle')}
+                  className="shrink-0 whitespace-nowrap rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 py-2.5 text-xs font-medium text-red-500 hover:border-red-500/40 hover:bg-red-500/10 dark:text-red-400"
+                >
+                  放弃草稿
+                </button>
+              </>
             ) : redLight.active ? (
               <>
                 <button
@@ -356,13 +378,22 @@ export function TodayPage() {
             </div>
             <div className="mt-3 flex gap-2">
               {coreDraft ? (
-                <button
-                  type="button"
-                  onClick={() => resumeRehab('core-back')}
-                  className="flex-1 rounded-xl bg-[var(--accent)] py-2 text-xs font-extrabold text-[var(--accent-fg)]"
-                >
-                  继续核心护腰
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => resumeRehab('core-back')}
+                    className="flex-1 rounded-xl bg-[var(--accent)] py-2 text-xs font-extrabold text-[var(--accent-fg)]"
+                  >
+                    继续核心护腰
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void discardRehabDraft('rehab:core-back')}
+                    className="shrink-0 whitespace-nowrap rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-2 text-xs font-medium text-red-500 hover:border-red-500/40 hover:bg-red-500/10 dark:text-red-400"
+                  >
+                    放弃草稿
+                  </button>
+                </>
               ) : coreProgress.linkedWorkoutDoneToday ? (
                 <>
                   <button
@@ -500,6 +531,28 @@ export function TodayPage() {
               className="mt-4 w-full rounded-xl border border-[var(--border-subtle)] py-2.5 text-sm font-medium text-[var(--text-secondary)]"
             >
               关闭
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 放弃草稿 5 秒撤销提示条 */}
+      {discardedDraftUndo && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+4.25rem)] z-30 flex justify-center px-4"
+        >
+          <div className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card-elevated)]/95 px-4 py-3 text-xs shadow-2xl backdrop-blur">
+            <span className="min-w-0 truncate text-[var(--text-primary)]">
+              已放弃「{discardedDraftUndo.label}」草稿
+            </span>
+            <button
+              type="button"
+              onClick={() => void restoreDiscardedDraft()}
+              className="shrink-0 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-extrabold text-[var(--accent-fg)]"
+            >
+              撤销
             </button>
           </div>
         </div>

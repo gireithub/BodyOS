@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  ArrowUpCircle,
   Check,
   ChevronDown,
   Cloud,
@@ -17,6 +18,8 @@ import {
   Wrench,
 } from 'lucide-react';
 import { DEFAULT_DUMBBELL_STEPS_KG } from '../catalog/defaultPlans';
+import { usePwaUpdater } from '../pwa/usePwaUpdater';
+import { formatVersionLabel } from '../pwa/version';
 import {
   clearOfflineResourceCaches,
   db,
@@ -51,7 +54,6 @@ export function SettingsPage() {
     deviceId,
     storagePersisted,
     storageSupported,
-    activeSessions,
     state,
     githubConfig,
     syncFiles,
@@ -65,6 +67,19 @@ export function SettingsPage() {
     reloadData,
     retryStoragePersistence,
   } = useAppStore();
+
+  const {
+    currentVersion,
+    remoteVersion,
+    updateAvailable,
+    checking: checkingUpdate,
+    updating: applyingUpdate,
+    status: updateStatus,
+    lastCheckedAtMs,
+    lastMessage: updateMessage,
+    checkForUpdates,
+    applyUpdate,
+  } = usePwaUpdater();
 
   const [toast, setToast] = useState('');
   const [diagOpen, setDiagOpen] = useState(false);
@@ -586,6 +601,11 @@ export function SettingsPage() {
                 <span className="truncate font-bold">本地存储与设备诊断</span>
               </div>
               <div className="flex shrink-0 items-center gap-2">
+                {updateAvailable && (
+                  <span className="rounded-full bg-[var(--accent)]/15 px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent)]">
+                    有新版本
+                  </span>
+                )}
                 <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${persistBadge.tone}`}>
                   {persistBadge.label}
                 </span>
@@ -599,6 +619,77 @@ export function SettingsPage() {
 
             {diagOpen && (
               <div className="space-y-3 border-t border-[var(--border-subtle)] px-4 pt-3 pb-4 text-xs">
+                {/* 应用版本与手动更新 */}
+                <div className="rounded-xl bg-[var(--bg-page)] p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[var(--text-primary)]">应用版本与更新</span>
+                    <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                      <span className="font-semibold text-[var(--text-primary)]">
+                        {formatVersionLabel(currentVersion)}
+                      </span>
+                      {updateAvailable && remoteVersion?.version && (
+                        <span className="rounded-full bg-[var(--accent)]/15 px-2 py-0.5 font-bold text-[var(--accent)]">
+                          → v{remoteVersion.version}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <p className="mt-1.5 leading-relaxed text-[var(--text-secondary)]">
+                    {updateAvailable
+                      ? `发现新版本${remoteVersion?.version ? ` v${remoteVersion.version}` : ''}。进行中草稿与本地数据均已保存在 IndexedDB，更新重载不会丢失进度。`
+                      : updateStatus === 'up-to-date'
+                        ? `当前已是最新版本${
+                            lastCheckedAtMs
+                              ? `（${new Date(lastCheckedAtMs).toTimeString().slice(0, 5)} 检查）`
+                              : ''
+                          }。`
+                        : updateStatus === 'offline'
+                          ? '当前处于离线状态，联网后可检查更新。'
+                          : updateStatus === 'error'
+                            ? updateMessage || '检查更新失败，请稍后重试。'
+                            : '联网状态下可手动检查是否有新版本部署上线。'}
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {updateAvailable && (
+                      <button
+                        type="button"
+                        disabled={applyingUpdate || checkingUpdate}
+                        onClick={() => void applyUpdate()}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 py-2 font-extrabold text-[var(--accent-fg)] disabled:opacity-60"
+                      >
+                        <ArrowUpCircle className="h-3.5 w-3.5" />
+                        <span>
+                          {applyingUpdate
+                            ? '更新中…'
+                            : `立即更新${remoteVersion?.version ? `（v${remoteVersion.version}）` : ''}`}
+                        </span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={checkingUpdate || applyingUpdate}
+                      onClick={async () => {
+                        const res = await checkForUpdates({ silent: false });
+                        if (res.status === 'available') {
+                          showToast(
+                            `发现新版本${res.remoteVersion?.version ? ` v${res.remoteVersion.version}` : ''}，点击立即更新`,
+                          );
+                        } else if (res.status === 'up-to-date') {
+                          showToast(`当前已是最新版本 v${currentVersion.version}`);
+                        } else if (res.status === 'offline') {
+                          showToast('当前处于离线状态，请联网后再检查');
+                        } else {
+                          showToast(res.message ?? '检查更新失败，请稍后重试');
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-elevated)] px-3 py-2 font-bold text-[var(--text-primary)] disabled:opacity-50"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
+                      <span>{checkingUpdate ? '检查中…' : '检查更新'}</span>
+                    </button>
+                  </div>
+                </div>
+
                 {/* 数据持久化保护说明 */}
                 <div className="rounded-xl bg-[var(--bg-page)] p-3">
                   <div className="flex items-center justify-between gap-2">
@@ -732,10 +823,6 @@ export function SettingsPage() {
                           showToast('当前处于离线状态，请联网后再清理离线缓存');
                           return;
                         }
-                        if (activeSessions.length > 0) {
-                          showToast('当前有进行中的训练/康复草稿，请先结束后再清理');
-                          return;
-                        }
                         setConfirmClearCache(true);
                       }}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/35 px-3 py-2 font-bold text-red-300 hover:bg-red-500/10"
@@ -746,7 +833,7 @@ export function SettingsPage() {
                   ) : (
                     <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2">
                       <span className="text-[11px] text-red-200">
-                        仅清理动作图库与页面缓存并重新拉取，绝不删除本地训练记录与 PAT。
+                        仅清理动作图库与页面缓存并重新拉取，绝不删除本地训练记录、进行中草稿与 PAT。
                       </span>
                       <div className="flex gap-1.5">
                         <button

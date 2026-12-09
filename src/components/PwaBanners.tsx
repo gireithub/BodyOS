@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useRegisterSW } from 'virtual:pwa-register/react';
+import { usePwaUpdater } from '../pwa/usePwaUpdater';
 import { useAppStore } from '../stores/useAppStore';
 
 function isNonStandaloneIosSafari(): boolean {
@@ -14,17 +14,21 @@ function isNonStandaloneIosSafari(): boolean {
 
 export function PwaBanners() {
   const activeSessions = useAppStore((s) => s.activeSessions);
+  const updateAvailable = usePwaUpdater((s) => s.updateAvailable);
+  const remoteVersion = usePwaUpdater((s) => s.remoteVersion);
+  const updating = usePwaUpdater((s) => s.updating);
+  const bannerDismissed = usePwaUpdater((s) => s.bannerDismissed);
+  const applyUpdate = usePwaUpdater((s) => s.applyUpdate);
+  const dismissBanner = usePwaUpdater((s) => s.dismissBanner);
   const [dismissedIosHint, setDismissedIosHint] = useState(false);
-
-  const {
-    needRefresh: [needRefresh, setNeedRefresh],
-    updateServiceWorker,
-  } = useRegisterSW();
 
   const hasActiveDraft = activeSessions.length > 0;
   const showIosBanner = !dismissedIosHint && isNonStandaloneIosSafari();
+  const showUpdateBanner = updateAvailable && !bannerDismissed;
 
-  if (!showIosBanner && !needRefresh) return null;
+  if (!showIosBanner && !showUpdateBanner) return null;
+
+  const versionTag = remoteVersion?.version ? ` v${remoteVersion.version}` : '';
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 pt-2">
@@ -41,27 +45,27 @@ export function PwaBanners() {
         </div>
       )}
 
-      {needRefresh && (
+      {showUpdateBanner && (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-2 text-xs">
           <span>
             {hasActiveDraft
-              ? '发现新版本（当前有未完成训练草稿，结束后再更新）'
-              : '发现新版本可用，点击立即更新'}
+              ? `发现新版本${versionTag}（进行中草稿已本地保存，更新后可继续）`
+              : `发现新版本${versionTag}可用，点击立即更新`}
           </span>
           <div className="flex shrink-0 gap-1.5">
-            {!hasActiveDraft && (
-              <button
-                type="button"
-                onClick={() => void updateServiceWorker(true)}
-                className="rounded-lg bg-[var(--accent)] px-2.5 py-1 font-semibold text-[var(--accent-fg)]"
-              >
-                更新
-              </button>
-            )}
             <button
               type="button"
-              onClick={() => setNeedRefresh(false)}
-              className="rounded-lg px-2 py-1 text-[var(--text-secondary)]"
+              disabled={updating}
+              onClick={() => void applyUpdate()}
+              className="rounded-lg bg-[var(--accent)] px-2.5 py-1 font-semibold text-[var(--accent-fg)] disabled:opacity-60"
+            >
+              {updating ? '更新中…' : '更新'}
+            </button>
+            <button
+              type="button"
+              disabled={updating}
+              onClick={dismissBanner}
+              className="rounded-lg px-2 py-1 text-[var(--text-secondary)] disabled:opacity-50"
             >
               稍后
             </button>

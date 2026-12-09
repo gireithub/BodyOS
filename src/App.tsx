@@ -10,7 +10,10 @@ import { SettingsPage } from './pages/SettingsPage';
 import { SettlementPage } from './pages/SettlementPage';
 import { TodayPage } from './pages/TodayPage';
 import { isTabRoute, useHashRoute } from './router';
+import { usePwaUpdater } from './pwa/usePwaUpdater';
 import { useAppStore } from './stores/useAppStore';
+
+const FOREGROUND_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
 export function App() {
   const [route, navigate] = useHashRoute();
@@ -18,24 +21,34 @@ export function App() {
 
   useEffect(() => {
     void init();
+    usePwaUpdater.getState().init();
   }, [init]);
 
-  // 自动同步触发器：online 且有 dirty 文件；切回前台距上次同步 > 5 分钟
+  // 自动同步与静默版本检测：online 或切回前台距上次检查 > 5 分钟
   useEffect(() => {
+    const maybeSilentUpdateCheck = () => {
+      const pwa = usePwaUpdater.getState();
+      if (Date.now() - pwa.lastCheckedAtMs > FOREGROUND_CHECK_INTERVAL_MS) {
+        void pwa.checkForUpdates({ silent: true });
+      }
+    };
     const onOnline = () => {
       const s = useAppStore.getState();
       if (s.githubConfig?.enabled && s.syncFiles.some((f) => f.dirty)) {
         void syncNow();
       }
+      maybeSilentUpdateCheck();
     };
     const onVisibility = () => {
       if (document.visibilityState !== 'visible') return;
       const s = useAppStore.getState();
-      if (!s.githubConfig?.enabled) return;
-      const elapsed = Date.now() - s.lastSyncAtMs;
-      if (elapsed > 5 * 60 * 1000) {
-        void syncNow();
+      if (s.githubConfig?.enabled) {
+        const elapsed = Date.now() - s.lastSyncAtMs;
+        if (elapsed > FOREGROUND_CHECK_INTERVAL_MS) {
+          void syncNow();
+        }
       }
+      maybeSilentUpdateCheck();
     };
     window.addEventListener('online', onOnline);
     document.addEventListener('visibilitychange', onVisibility);

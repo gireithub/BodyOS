@@ -124,7 +124,6 @@ export function RehabRunner({ acute = false }: RehabRunnerProps) {
 
   // 结束弹窗 + 阶段自评状态
   const [finishModalOpen, setFinishModalOpen] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [note, setNote] = useState('');
   const [assessment, setAssessment] = useState<Record<string, boolean | number>>({});
   const [guideOpen, setGuideOpen] = useState(false);
@@ -290,7 +289,6 @@ export function RehabRunner({ acute = false }: RehabRunnerProps) {
     setTimerEndTs(null);
     setBufferEndTs(null);
     setHoldRunning(false);
-    setConfirmDiscard(false);
     // 初始化数字类自评默认值
     const initAssess: Record<string, boolean | number> = {};
     for (const c of stageCriteria) {
@@ -687,23 +685,13 @@ export function RehabRunner({ acute = false }: RehabRunnerProps) {
 
             <div className="mt-3 flex items-center justify-between text-xs">
               {!acute && resolvedSlot ? (
-                !confirmDiscard ? (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDiscard(true)}
-                    className="text-red-400 hover:underline"
-                  >
-                    放弃草稿
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => void discardRehabDraft(resolvedSlot)}
-                    className="rounded-lg bg-red-500/20 px-2.5 py-1 font-bold text-red-300"
-                  >
-                    确认放弃
-                  </button>
-                )
+                <button
+                  type="button"
+                  onClick={() => void discardRehabDraft(resolvedSlot)}
+                  className="text-red-500 hover:underline dark:text-red-400"
+                >
+                  放弃草稿
+                </button>
               ) : (
                 <span />
               )}

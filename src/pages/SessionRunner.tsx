@@ -103,7 +103,6 @@ export function SessionRunner() {
     Boolean(state?.syncedPrefs.metronomeDefault),
   );
   const [finishModalOpen, setFinishModalOpen] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [adHocAdvance, setAdHocAdvance] = useState(false);
   const [finishNote, setFinishNote] = useState(payload?.note ?? '');
 
@@ -472,7 +471,6 @@ export function SessionRunner() {
 
   const openFinishModal = () => {
     setFinishNote(payload.note);
-    setConfirmDiscard(false);
     setAdHocAdvance(false);
     setFinishModalOpen(true);
   };
@@ -1716,23 +1714,13 @@ export function SessionRunner() {
             )}
 
             <div className="mt-4 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 text-xs">
-              {!confirmDiscard ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmDiscard(true)}
-                  className="text-red-400 hover:underline"
-                >
-                  放弃草稿（不保存）
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void discardWorkoutDraft()}
-                  className="rounded-lg bg-red-500/20 px-2.5 py-1 font-bold text-red-300"
-                >
-                  再次点击确认放弃
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => void discardWorkoutDraft()}
+                className="text-red-500 hover:underline dark:text-red-400"
+              >
+                放弃草稿（不保存）
+              </button>
               <button
                 type="button"
                 onClick={() => setFinishModalOpen(false)}

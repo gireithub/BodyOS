@@ -48,9 +48,19 @@ export function App() {
   const showTabChrome = isTabRoute(route);
 
   return (
-    <div className="pt-safe flex h-[100dvh] flex-col overflow-hidden bg-[var(--bg-page)] text-[var(--text-primary)]">
-      {showTabChrome && <PwaBanners />}
-      <main className="flex-1 overflow-y-auto">
+    <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--bg-page)] text-[var(--text-primary)]">
+      <div
+        aria-hidden="true"
+        className="status-bar-frost pointer-events-none absolute inset-x-0 top-0 z-40"
+      />
+      <main
+        className={
+          showTabChrome
+            ? 'pt-safe flex-1 overflow-y-auto overscroll-y-contain'
+            : 'flex-1 overflow-hidden'
+        }
+      >
+        {showTabChrome && <PwaBanners />}
         {!ready ? (
           <div className="flex h-full items-center justify-center text-sm text-[var(--text-secondary)]">
             正在加载本地数据…

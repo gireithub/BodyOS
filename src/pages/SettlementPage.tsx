@@ -54,7 +54,7 @@ export function SettlementPage() {
 
   return (
     <div className="flex h-full flex-col bg-[var(--bg-page)]">
-      <header className="shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3">
+      <header className="pt-safe-header shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 pb-3">
         <div className="mx-auto flex max-w-2xl items-center justify-between">
           <button
             type="button"
@@ -72,7 +72,7 @@ export function SettlementPage() {
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-4 py-4 pb-24">
+      <div className="flex-1 overflow-y-auto overscroll-y-contain px-4 py-4 pb-24">
         <div className="mx-auto max-w-2xl space-y-3">
           <p className="text-xs text-[var(--text-secondary)]">
             以下推荐基于本周期非减载课次的重量与次数达标率（≥90%）及峰值周表现自动计算；可逐项手动覆写，确认后自动开启第{' '}

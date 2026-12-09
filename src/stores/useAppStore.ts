@@ -175,6 +175,10 @@ interface AppStoreState {
 function applyThemeToDom(theme: ThemeMode): void {
   if (typeof document !== 'undefined') {
     document.documentElement.setAttribute('data-theme', theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', theme === 'light' ? '#f4f4f5' : '#09090b');
+    }
   }
 }
 

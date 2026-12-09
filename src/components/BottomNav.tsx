@@ -27,7 +27,7 @@ export function BottomNav({ current, onChange }: BottomNavProps) {
               key={id}
               type="button"
               onClick={() => onChange(id)}
-              className={`flex min-h-[56px] flex-col items-center justify-center gap-1 py-2 text-xs font-medium transition-colors ${
+              className={`flex min-h-[52px] flex-col items-center justify-center gap-1 pt-2 pb-1.5 text-xs font-medium transition-colors ${
                 active
                   ? 'text-[var(--accent)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

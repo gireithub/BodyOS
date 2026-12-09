@@ -589,3 +589,47 @@ export async function getStorageEstimate(): Promise<{
     return {};
   }
 }
+
+export async function getOfflineCacheEntryCount(): Promise<number | undefined> {
+  if (typeof window === 'undefined' || !('caches' in window)) {
+    return undefined;
+  }
+  try {
+    const names = await window.caches.keys();
+    let total = 0;
+    for (const name of names) {
+      const cache = await window.caches.open(name);
+      const keys = await cache.keys();
+      total += keys.length;
+    }
+    return total;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * 清理 PWA 离线资源缓存（Cache Storage）并注销 Service Worker，
+ * 严禁触碰 IndexedDB 中的训练/康复/同步配置数据。
+ */
+export async function clearOfflineResourceCaches(): Promise<number> {
+  let deletedBuckets = 0;
+  if (typeof window !== 'undefined' && 'caches' in window) {
+    try {
+      const names = await window.caches.keys();
+      const results = await Promise.all(names.map((name) => window.caches.delete(name)));
+      deletedBuckets = results.filter(Boolean).length;
+    } catch {
+      // ignore cache clear errors
+    }
+  }
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    try {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((reg) => reg.unregister()));
+    } catch {
+      // ignore sw unregister errors
+    }
+  }
+  return deletedBuckets;
+}

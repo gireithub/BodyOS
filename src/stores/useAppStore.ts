@@ -170,6 +170,7 @@ interface AppStoreState {
   updateEquipment: (
     equipment: Omit<EquipmentState, 'updatedAt' | 'updatedBy' | 'deletedAt'>,
   ) => Promise<void>;
+  retryStoragePersistence: () => Promise<{ supported: boolean; persisted: boolean }>;
 }
 
 function applyThemeToDom(theme: ThemeMode): void {
@@ -728,5 +729,14 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     await putStateUnit(db, 'equipment', equipment);
     await get().reloadData();
     get().scheduleDebouncedSync();
+  },
+
+  retryStoragePersistence: async () => {
+    const res = await requestStoragePersistence();
+    set({
+      storagePersisted: res.persisted,
+      storageSupported: res.supported,
+    });
+    return res;
   },
 }));

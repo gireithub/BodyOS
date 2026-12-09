@@ -1,22 +1,45 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Check,
+  ChevronDown,
   Cloud,
+  Copy,
   Download,
   HardDrive,
   Moon,
   RefreshCw,
+  ShieldCheck,
   Sun,
+  Trash2,
   Upload,
   Volume2,
   Wrench,
 } from 'lucide-react';
 import { DEFAULT_DUMBBELL_STEPS_KG } from '../catalog/defaultPlans';
-import { db, getStorageEstimate } from '../storage/db';
+import {
+  clearOfflineResourceCaches,
+  db,
+  getOfflineCacheEntryCount,
+  getStorageEstimate,
+} from '../storage/db';
 import { useAppStore } from '../stores/useAppStore';
 import { exportFullBackup, importBackupMerge } from '../sync/backup';
 import { toLocalDate } from '../sync/clock';
+
+function isRunningStandalone(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
 
 export function SettingsPage() {
   const {
@@ -28,6 +51,7 @@ export function SettingsPage() {
     deviceId,
     storagePersisted,
     storageSupported,
+    activeSessions,
     state,
     githubConfig,
     syncFiles,
@@ -39,10 +63,21 @@ export function SettingsPage() {
     initRemoteRepo,
     updateEquipment,
     reloadData,
+    retryStoragePersistence,
   } = useAppStore();
 
-  const [usageKb, setUsageKb] = useState<number | null>(null);
   const [toast, setToast] = useState('');
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [diagLoading, setDiagLoading] = useState(false);
+  const [retryingPersist, setRetryingPersist] = useState(false);
+  const [confirmClearCache, setConfirmClearCache] = useState(false);
+  const [clearingCache, setClearingCache] = useState(false);
+  const [storageDiag, setStorageDiag] = useState<{
+    totalBytes?: number;
+    personalBytes?: number;
+    offlineCacheBytes?: number;
+    cacheEntries?: number;
+  }>({});
 
   // GitHub 表单状态
   const [owner, setOwner] = useState(githubConfig?.owner ?? 'gireithub');
@@ -57,13 +92,34 @@ export function SettingsPage() {
   );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    void getStorageEstimate().then((est) => {
-      if (est.usageBytes !== undefined) {
-        setUsageKb(Math.round(est.usageBytes / 1024));
-      }
-    });
+  const refreshStorageDiag = useCallback(async () => {
+    setDiagLoading(true);
+    try {
+      const [est, backupJson, cacheEntries] = await Promise.all([
+        getStorageEstimate(),
+        exportFullBackup(db),
+        getOfflineCacheEntryCount(),
+      ]);
+      const personalBytes = new TextEncoder().encode(backupJson).length;
+      const totalBytes = est.usageBytes;
+      const offlineCacheBytes =
+        totalBytes !== undefined ? Math.max(0, totalBytes - personalBytes) : undefined;
+      setStorageDiag({
+        totalBytes,
+        personalBytes,
+        offlineCacheBytes,
+        cacheEntries,
+      });
+    } finally {
+      setDiagLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    if (diagOpen) {
+      void refreshStorageDiag();
+    }
+  }, [diagOpen, refreshStorageDiag]);
 
   useEffect(() => {
     if (githubConfig) {
@@ -473,31 +529,258 @@ export function SettingsPage() {
         </section>
       )}
 
-      {/* 本机存储信息 */}
-      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
-        <div className="flex items-center gap-2">
-          <HardDrive className="h-5 w-5 text-[var(--accent)]" />
-          <h2 className="font-bold">本地存储与设备标识</h2>
-        </div>
-        <dl className="mt-3 space-y-2 text-sm">
-          <div className="flex justify-between">
-            <dt className="text-[var(--text-secondary)]">本机 deviceId</dt>
-            <dd className="font-mono text-xs">{deviceId || '—'}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt className="text-[var(--text-secondary)]">持久化存储保护</dt>
-            <dd className="font-medium">
-              {!storageSupported ? '浏览器不支持' : storagePersisted ? '已开启' : '未授予'}
-            </dd>
-          </div>
-          {usageKb !== null && (
-            <div className="flex justify-between">
-              <dt className="text-[var(--text-secondary)]">本地占用估算</dt>
-              <dd className="font-medium">{usageKb} KB</dd>
-            </div>
-          )}
-        </dl>
-      </section>
+      {/* 本机存储与设备诊断（默认折叠） */}
+      {(() => {
+        const isStandalone = isRunningStandalone();
+        const cloudProtected = Boolean(githubConfig?.enabled);
+
+        const persistBadge = storagePersisted
+          ? {
+              label: '系统已授予持久化',
+              tone: 'bg-[var(--accent)]/15 text-[var(--accent)]',
+              note: '浏览器已开启持久化存储保护，不会因磁盘压力主动清理本机数据。',
+            }
+          : isStandalone && cloudProtected
+            ? {
+                label: '主屏运行 · 云同步兜底',
+                tone: 'bg-[var(--accent)]/15 text-[var(--accent)]',
+                note: 'iOS 常静默返回未授予，但主屏幕独立运行不受 Safari 7 天清理限制，且训练与康复数据已同步至 GitHub 私有仓，无需担心丢失。',
+              }
+            : cloudProtected
+              ? {
+                  label: '已由云同步兜底',
+                  tone: 'bg-[var(--accent)]/15 text-[var(--accent)]',
+                  note: '浏览器未授予本地持久化 API，但数据已同步至 GitHub 私有仓，换机或清缓存后可随时拉回。',
+                }
+              : isStandalone
+                ? {
+                    label: '主屏运行（未授予 API）',
+                    tone: 'bg-amber-500/15 text-amber-300',
+                    note: '已添加到主屏幕不受 7 天清理限制；建议在上方开启 GitHub 私有仓同步实现双保险。',
+                  }
+                : !storageSupported
+                  ? {
+                      label: '浏览器不支持',
+                      tone: 'bg-[var(--bg-card-elevated)] text-[var(--text-secondary)]',
+                      note: '当前浏览器不支持持久化存储 API，建议开启 GitHub 私有仓同步保护数据。',
+                    }
+                  : {
+                      label: '未授予（仅本机暂存）',
+                      tone: 'bg-amber-500/15 text-amber-300',
+                      note: '建议添加到主屏幕并开启 GitHub 私有仓同步，避免浏览器长期未访问后清理本机数据。',
+                    };
+
+        return (
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]">
+            <button
+              type="button"
+              onClick={() => {
+                setDiagOpen((v) => !v);
+                setConfirmClearCache(false);
+              }}
+              aria-expanded={diagOpen}
+              className="flex w-full items-center justify-between gap-2 p-4 text-left"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <HardDrive className="h-5 w-5 shrink-0 text-[var(--accent)]" />
+                <span className="truncate font-bold">本地存储与设备诊断</span>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${persistBadge.tone}`}>
+                  {persistBadge.label}
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 text-[var(--text-secondary)] transition-transform ${
+                    diagOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </div>
+            </button>
+
+            {diagOpen && (
+              <div className="space-y-3 border-t border-[var(--border-subtle)] px-4 pt-3 pb-4 text-xs">
+                {/* 数据持久化保护说明 */}
+                <div className="rounded-xl bg-[var(--bg-page)] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[var(--text-primary)]">数据持久化保护</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${persistBadge.tone}`}>
+                      {persistBadge.label}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 leading-relaxed text-[var(--text-secondary)]">
+                    {persistBadge.note}
+                  </p>
+                </div>
+
+                {/* 本机设备标识 */}
+                <div className="rounded-xl bg-[var(--bg-page)] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[var(--text-primary)]">本机 deviceId</span>
+                    <div className="flex items-center gap-1.5">
+                      <code className="font-mono text-[11px] text-[var(--text-primary)]">
+                        {deviceId || '—'}
+                      </code>
+                      {deviceId && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(deviceId);
+                              showToast('已复制 deviceId');
+                            } catch {
+                              showToast('复制失败，请手动长按复制');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        >
+                          <Copy className="h-3 w-3" />
+                          <span>复制</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                    用于多端 CRDT 合并决胜与 Git 提交来源标注（仅本机随机生成）。
+                  </p>
+                </div>
+
+                {/* 本地空间明细 */}
+                <div className="rounded-xl bg-[var(--bg-page)] p-3">
+                  <div className="mb-2 font-semibold text-[var(--text-primary)]">本地空间明细</div>
+                  <dl className="space-y-1.5">
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[var(--text-secondary)]">个人训练与配置数据（IndexedDB）</dt>
+                      <dd className="font-mono font-semibold text-[var(--text-primary)]">
+                        {diagLoading && storageDiag.personalBytes === undefined
+                          ? '计算中…'
+                          : storageDiag.personalBytes !== undefined
+                            ? `约 ${formatBytes(storageDiag.personalBytes)}`
+                            : '—'}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[var(--text-secondary)]">离线动作图库与页面缓存（PWA）</dt>
+                      <dd className="font-mono font-semibold text-[var(--text-primary)]">
+                        {diagLoading && storageDiag.offlineCacheBytes === undefined
+                          ? '计算中…'
+                          : storageDiag.offlineCacheBytes !== undefined
+                            ? `约 ${formatBytes(storageDiag.offlineCacheBytes)}${
+                                storageDiag.cacheEntries !== undefined
+                                  ? `（${storageDiag.cacheEntries} 项）`
+                                  : ''
+                              }`
+                            : storageDiag.cacheEntries !== undefined
+                              ? `${storageDiag.cacheEntries} 项缓存`
+                              : '—'}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-2 border-t border-[var(--border-subtle)] pt-1.5">
+                      <dt className="text-[var(--text-secondary)]">浏览器总占用估算</dt>
+                      <dd className="font-mono font-bold text-[var(--text-primary)]">
+                        {diagLoading && storageDiag.totalBytes === undefined
+                          ? '计算中…'
+                          : storageDiag.totalBytes !== undefined
+                            ? formatBytes(storageDiag.totalBytes)
+                            : '浏览器未提供'}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+
+                {/* 小工具按钮区 */}
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={retryingPersist || !storageSupported}
+                    onClick={async () => {
+                      setRetryingPersist(true);
+                      try {
+                        const res = await retryStoragePersistence();
+                        if (res.persisted) {
+                          showToast('已授予系统持久化存储保护');
+                        } else {
+                          showToast('系统仍未授予（iOS/Safari 常静默忽略，主屏与云同步已兜底）');
+                        }
+                      } finally {
+                        setRetryingPersist(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-elevated)] px-3 py-2 font-bold disabled:opacity-50"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    <span>{retryingPersist ? '申请中…' : '重新申请持久化'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={diagLoading}
+                    onClick={async () => {
+                      await refreshStorageDiag();
+                      showToast('已刷新存储统计');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] px-3 py-2 font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${diagLoading ? 'animate-spin' : ''}`} />
+                    <span>刷新统计</span>
+                  </button>
+
+                  {!confirmClearCache ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                          showToast('当前处于离线状态，请联网后再清理离线缓存');
+                          return;
+                        }
+                        if (activeSessions.length > 0) {
+                          showToast('当前有进行中的训练/康复草稿，请先结束后再清理');
+                          return;
+                        }
+                        setConfirmClearCache(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/35 px-3 py-2 font-bold text-red-300 hover:bg-red-500/10"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>清理离线资源缓存并重载</span>
+                    </button>
+                  ) : (
+                    <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2">
+                      <span className="text-[11px] text-red-200">
+                        仅清理动作图库与页面缓存并重新拉取，绝不删除本地训练记录与 PAT。
+                      </span>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          disabled={clearingCache}
+                          onClick={async () => {
+                            setClearingCache(true);
+                            try {
+                              await clearOfflineResourceCaches();
+                              window.location.reload();
+                            } finally {
+                              setClearingCache(false);
+                            }
+                          }}
+                          className="rounded-lg bg-red-500 px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-50"
+                        >
+                          {clearingCache ? '清理中…' : '确认清理并重载'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmClearCache(false)}
+                          className="rounded-lg border border-[var(--border-subtle)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)]"
+                        >
+                          取消
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+        );
+      })()}
     </div>
   );
 }

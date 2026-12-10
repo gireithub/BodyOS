@@ -2,7 +2,7 @@
 
 > 本文件由 `npm run anatomy:sync` 根据 [anatomy-specs.mjs](../scripts/anatomy-specs.mjs) 自动生成。
 
-当前进度：**14 / 77** 张独立图已入库（覆盖 **17 / 82** 个动作位，含 5 项精确动作复用）。
+当前进度：**21 / 77** 张独立图已入库（覆盖 **25 / 82** 个动作位，含 5 项精确动作复用）。
 
 ## 一、Antigravity 一键续跑指令（直接复制发送）
 
@@ -59,7 +59,7 @@ STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #0909
 
 | 批次 | 已入库 / 总独立图 | 说明 |
 | :--- | :---: | :--- |
-| Batch 1 · 主训力量与 L4 变式 | **14 / 28** | 28 双格 · 0 单格特写 |
+| Batch 1 · 主训力量与 L4 变式 | **21 / 28** | 28 双格 · 0 单格特写 |
 | Batch 2 · 脚踝康复、护腰核心与开车急救 | **0 / 21** | 15 双格 · 6 单格特写 |
 | Batch 3 · 动态热身 | **0 / 14** | 14 双格 · 0 单格特写 |
 | Batch 4 · 静态拉伸 | **0 / 14** | 2 双格 · 12 单格特写 |
@@ -493,7 +493,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `dead-bug-cross-crunch.jpg` · 对侧卷腹（护腰控制版）
+### ✅ 已入库 `dead-bug-cross-crunch.jpg` · 对侧卷腹（护腰控制版）
 
 - **动作 ID**：`dead-bug-cross-crunch` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/dead-bug-cross-crunch.png`（或 `.jpg`）
@@ -524,7 +524,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `bar-deficit-pushup.jpg` · 支架深度俯卧撑
+### ✅ 已入库 `bar-deficit-pushup.jpg` · 支架深度俯卧撑
 
 - **动作 ID**：`bar-deficit-pushup` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/bar-deficit-pushup.png`（或 `.jpg`）
@@ -554,7 +554,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `floor-db-fly.jpg` · 地板哑铃飞鸟
+### ✅ 已入库 `floor-db-fly.jpg` · 地板哑铃飞鸟
 
 - **动作 ID**：`floor-db-fly` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/floor-db-fly.png`（或 `.jpg`）
@@ -584,7 +584,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `pullup-bw.jpg` · 正手引体向上
+### ✅ 已入库 `pullup-bw.jpg` · 正手引体向上
 
 - **动作 ID**：`pullup-bw` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/pullup-bw.png`（或 `.jpg`）
@@ -614,7 +614,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `db-reverse-lunge.jpg` · 哑铃后撤箭步蹲
+### ✅ 已入库 `db-reverse-lunge.jpg` · 哑铃后撤箭步蹲
 
 - **动作 ID**：`db-reverse-lunge` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/db-reverse-lunge.png`（或 `.jpg`）
@@ -645,7 +645,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `db-single-leg-glute-bridge.jpg` · 哑铃单腿臀桥
+### ✅ 已入库 `db-single-leg-glute-bridge.jpg` · 哑铃单腿臀桥
 
 - **动作 ID**：`db-single-leg-glute-bridge` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/db-single-leg-glute-bridge.png`（或 `.jpg`）
@@ -676,7 +676,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `db-bicep-curl.jpg` · 哑铃弯举
+### ✅ 已入库 `db-bicep-curl.jpg` · 哑铃弯举
 
 - **动作 ID**：`db-bicep-curl` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/db-bicep-curl.png`（或 `.jpg`）
@@ -2421,7 +2421,7 @@ BIOMECHANICS & COMPOSITION:
 | 动作位 | 复用目标图 | 当前状态 | 复用原因 |
 | :--- | :--- | :---: | :--- |
 | `wu-kneeling-ohp-light` | `kneeling-db-ohp.jpg` | ✅ 已生效 | 与跪姿严格哑铃推举动作轨迹完全一致（50% 轻重量热身） |
-| `wu-easy-pullup` | `pullup-bw.jpg` | ⏳ 待目标图入库 | 与自重正手引体向上姿势完全一致（热身组） |
+| `wu-easy-pullup` | `pullup-bw.jpg` | ✅ 已生效 | 与自重正手引体向上姿势完全一致（热身组） |
 | `wu-one-arm-row-light` | `one-arm-supported-row.jpg` | ✅ 已生效 | 与单臂哑铃支撑划船姿势完全一致（轻重量热身） |
 | `acute-hip-flexor-stretch` | `st-quad-hip-flexor.jpg` | ⏳ 待目标图入库 | 与半跪股四头肌 + 髂腰肌复合拉伸姿势一致 |
 | `pullup-bw--L4` | `weighted-pullup.jpg` | ✅ 已生效 | D4 正手引体 L4 进阶即负重正手引体向上 |

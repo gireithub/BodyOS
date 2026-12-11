@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -69,8 +69,23 @@ function bodyosVersionManifestPlugin(): Plugin {
   };
 }
 
-export default defineConfig({
-  base: process.env.VITE_BASE ?? './',
+function readDevGitHubConfig(command: string, mode: string) {
+  if (command !== 'serve' || mode === 'test' || Boolean(process.env.VITEST)) {
+    return null;
+  }
+  const env = loadEnv(mode, process.cwd(), 'BODYOS_DEV_');
+  const owner = (env.BODYOS_DEV_GITHUB_OWNER ?? '').trim();
+  const repo = (env.BODYOS_DEV_GITHUB_REPO ?? '').trim();
+  const branch = (env.BODYOS_DEV_GITHUB_BRANCH ?? 'main').trim() || 'main';
+  const token = (env.BODYOS_DEV_GITHUB_TOKEN ?? '').trim();
+  if (!owner || !repo || !token) return null;
+  return { owner, repo, branch, token, enabled: true };
+}
+
+export default defineConfig(({ command, mode }) => {
+  const devGitHubConfig = readDevGitHubConfig(command, mode);
+  return {
+    base: process.env.VITE_BASE ?? './',
   build: {
     rollupOptions: {
       output: {
@@ -94,6 +109,7 @@ export default defineConfig({
     __APP_COMMIT__: JSON.stringify(appCommit),
     __APP_BUILD_TIME__: JSON.stringify(buildTime),
     __APP_BUILD_ID__: JSON.stringify(buildId),
+    __DEV_GITHUB_CONFIG__: JSON.stringify(devGitHubConfig),
   },
   plugins: [
     react(),
@@ -157,4 +173,5 @@ export default defineConfig({
       },
     }),
   ],
+  };
 });

@@ -28,7 +28,7 @@ BodyOS 专为移动端主屏幕全屏实时陪练（`100dvh`）与桌面端宽�
 ## 隐私与安全边界
 
 - **公开仓零个人数据**：本代码仓、文档与构建产物 `dist/` 不包含任何个人体征、训练日志或 Token；CI 与本地均通过 `npm run check:privacy` 强校验。
-- **最小权限凭据**：GitHub Fine-grained PAT 仅授权单一私有数据仓的 `Contents: Read & Write`，仅明文保存在本机 IndexedDB，永不同步、永不导出。
+- **最小权限凭据**：GitHub Fine-grained PAT 仅授权单一私有数据仓的 `Contents: Read & Write`，仅保存在本机独立持久层与 IndexedDB，永不同步、永不导出；支持从旧版 `BodyOSDB_v3` 自动只读继承与设置页单行配置串跨设备粘贴导入。
 - **本地应急备份隔离**：`.gitignore` 与 `start.sh` 均自动拦截 `bodyos-emergency*.json`，防止本地导出文件误提交至公开仓库。
 
 ---
@@ -64,6 +64,20 @@ npm run preview
 ```
 
 仓库根目录同时提供交互式辅助脚本 `./start.sh`（支持本地启动、校验构建、自动升版与一键同步推送）。
+
+### 本地开发 `.env.local` 自动预填（可选）
+
+为避免本地频繁重置数据库时反复输入同步配置，可在仓库根目录创建 `.env.local`（已被 `.gitignore` 与 `start.sh` 严格拦截，绝不提交到 GitHub）：
+
+```dotenv
+BODYOS_DEV_GITHUB_OWNER=your-github-username
+BODYOS_DEV_GITHUB_REPO=bodyos-data
+BODYOS_DEV_GITHUB_BRANCH=main
+BODYOS_DEV_GITHUB_TOKEN=github_pat_xxx
+```
+
+- 仅在 `vite dev`（`command === 'serve'`）且本机尚无已保存配置（也未显式解绑）时自动兜底预填并启用；
+- `vite build` 生产构建阶段完全不读取上述变量，确保线上静态产物 `dist/` 零泄露。
 
 ---
 

@@ -35,6 +35,12 @@ import {
   stampNextClock,
   tombstoneStateUnit,
 } from '../storage/db';
+import {
+  clearDurableGitHubConfig,
+  resolveInitialGitHubConfig,
+  writeDurableGitHubConfig,
+  type GitHubConfigSource,
+} from '../storage/githubCredentials';
 import { addDays, toLocalDate } from '../sync/clock';
 import {
   GitHubSyncEngine,
@@ -141,6 +147,7 @@ interface AppStoreState {
 
   // GitHub 同步状态
   githubConfig: GitHubSyncConfig | null;
+  githubConfigSource: GitHubConfigSource;
   syncFiles: SyncFileMeta[];
   syncing: boolean;
   lastSyncAtMs: number;
@@ -230,6 +237,7 @@ interface AppStoreState {
 
   // 同步、计划编辑、器械与数据维护
   saveGitHubConfig: (config: GitHubSyncConfig) => Promise<void>;
+  clearGitHubConfig: () => Promise<void>;
   testGitHubConnection: (config: GitHubSyncConfig) => Promise<ConnectionTestResult>;
   syncNow: () => Promise<SyncRunResult>;
   initRemoteRepo: () => Promise<SyncRunResult>;
@@ -287,6 +295,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   discardedDraftUndo: null,
   actionUndo: null,
   githubConfig: null,
+  githubConfigSource: 'none',
   syncFiles: [],
   syncing: false,
   lastSyncAtMs: 0,
@@ -304,7 +313,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         savedSound,
         savedFlash,
         savedBreathAudio,
-        savedGithub,
+        resolvedGithub,
         onboardingDone,
         persistResult,
       ] = await Promise.all([
@@ -313,7 +322,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         getLocalSetting<boolean>(db, 'soundEnabled'),
         getLocalSetting<boolean>(db, 'visualFlashEnabled'),
         getLocalSetting<boolean>(db, 'stretchBreathAudio'),
-        getLocalSetting<GitHubSyncConfig>(db, 'githubConfig'),
+        resolveInitialGitHubConfig(db),
         getLocalSetting<boolean>(db, 'onboardingDone'),
         requestStoragePersistence(),
       ]);
@@ -330,7 +339,8 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         soundEnabled: savedSound ?? true,
         visualFlashEnabled: savedFlash ?? true,
         stretchBreathAudio: savedBreathAudio ?? true,
-        githubConfig: savedGithub ?? null,
+        githubConfig: resolvedGithub.config,
+        githubConfigSource: resolvedGithub.source,
         onboardingDone: Boolean(onboardingDone),
         storagePersisted: persistResult.persisted,
         storageSupported: persistResult.supported,
@@ -1049,7 +1059,24 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
 
   saveGitHubConfig: async (config) => {
     await setLocalSetting(db, 'githubConfig', config);
-    set({ githubConfig: config, syncError: null, syncStatus: 'idle' });
+    writeDurableGitHubConfig(config);
+    set({
+      githubConfig: config,
+      githubConfigSource: 'db',
+      syncError: null,
+      syncStatus: 'idle',
+    });
+  },
+
+  clearGitHubConfig: async () => {
+    await db.localSettings.delete('githubConfig');
+    clearDurableGitHubConfig();
+    set({
+      githubConfig: null,
+      githubConfigSource: 'none',
+      syncError: null,
+      syncStatus: 'idle',
+    });
   },
 
   testGitHubConnection: async (config) => syncEngine.testConnection(config),
@@ -1238,15 +1265,19 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   },
 
   resetLocalData: async (options) => {
+    if (options?.keepGithubConfig === false) {
+      clearDurableGitHubConfig();
+    }
     await resetAllLocalData(db, options);
-    const [deviceId, savedGithub] = await Promise.all([
+    const [deviceId, resolvedGithub] = await Promise.all([
       getOrCreateDeviceId(db),
-      getLocalSetting<GitHubSyncConfig>(db, 'githubConfig'),
+      resolveInitialGitHubConfig(db),
     ]);
     await get().reloadData();
     set({
       deviceId,
-      githubConfig: savedGithub ?? null,
+      githubConfig: resolvedGithub.config,
+      githubConfigSource: resolvedGithub.source,
       lastSyncAtMs: 0,
       syncStatus: 'idle',
       syncError: null,

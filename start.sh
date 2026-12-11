@@ -427,12 +427,58 @@ sync_to_github() {
   fi
 }
 
+read_package_version_fast() {
+  local v=""
+  if [ -f "package.json" ]; then
+    v="$(sed -nE 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' package.json | head -n 1 || true)"
+  fi
+  printf '%s' "${v:-0.1.0}"
+}
+
+read_head_version_fast() {
+  local v=""
+  if command -v git >/dev/null 2>&1 && git rev-parse --verify HEAD >/dev/null 2>&1; then
+    v="$(git show HEAD:package.json 2>/dev/null | sed -nE 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1 || true)"
+  fi
+  printf '%s' "$v"
+}
+
+compute_next_version() {
+  local raw="${1:-0.1.0}"
+  local level="${2:-patch}"
+  local base="${raw%%[-+]*}"
+  local maj=0 min=0 pat=0
+  IFS='.' read -r maj min pat <<EOF
+$base
+EOF
+  maj="${maj:-0}"
+  min="${min:-0}"
+  pat="${pat:-0}"
+  case "$level" in
+    major)
+      maj=$((maj + 1))
+      min=0
+      pat=0
+      ;;
+    minor)
+      min=$((min + 1))
+      pat=0
+      ;;
+    *)
+      pat=$((pat + 1))
+      ;;
+  esac
+  printf '%s.%s.%s' "$maj" "$min" "$pat"
+}
+
 show_usage() {
-  echo "用法：$(basename "$0") [1|start|2|sync|3|preview|4|check] [patch|minor|major|none]"
+  echo "用法：$(basename "$0") [1|start|2|sync|3|4|5|preview|6|check] [patch|minor|major|none]"
   echo "  1 / start          启动本地开发服务并打开浏览器（默认，端口 ${PORT}）"
-  echo "  2 / sync [level]   隐私拦截 + 单测/构建/隐私扫描 + 升版本（默认 patch）并同步到 GitHub"
-  echo "  3 / preview        构建并启动 PWA 生产预览（含 Service Worker，端口 ${PREVIEW_PORT}）"
-  echo "  4 / check          全量本地体检（单测 + 类型构建 + 隐私扫描，不提交）"
+  echo "  2 / sync [level]   校验 + 隐私拦截 + 常规升版（默认 patch，可传 minor/major/none）并推送 GitHub"
+  echo "  3                  同步到 GitHub · 功能更新（minor 升版）"
+  echo "  4                  同步到 GitHub · 重大版本（major 升版）"
+  echo "  5 / preview        构建并启动 PWA 生产预览（含 Service Worker，端口 ${PREVIEW_PORT}）"
+  echo "  6 / check          全量本地体检（单测 + 类型构建 + 隐私扫描，不提交）"
 }
 
 ACTION=""
@@ -454,11 +500,19 @@ if [ $# -gt 0 ]; then
         esac
       fi
       ;;
-    3|preview|pwa)
-      ACTION="3"
+    3)
+      ACTION="2"
+      BUMP_LEVEL="minor"
       ;;
-    4|check|test)
-      ACTION="4"
+    4)
+      ACTION="2"
+      BUMP_LEVEL="major"
+      ;;
+    5|preview|pwa)
+      ACTION="5"
+      ;;
+    6|check|test)
+      ACTION="6"
       ;;
     -h|--help)
       show_usage
@@ -471,24 +525,46 @@ if [ $# -gt 0 ]; then
       ;;
   esac
 elif [ -t 0 ]; then
+  cur_ver="$(read_package_version_fast)"
+  head_ver="$(read_head_version_fast)"
+  if [ -n "$head_ver" ] && [ "$cur_ver" != "$head_ver" ]; then
+    patch_label="沿用当前 v${cur_ver}"
+    minor_label="沿用当前 v${cur_ver}"
+    major_label="沿用当前 v${cur_ver}"
+  else
+    next_patch="$(compute_next_version "$cur_ver" patch)"
+    next_minor="$(compute_next_version "$cur_ver" minor)"
+    next_major="$(compute_next_version "$cur_ver" major)"
+    patch_label="v${cur_ver} → v${next_patch}"
+    minor_label="v${cur_ver} → v${next_minor}"
+    major_label="v${cur_ver} → v${next_major}"
+  fi
+
   echo "=========================================="
-  echo "  BodyOS 个人身体管理与训练康复系统"
+  echo "  BodyOS 个人身体管理与训练康复系统 (v${cur_ver})"
+  if [ -n "$head_ver" ] && [ "$cur_ver" != "$head_ver" ]; then
+    echo "  工作区版本已更新：v${head_ver} → v${cur_ver}（本次推送不重复递增）"
+  fi
   echo "=========================================="
   echo "  1) 本地开发启动（默认，直接回车 · 端口 ${PORT}）"
-  echo "  2) 同步到 GitHub（校验 + 隐私拦截 + 升版本 + 推送）"
-  echo "  3) PWA 生产预览（build + preview · 端口 ${PREVIEW_PORT}）"
-  echo "  4) 全量本地体检（单测 + 构建 + 隐私扫描）"
+  echo "  2) 同步到 GitHub · 常规更新 patch（${patch_label}）"
+  echo "  3) 同步到 GitHub · 功能更新 minor（${minor_label}）"
+  echo "  4) 同步到 GitHub · 重大版本 major（${major_label}）"
+  echo "  5) PWA 生产预览（build + preview · 端口 ${PREVIEW_PORT}）"
+  echo "  6) 全量本地体检（单测 + 构建 + 隐私扫描）"
   echo "=========================================="
-  printf "请选择 [1/2/3/4] (默认 1): "
+  printf "请选择 [1/2/3/4/5/6] (默认 1): "
   read -r choice || choice=""
   choice="${choice:-1}"
   case "$choice" in
     1) ACTION="1" ;;
-    2) ACTION="2" ;;
-    3) ACTION="3" ;;
-    4) ACTION="4" ;;
+    2) ACTION="2"; BUMP_LEVEL="patch" ;;
+    3) ACTION="2"; BUMP_LEVEL="minor" ;;
+    4) ACTION="2"; BUMP_LEVEL="major" ;;
+    5) ACTION="5" ;;
+    6) ACTION="6" ;;
     *)
-      echo "❌ 无效选择：${choice}，请输入 1、2、3 或 4。"
+      echo "❌ 无效选择：${choice}，请输入 1、2、3、4、5 或 6。"
       exit 1
       ;;
   esac
@@ -500,6 +576,6 @@ fi
 case "$ACTION" in
   1) start_dev ;;
   2) sync_to_github "$BUMP_LEVEL" ;;
-  3) start_pwa_preview ;;
-  4) run_local_check ;;
+  5) start_pwa_preview ;;
+  6) run_local_check ;;
 esac

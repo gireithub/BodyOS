@@ -5,3 +5,10 @@ declare const __APP_VERSION__: string;
 declare const __APP_COMMIT__: string;
 declare const __APP_BUILD_TIME__: string;
 declare const __APP_BUILD_ID__: string;
+declare const __DEV_GITHUB_CONFIG__: {
+  owner: string;
+  repo: string;
+  branch: string;
+  token: string;
+  enabled: boolean;
+} | null;

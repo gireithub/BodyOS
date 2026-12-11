@@ -5,6 +5,7 @@ import {
   ArrowUpCircle,
   Check,
   ChevronDown,
+  ClipboardPaste,
   Cloud,
   CloudOff,
   Copy,
@@ -18,6 +19,7 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  Unlink,
   Upload,
   Volume2,
   Wind,
@@ -37,6 +39,10 @@ import {
   db,
   getOfflineCacheBreakdown,
 } from '../storage/db';
+import {
+  decodeGitHubConfigString,
+  encodeGitHubConfigString,
+} from '../storage/githubCredentials';
 import { useAppStore } from '../stores/useAppStore';
 import { exportFullBackup, importBackupMerge } from '../sync/backup';
 import { toLocalDate } from '../sync/clock';
@@ -80,12 +86,14 @@ export function SettingsPage() {
   const equipment = useAppStore((s) => s.state?.equipment);
   const metronomeDefault = useAppStore((s) => s.state?.syncedPrefs.metronomeDefault ?? false);
   const githubConfig = useAppStore((s) => s.githubConfig);
+  const githubConfigSource = useAppStore((s) => s.githubConfigSource);
   const syncFiles = useAppStore((s) => s.syncFiles);
   const syncing = useAppStore((s) => s.syncing);
   const lastSyncAtMs = useAppStore((s) => s.lastSyncAtMs);
   const syncStatus = useAppStore((s) => s.syncStatus);
   const syncError = useAppStore((s) => s.syncError);
   const saveGitHubConfig = useAppStore((s) => s.saveGitHubConfig);
+  const clearGitHubConfig = useAppStore((s) => s.clearGitHubConfig);
   const testGitHubConnection = useAppStore((s) => s.testGitHubConnection);
   const syncNow = useAppStore((s) => s.syncNow);
   const initRemoteRepo = useAppStore((s) => s.initRemoteRepo);
@@ -124,13 +132,15 @@ export function SettingsPage() {
   const [showToken, setShowToken] = useState(false);
   const [testingConn, setTestingConn] = useState(false);
   const [connFeedback, setConnFeedback] = useState<{ ok: boolean; text: string; emptyRepo?: boolean } | null>(null);
+  const [pasteBoxOpen, setPasteBoxOpen] = useState(false);
+  const [pasteText, setPasteText] = useState('');
 
   // 存储诊断 & 危险操作二次确认
   const [diagLoading, setDiagLoading] = useState(false);
   const [retryingPersist, setRetryingPersist] = useState(false);
   const [clearingImageCache, setClearingImageCache] = useState(false);
   const [confirmAction, setConfirmAction] = useState<
-    null | 'rebuild_cache' | 'reset_local' | 'force_push' | 'force_pull'
+    null | 'rebuild_cache' | 'reset_local' | 'force_push' | 'force_pull' | 'clear_github'
   >(null);
   const [busyAction, setBusyAction] = useState(false);
   const [storageDiag, setStorageDiag] = useState<{
@@ -163,6 +173,11 @@ export function SettingsPage() {
       setRepo(githubConfig.repo);
       setBranch(githubConfig.branch);
       setToken(githubConfig.token);
+    } else {
+      setOwner('');
+      setRepo('');
+      setBranch('main');
+      setToken('');
     }
   }, [githubConfig]);
 
@@ -207,13 +222,18 @@ export function SettingsPage() {
     if (enabled) void syncNow();
   };
 
-  const handleTestAndSaveGithub = async () => {
-    const rawBranch = branch.trim();
+  const handleTestAndSaveGithub = async (override?: {
+    owner: string;
+    repo: string;
+    branch: string;
+    token: string;
+  }) => {
+    const rawBranch = (override ? override.branch : branch).trim();
     const cfg = {
-      owner: owner.trim(),
-      repo: repo.trim(),
+      owner: (override ? override.owner : owner).trim(),
+      repo: (override ? override.repo : repo).trim(),
       branch: rawBranch || 'main',
-      token: token.trim(),
+      token: (override ? override.token : token).trim(),
       enabled: githubConfig?.enabled ?? true,
     };
     if (!cfg.owner || !cfg.repo || !cfg.token) {
@@ -231,7 +251,10 @@ export function SettingsPage() {
           branch: finalBranch,
           enabled: true,
         };
+        setOwner(finalCfg.owner);
+        setRepo(finalCfg.repo);
         setBranch(finalBranch);
+        setToken(finalCfg.token);
         await saveGitHubConfig(finalCfg);
         setConnFeedback({
           ok: true,
@@ -247,6 +270,39 @@ export function SettingsPage() {
       }
     } finally {
       setTestingConn(false);
+    }
+  };
+
+  const handleCopyConfigString = async () => {
+    try {
+      const encoded = encodeGitHubConfigString({
+        owner: owner.trim(),
+        repo: repo.trim(),
+        branch: branch.trim() || 'main',
+        token: token.trim(),
+      });
+      await navigator.clipboard.writeText(encoded);
+      showToast('已复制配置串（含 PAT，仅限本人设备粘贴）');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '复制失败，请手动检查剪贴板权限');
+    }
+  };
+
+  const handleApplyPastedConfig = async () => {
+    try {
+      const decoded = decodeGitHubConfigString(pasteText);
+      setOwner(decoded.owner);
+      setRepo(decoded.repo);
+      setBranch(decoded.branch);
+      setToken(decoded.token);
+      setPasteBoxOpen(false);
+      setPasteText('');
+      await handleTestAndSaveGithub(decoded);
+    } catch (err) {
+      setConnFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : '配置串解析失败',
+      });
     }
   };
 
@@ -637,6 +693,14 @@ export function SettingsPage() {
                 <span className="text-[10px] text-[var(--text-muted)]">PAT 仅存本机，不同步</span>
               </div>
 
+              {(githubConfigSource === 'legacy_v3' || githubConfigSource === 'dev_env') && (
+                <div className="rounded-xl bg-[var(--accent-soft)] px-3 py-1.5 text-[11px] font-semibold text-[var(--accent)]">
+                  {githubConfigSource === 'legacy_v3'
+                    ? '已从旧版数据库自动继承同步配置，无需重新输入'
+                    : '已从本地 .env.local 自动预填（仅本地开发生效，绝不打包上线）'}
+                </div>
+              )}
+
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <input
                   type="text"
@@ -702,6 +766,26 @@ export function SettingsPage() {
                   <span>{testingConn ? '检测中…' : '测试连接并保存'}</span>
                 </button>
 
+                {owner.trim() && repo.trim() && token.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyConfigString()}
+                    className="tap-scale inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>复制配置串</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setPasteBoxOpen((v) => !v)}
+                  className="tap-scale inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  <ClipboardPaste className="h-3.5 w-3.5" />
+                  <span>{pasteBoxOpen ? '收起粘贴框' : '粘贴导入配置'}</span>
+                </button>
+
                 {(connFeedback?.emptyRepo || syncStatus === 'empty_repo' || (isBound && syncFiles.length === 0)) && (
                   <button
                     type="button"
@@ -717,6 +801,31 @@ export function SettingsPage() {
                   </button>
                 )}
               </div>
+
+              {pasteBoxOpen && (
+                <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3">
+                  <textarea
+                    rows={2}
+                    placeholder="粘贴从其他设备复制的 bodyos-sync:v1:... 配置串"
+                    value={pasteText}
+                    onChange={(e) => setPasteText(e.target.value)}
+                    className="w-full resize-none rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-2.5 font-mono text-[11px] outline-none focus:border-[var(--accent)]"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-[var(--text-muted)]">
+                      解析后自动填入并测试连接保存
+                    </span>
+                    <button
+                      type="button"
+                      disabled={testingConn || !pasteText.trim()}
+                      onClick={() => void handleApplyPastedConfig()}
+                      className="tap-scale rounded-xl bg-[var(--accent)] px-3 py-1.5 text-xs font-black text-[var(--accent-fg)] disabled:opacity-45"
+                    >
+                      解析并测试保存
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {syncFiles.length > 0 && (
                 <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
@@ -761,6 +870,14 @@ export function SettingsPage() {
                     className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-1.5 font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   >
                     强制推送本地覆盖远端
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmAction('clear_github')}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger-soft)] px-3 py-1.5 font-bold text-[var(--danger)]"
+                  >
+                    <Unlink className="h-3 w-3" />
+                    <span>解绑配置</span>
                   </button>
                 </div>
               )}
@@ -976,7 +1093,9 @@ export function SettingsPage() {
                         ? '危险操作：确认清空本机所有训练日志与自定义计划并重新初始化？'
                         : confirmAction === 'force_pull'
                           ? '确认丢弃本地未同步修改，强制以 GitHub 远端数据覆盖本机？'
-                          : '确认以本机当前数据强制覆盖 GitHub 远端文件？'}
+                          : confirmAction === 'clear_github'
+                            ? '确认解绑本机 GitHub 私有仓库配置并清除本地保存的 PAT？（不会删除云端仓库文件）'
+                            : '确认以本机当前数据强制覆盖 GitHub 远端文件？'}
                   </p>
                   <div className="flex gap-2">
                     <button
@@ -997,6 +1116,10 @@ export function SettingsPage() {
                           } else if (confirmAction === 'force_push') {
                             const res = await forcePushRemote();
                             showToast(res.ok ? `已推送覆盖 ${res.pushedPaths.length} 个文件` : (res.error ?? '推送失败'));
+                          } else if (confirmAction === 'clear_github') {
+                            await clearGitHubConfig();
+                            setConnFeedback(null);
+                            showToast('已解绑本机 GitHub 同步配置');
                           }
                         } finally {
                           setBusyAction(false);

@@ -2,7 +2,7 @@ import { addDays } from '../sync/clock';
 import type {
   DailyCheckInLog,
   LocalDate,
-  PlansFileV3,
+  PlansFile,
   RehabCriterion,
   RehabItem,
   RehabLog,
@@ -222,7 +222,7 @@ export function computeWeeklyRehabProgress(
   today: LocalDate,
   rehabLogs: RehabLog[],
   workouts: WorkoutLog[],
-  plans: PlansFileV3,
+  plans: PlansFile,
 ): { completedDays: LocalDate[]; count: number; target: number; linkedWorkoutDoneToday: boolean } {
   const mod = plans.rehabModules[moduleId];
   const target = mod?.schedule.type === 'weekly' ? mod.schedule.target : 3;

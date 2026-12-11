@@ -9,6 +9,7 @@ coverage
 # 个人隐私与本地数据文件（严禁推送到公开仓库）
 docs/DESIGN.md
 bodyos-backup*.json
+bodyos-emergency*.json
 state.json
 plans.json
 logs/

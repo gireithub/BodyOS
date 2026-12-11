@@ -1,648 +1,436 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Check,
   ChevronLeft,
-  Play,
-  SkipForward,
-  Square,
-  Volume2,
-  VolumeX,
+  ChevronRight,
+  Info,
+  Minus,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { EXERCISE_MAP } from '../catalog/exercises';
 import { ExerciseGuideModal } from '../components/ExerciseGuideModal';
-import { PoseFigure } from '../components/PoseFigure';
-import { resolveExerciseMedia, resolveExercisePose } from '../domain/videoLinks';
+import { ExerciseVisual } from '../components/ExerciseVisual';
+import { GuidedTimerCard } from '../components/runner/GuidedTimerCard';
+import { RunnerShell, useVisualFlash } from '../components/runner/RunnerShell';
+import { resolveExerciseMedia } from '../domain/videoLinks';
 import { useAudioCues } from '../hooks/useAudioCues';
-import { useDriftFreeTimer } from '../hooks/useDriftFreeTimer';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { navigateTo } from '../router';
-import { useAppStore } from '../stores/useAppStore';
-import type { RehabDraftPayload, RehabDraftStep, RehabMode } from '../types/models';
+import { ACUTE_DRAFT_SLOT, useAppStore } from '../stores/useAppStore';
+import type { ExerciseDef, RehabDraftPayload } from '../types/models';
 
-const MODE_BADGE: Record<RehabMode, string> = {
-  daily: '每日完整版',
-  protective: '红灯保护降阶',
-  minimal: '2 分钟忙碌保底',
-  core_strength: '核心完整版',
-  core_quick: '侧桥 + 臀桥精简版',
-  acute_relief: '长途开车 5 分钟急救',
-};
-
-function formatClock(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
-interface RehabRunnerProps {
-  acute?: boolean;
-}
-
-export function RehabRunner({ acute = false }: RehabRunnerProps) {
-  const {
-    plans,
-    activeSessions,
-    activeRehabSlot,
-    soundEnabled,
-    setSoundEnabled,
-    updateRehabDraft,
-    discardRehabDraft,
-    finishRehab,
-    finishAcuteDriving,
-  } = useAppStore();
-
-  // 轻量化开车急救流（纯内存，不写 activeSessions）
-  const initialAcuteSteps = useMemo<RehabDraftStep[]>(() => {
-    if (!acute || !plans) return [];
-    const flow = plans.flows['acute-driving'];
-    if (!flow) return [];
-    return flow.items
-      .map((item, idx) => {
-        const ex = EXERCISE_MAP[item.exerciseId] ?? plans.customExercises[item.exerciseId];
-        if (!ex) return null;
-        return {
-          itemId: `acute-${idx}-${item.exerciseId}`,
-          exerciseId: ex.id,
-          name: ex.name,
-          sets: item.sets ?? 1,
-          ...(item.reps !== undefined ? { reps: item.reps } : {}),
-          ...(item.durationSec !== undefined ? { durationSec: item.durationSec } : {}),
-          ...(ex.holdSecPerRep !== undefined ? { holdSecPerRep: ex.holdSecPerRep } : {}),
-          perSide: Boolean(ex.perSide),
-          cues: ex.cues,
-          targetTags: ex.targetTags,
-          ...(ex.pose ? { pose: ex.pose } : {}),
-          completedSets: 0,
-        };
-      })
-      .filter((x): x is RehabDraftStep => x !== null);
-  }, [acute, plans]);
-
-  const [acuteSteps, setAcuteSteps] = useState<RehabDraftStep[]>(initialAcuteSteps);
-  const [acuteIdx, setAcuteIdx] = useState(0);
-
-  useEffect(() => {
-    if (acute) {
-      setAcuteSteps(initialAcuteSteps);
-      setAcuteIdx(0);
+export function RehabRunner({ acute = false }: { acute?: boolean }) {
+  const plans = useAppStore((s) => s.plans);
+  const soundEnabled = useAppStore((s) => s.soundEnabled);
+  const activeRehabSlot = useAppStore((s) => s.activeRehabSlot);
+  const draftRow = useAppStore((s) => {
+    if (acute) return s.activeSessions.find((d) => d.slot === ACUTE_DRAFT_SLOT);
+    if (s.activeRehabSlot) {
+      return s.activeSessions.find((d) => d.slot === s.activeRehabSlot);
     }
-  }, [acute, initialAcuteSteps]);
+    return s.activeSessions.find((d) => d.kind === 'rehab');
+  });
 
-  // 持久康复槽位
-  const resolvedSlot =
-    activeRehabSlot ?? activeSessions.find((d) => d.kind === 'rehab')?.slot ?? null;
-  const draftRow = !acute && resolvedSlot
-    ? activeSessions.find((d) => d.slot === resolvedSlot)
-    : undefined;
-  const draftPayload = draftRow?.payload as RehabDraftPayload | undefined;
+  const updateRehabDraft = useAppStore((s) => s.updateRehabDraft);
+  const finishRehab = useAppStore((s) => s.finishRehab);
+  const discardRehabDraft = useAppStore((s) => s.discardRehabDraft);
+  const startAcuteDriving = useAppStore((s) => s.startAcuteDriving);
+  const finishAcuteDriving = useAppStore((s) => s.finishAcuteDriving);
 
-  const steps = acute ? acuteSteps : draftPayload?.steps ?? [];
-  const activeIdx = acute ? acuteIdx : draftPayload?.activeStepIdx ?? 0;
-  const currentStep = steps[activeIdx];
-  const mode: RehabMode = acute ? 'acute_relief' : draftPayload?.mode ?? 'daily';
-  const title = acute ? '长途开车 5 分钟护腰急救' : draftPayload?.moduleName ?? '康复训练';
+  const slot = draftRow?.slot ?? (acute ? ACUTE_DRAFT_SLOT : activeRehabSlot ?? '');
+  const payload = draftRow?.payload as RehabDraftPayload | undefined;
 
-  const wakeLock = useWakeLock(steps.length > 0);
   const audio = useAudioCues(soundEnabled);
+  const wakeLock = useWakeLock(Boolean(payload));
+  const { flash, triggerFlash } = useVisualFlash();
 
-  const [flashActive, setFlashActive] = useState(false);
-  const triggerFlash = useCallback(() => {
-    setFlashActive(true);
-    window.setTimeout(() => setFlashActive(false), 600);
-  }, []);
-
-  // 计时类状态
-  const [sideNum, setSideNum] = useState<1 | 2>(1);
-  const [timerEndTs, setTimerEndTs] = useState<number | null>(null);
-  const [bufferEndTs, setBufferEndTs] = useState<number | null>(null);
-
-  // 保持类（holdSecPerRep）节拍器状态
-  const [holdRunning, setHoldRunning] = useState(false);
-  const [holdPhase, setHoldPhase] = useState<'hold' | 'relax'>('hold');
-  const [holdSecLeft, setHoldSecLeft] = useState(0);
-  const [holdRepCount, setHoldRepCount] = useState(0);
-
-  // 结束弹窗 + 阶段自评状态
+  const [visualPhase, setVisualPhase] = useState<'idle' | 'start' | 'peak'>('idle');
+  const [autoAdvanceSec, setAutoAdvanceSec] = useState<number | null>(null);
   const [finishModalOpen, setFinishModalOpen] = useState(false);
-  const [note, setNote] = useState('');
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [noteInput, setNoteInput] = useState('');
   const [assessment, setAssessment] = useState<Record<string, boolean | number>>({});
-  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideExercise, setGuideExercise] = useState<ExerciseDef | null>(null);
 
-  const setActiveStepIdx = useCallback(
-    (nextIdx: number) => {
-      setTimerEndTs(null);
-      setBufferEndTs(null);
-      setSideNum(1);
-      setHoldRunning(false);
-      setHoldRepCount(0);
-      if (acute) {
-        setAcuteIdx(nextIdx);
-      } else if (resolvedSlot) {
-        void updateRehabDraft(resolvedSlot, (prev) => ({
-          ...prev,
-          activeStepIdx: nextIdx,
-        }));
-      }
-    },
-    [acute, resolvedSlot, updateRehabDraft],
-  );
+  const safeIdx = payload
+    ? Math.min(Math.max(0, payload.activeStepIdx), Math.max(0, payload.steps.length - 1))
+    : 0;
+  const currentStep = payload?.steps[safeIdx];
 
-  const incrementCurrentSet = useCallback(() => {
-    audio.playCheck();
-    if (acute) {
-      setAcuteSteps((prev) =>
-        prev.map((s, i) =>
-          i === activeIdx ? { ...s, completedSets: Math.min(s.sets, s.completedSets + 1) } : s,
-        ),
-      );
-    } else if (resolvedSlot) {
-      void updateRehabDraft(resolvedSlot, (prev) => ({
-        ...prev,
-        steps: prev.steps.map((s, i) =>
-          i === activeIdx ? { ...s, completedSets: Math.min(s.sets, s.completedSets + 1) } : s,
-        ),
-      }));
-    }
-  }, [acute, activeIdx, audio, resolvedSlot, updateRehabDraft]);
-
-  // 保持类节拍器循环
+  // 直接访问/刷新 #/runner/acute 且尚无草稿时自动初始化急救草稿，避免卡死
   useEffect(() => {
-    if (!holdRunning || !currentStep?.holdSecPerRep) return;
-    const holdDur = currentStep.holdSecPerRep;
-    const relaxDur = 2;
-    const targetReps = currentStep.reps ?? 10;
+    if (acute && plans && !draftRow) {
+      void startAcuteDriving();
+    }
+  }, [acute, plans, draftRow, startAcuteDriving]);
 
-    let phase: 'hold' | 'relax' = 'hold';
-    let secLeft = holdDur;
-    let repsDone = 0;
+  useEffect(() => {
+    setAutoAdvanceSec(null);
+  }, [safeIdx]);
 
-    audio.playMetronomePhase('concentric');
-    setHoldPhase('hold');
-    setHoldSecLeft(holdDur);
-    setHoldRepCount(0);
-
-    const timer = window.setInterval(() => {
-      if (secLeft > 1) {
-        secLeft -= 1;
-        setHoldSecLeft(secLeft);
-        return;
+  useEffect(() => {
+    if (autoAdvanceSec === null || !payload || !slot) return;
+    if (autoAdvanceSec <= 0) {
+      setAutoAdvanceSec(null);
+      const nextIdx = payload.steps.findIndex((s, i) => i > safeIdx && s.completedSets < s.sets);
+      if (nextIdx >= 0) {
+        void updateRehabDraft(slot, (p) => ({ ...p, activeStepIdx: nextIdx }));
       }
-
-      if (phase === 'hold') {
-        repsDone += 1;
-        setHoldRepCount(repsDone);
-        if (repsDone >= targetReps) {
-          audio.playRestDone();
-          triggerFlash();
-          setHoldRunning(false);
-          incrementCurrentSet();
-          return;
-        }
-        phase = 'relax';
-        secLeft = relaxDur;
-        audio.playMetronomePhase('eccentric');
-        setHoldPhase('relax');
-        setHoldSecLeft(relaxDur);
-      } else {
-        phase = 'hold';
-        secLeft = holdDur;
-        audio.playMetronomePhase('concentric');
-        setHoldPhase('hold');
-        setHoldSecLeft(holdDur);
-      }
-    }, 1000);
-
-    return () => window.clearInterval(timer);
-  }, [holdRunning, currentStep, audio, triggerFlash, incrementCurrentSet]);
-
-  // 计时类到期处理
-  const handleTimerComplete = useCallback(() => {
-    if (!currentStep) return;
-    if (currentStep.perSide && sideNum === 1) {
-      audio.playSwitchSide();
-      triggerFlash();
-      setSideNum(2);
-      setTimerEndTs(Date.now() + (currentStep.durationSec ?? 30) * 1000);
       return;
     }
+    const id = window.setTimeout(
+      () => setAutoAdvanceSec((v) => (v !== null ? v - 1 : null)),
+      1000,
+    );
+    return () => window.clearTimeout(id);
+  }, [autoAdvanceSec, payload, safeIdx, slot, updateRehabDraft]);
 
-    audio.playRestDone();
-    triggerFlash();
-    setTimerEndTs(null);
-    setSideNum(1);
-    incrementCurrentSet();
+  const changeSetCount = useCallback(
+    (delta: 1 | -1) => {
+      if (!payload || !slot || !currentStep) return;
+      audio.unlock();
+      if (delta > 0) {
+        audio.playCheck();
+        triggerFlash('rehab');
+      }
+      const nextCompleted = Math.min(
+        currentStep.sets,
+        Math.max(0, currentStep.completedSets + delta),
+      );
+      void updateRehabDraft(slot, (p) => ({
+        ...p,
+        steps: p.steps.map((s, i) => (i === safeIdx ? { ...s, completedSets: nextCompleted } : s)),
+      }));
+      if (delta > 0 && nextCompleted >= currentStep.sets) {
+        const hasNext = payload.steps.some((s, i) => i > safeIdx && s.completedSets < s.sets);
+        if (hasNext) setAutoAdvanceSec(3);
+      }
+    },
+    [audio, currentStep, payload, safeIdx, slot, triggerFlash, updateRehabDraft],
+  );
 
-    const nextSetsDone = currentStep.completedSets + 1;
-    if (nextSetsDone >= currentStep.sets && activeIdx + 1 < steps.length) {
-      setBufferEndTs(Date.now() + 3000);
-    }
-  }, [
-    activeIdx,
-    audio,
-    currentStep,
-    incrementCurrentSet,
-    sideNum,
-    steps.length,
-    triggerFlash,
-  ]);
-
-  const countdown = useDriftFreeTimer(timerEndTs, handleTimerComplete);
-
-  const handleBufferComplete = useCallback(() => {
-    setBufferEndTs(null);
-    if (activeIdx + 1 < steps.length) {
-      setActiveStepIdx(activeIdx + 1);
-    }
-  }, [activeIdx, setActiveStepIdx, steps.length]);
-
-  const bufferTimer = useDriftFreeTimer(bufferEndTs, handleBufferComplete);
-
-  if (steps.length === 0 || !currentStep) {
+  if (!payload || !plans) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-        <p className="text-sm text-[var(--text-secondary)]">当前没有进行中的康复任务。</p>
+        <p className="text-sm text-[var(--text-secondary)]">
+          {acute ? '正在准备护腰急救流程…' : '当前没有进行中的康复草稿。'}
+        </p>
         <button
           type="button"
           onClick={() => navigateTo('today')}
-          className="rounded-xl bg-[var(--accent)] px-5 py-2.5 text-sm font-bold text-[var(--accent-fg)]"
+          className="rounded-2xl bg-[var(--rehab)] px-5 py-2.5 text-sm font-black text-[var(--rehab-fg)]"
         >
-          返回今日
+          返回今日页
         </button>
       </div>
     );
   }
 
-  // 脚踝每日完整版才需要弹出阶段自评项
-  const stageCriteria =
-    !acute && draftPayload?.mode === 'daily' && plans
-      ? plans.rehabModules[draftPayload.moduleId]?.stages.find(
-          (s) => s.stage === draftPayload.stage,
-        )?.criteria ?? []
-      : [];
+  const currentEx = currentStep
+    ? EXERCISE_MAP[currentStep.exerciseId] ?? plans.customExercises[currentStep.exerciseId]
+    : undefined;
+  const media = resolveExerciseMedia(currentEx);
 
-  const totalSets = steps.reduce((acc, s) => acc + s.sets, 0);
-  const completedSetsTotal = steps.reduce((acc, s) => acc + s.completedSets, 0);
-  const isTimed = currentStep.durationSec !== undefined;
-  const isHold = !isTimed && currentStep.holdSecPerRep !== undefined;
+  const isTimed = Boolean(currentStep?.durationSec && !currentStep?.reps);
+  const isHold = Boolean(currentStep?.holdSecPerRep && currentStep?.reps && !isTimed);
+  const enableBreath =
+    acute && currentStep?.exerciseId === 'acute-supported-traction-breathing';
 
-  const openFinish = () => {
-    setTimerEndTs(null);
-    setBufferEndTs(null);
-    setHoldRunning(false);
-    // 初始化数字类自评默认值
-    const initAssess: Record<string, boolean | number> = {};
-    for (const c of stageCriteria) {
-      if (c.type === 'number') {
-        initAssess[c.id] = c.threshold ?? 15;
-      }
-    }
-    setAssessment(initAssess);
-    setFinishModalOpen(true);
-  };
+  const completedStepsCount = payload.steps.filter((s) => s.completedSets >= s.sets).length;
+  const mod = plans.rehabModules[payload.moduleId];
+  const stageDef =
+    !acute && payload.mode === 'daily' && payload.stage !== undefined
+      ? mod?.stages.find((st) => st.stage === payload.stage)
+      : undefined;
+  const criteria = stageDef?.criteria ?? [];
 
-  return (
-    <div className="relative flex h-full flex-col bg-[var(--bg-page)]">
-      {flashActive && (
-        <div className="pointer-events-none fixed inset-0 z-50 border-4 border-[var(--accent)] bg-[var(--accent)]/20" />
+  const hasPrev = safeIdx > 0;
+  const hasNext = safeIdx < payload.steps.length - 1;
+  const stepDone = currentStep ? currentStep.completedSets >= currentStep.sets : false;
+
+  const bottomDock = currentStep ? (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        disabled={!hasPrev}
+        onClick={() => void updateRehabDraft(slot, (p) => ({ ...p, activeStepIdx: safeIdx - 1 }))}
+        aria-label="上一项"
+        className="tap-scale inline-flex h-13 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] disabled:opacity-30"
+      >
+        <ChevronLeft className="h-5 w-5" />
+      </button>
+
+      {currentStep.completedSets > 0 && (
+        <button
+          type="button"
+          onClick={() => changeSetCount(-1)}
+          aria-label="撤回 1 组"
+          className="tap-scale inline-flex h-13 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]"
+        >
+          <Minus className="h-5 w-5" />
+        </button>
       )}
 
-      {/* 顶部栏 */}
-      <header className="pt-safe-header shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 pb-2">
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => navigateTo('today')}
-            className="flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-medium text-[var(--text-secondary)]"
-          >
-            <ChevronLeft className="h-4 w-4" />
-            <span>{acute ? '退出' : '暂离'}</span>
-          </button>
+      {!stepDone ? (
+        <button
+          type="button"
+          onClick={() => changeSetCount(1)}
+          className="tap-scale flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--rehab)] px-4 text-sm font-black text-[var(--rehab-fg)] shadow-lg"
+        >
+          <Plus className="h-5 w-5 stroke-[3]" />
+          <span>
+            完成第 {currentStep.completedSets + 1}/{currentStep.sets} 组
+          </span>
+        </button>
+      ) : hasNext ? (
+        <button
+          type="button"
+          onClick={() =>
+            void updateRehabDraft(slot, (p) => ({ ...p, activeStepIdx: safeIdx + 1 }))
+          }
+          className="tap-scale flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-sm font-black text-[var(--accent-fg)] shadow-lg"
+        >
+          <span>下一项</span>
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setNoteInput(payload.note);
+            setConfirmDiscard(false);
+            setFinishModalOpen(true);
+          }}
+          className="tap-scale flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-sm font-black text-[var(--accent-fg)] shadow-lg"
+        >
+          <Check className="h-5 w-5 stroke-[3]" />
+          <span>全部完成 · 提交打卡</span>
+        </button>
+      )}
 
-          <div className="min-w-0 flex-1 text-center">
-            <div className="truncate text-sm font-bold">{title}</div>
-            <div className="flex items-center justify-center gap-2 text-[11px] text-[var(--text-secondary)]">
-              <span className="text-[var(--accent)]">{MODE_BADGE[mode]}</span>
-              <span>
-                {completedSetsTotal}/{totalSets} 组
-              </span>
-              {wakeLock.active && <span>· 常亮</span>}
-            </div>
-          </div>
+      <button
+        type="button"
+        disabled={!hasNext}
+        onClick={() => void updateRehabDraft(slot, (p) => ({ ...p, activeStepIdx: safeIdx + 1 }))}
+        aria-label="下一项"
+        className="tap-scale inline-flex h-13 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] disabled:opacity-30"
+      >
+        <ChevronRight className="h-5 w-5" />
+      </button>
+    </div>
+  ) : undefined;
 
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                audio.unlock();
-                void setSoundEnabled(!soundEnabled);
-              }}
-              aria-label="切换提示音"
-              className="rounded-xl p-2 text-[var(--text-secondary)]"
-            >
-              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={openFinish}
-              className="rounded-xl bg-[var(--bg-card-elevated)] px-2.5 py-1.5 text-xs font-bold"
-            >
-              完成
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <div className="pb-safe-scroll-md flex-1 overflow-y-auto overscroll-y-contain px-4 pt-2.5">
-        <div className="mx-auto max-w-2xl space-y-4">
-          {/* 步骤切换胶囊 */}
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {steps.map((s, idx) => {
-              const done = s.completedSets >= s.sets;
-              const selected = idx === activeIdx;
+  return (
+    <>
+      <RunnerShell
+        title={payload.moduleName}
+        subtitle={`已完成 ${completedStepsCount}/${payload.steps.length} 项${payload.stage ? ` · 阶段 ${payload.stage}` : ''}`}
+        wakeLockActive={wakeLock.active}
+        flash={flash}
+        onBack={() => navigateTo('today')}
+        onFinishClick={() => {
+          setNoteInput(payload.note);
+          setConfirmDiscard(false);
+          setFinishModalOpen(true);
+        }}
+        finishLabel="完成打卡"
+        bottomDock={bottomDock}
+      >
+        <div className="space-y-3 pb-3">
+          {/* 步骤进度胶囊 */}
+          <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+            {payload.steps.map((step, idx) => {
+              const isActive = idx === safeIdx;
+              const isDone = step.completedSets >= step.sets;
               return (
                 <button
-                  key={s.itemId}
+                  key={step.itemId}
                   type="button"
-                  onClick={() => setActiveStepIdx(idx)}
-                  className={`shrink-0 rounded-xl border px-3 py-2 text-left text-xs font-medium ${
-                    selected
-                      ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]'
+                  onClick={() =>
+                    void updateRehabDraft(slot, (p) => ({ ...p, activeStepIdx: idx }))
+                  }
+                  className={`tap-scale inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${
+                    isActive
+                      ? 'bg-[var(--rehab)] text-[var(--rehab-fg)]'
+                      : isDone
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]'
                   }`}
                 >
-                  <div className="font-bold">
-                    {s.name}
-                    {s.sideLabel ? ` (${s.sideLabel})` : ''}
-                  </div>
-                  <div className="text-[10px]">
-                    {s.completedSets}/{s.sets} 组 {done ? '✓' : ''}
-                  </div>
+                  {isDone && <Check className="h-3 w-3" />}
+                  <span className="max-w-[120px] truncate">{step.name}</span>
+                  <span className="tabular-nums text-[10px] opacity-80">
+                    {step.completedSets}/{step.sets}
+                  </span>
                 </button>
               );
             })}
           </div>
 
-          {/* 当前动作主卡片 */}
-          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <h2 className="text-xl font-extrabold">{currentStep.name}</h2>
-                  {currentStep.sideLabel && (
-                    <span className="rounded-lg bg-[var(--accent)]/15 px-2 py-0.5 text-xs font-bold text-[var(--accent)]">
-                      {currentStep.sideLabel}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                  目标：{currentStep.sets} 组 ×{' '}
-                  {isTimed
-                    ? `${currentStep.perSide ? '每侧 ' : ''}${currentStep.durationSec}s`
-                    : `${currentStep.reps ?? 10} 次${
-                        currentStep.holdSecPerRep ? `（每次保持 ${currentStep.holdSecPerRep}s）` : ''
-                      }`}
-                  {' · '}已完成 {currentStep.completedSets}/{currentStep.sets} 组
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4">
-              {(() => {
-                const currentEx =
-                  EXERCISE_MAP[currentStep.exerciseId] ??
-                  plans?.customExercises[currentStep.exerciseId];
-                const livePose = resolveExercisePose(currentEx) ?? currentStep.pose;
-                const liveMedia = resolveExerciseMedia(currentEx);
-                return (
-                  <PoseFigure
-                    pose={livePose}
-                    media={liveMedia}
-                    targetTags={currentStep.targetTags}
-                    size="compact"
-                    holdSecPerRep={currentStep.holdSecPerRep}
-                    onExpand={currentEx ? () => setGuideOpen(true) : undefined}
-                  />
-                );
-              })()}
-            </div>
-
-            <ul className="mt-4 space-y-1.5 rounded-xl bg-[var(--bg-page)] p-3 text-xs text-[var(--text-secondary)]">
-              {currentStep.cues.map((c, i) => (
-                <li key={i}>
-                  {i + 1}. {c}
-                </li>
-              ))}
-            </ul>
-
-            {(EXERCISE_MAP[currentStep.exerciseId] ??
-              plans?.customExercises[currentStep.exerciseId]) && (
-              <button
-                type="button"
-                onClick={() => setGuideOpen(true)}
-                className="mt-2.5 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card-elevated)] py-2 text-xs font-bold text-[var(--accent)]"
-              >
-                放大示范（慢放/定格）与搜真人视频
-              </button>
-            )}
-
-            {/* 交互控制区：计时类 / 保持类 / 计次类 */}
-            <div className="mt-5">
-              {isTimed ? (
-                <div className="space-y-4 text-center">
-                  <div className="font-mono text-5xl font-black text-[var(--accent)]">
-                    {bufferTimer.running
-                      ? `下一项 ${bufferTimer.remainingSec}s`
-                      : countdown.running
-                        ? formatClock(countdown.remainingSec)
-                        : formatClock(currentStep.durationSec ?? 30)}
-                  </div>
-                  {currentStep.perSide && countdown.running && (
-                    <p className="text-xs font-bold text-[var(--accent)]">
-                      当前：第 {sideNum} / 2 侧
-                    </p>
-                  )}
-                  <div className="flex gap-2">
-                    {!countdown.running && !bufferTimer.running ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          audio.unlock();
-                          setSideNum(1);
-                          setTimerEndTs(Date.now() + (currentStep.durationSec ?? 30) * 1000);
-                        }}
-                        className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] py-4 text-base font-extrabold text-[var(--accent-fg)]"
-                      >
-                        <Play className="h-5 w-5" />
-                        <span>开始本组倒计时</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTimerEndTs(null);
-                          setBufferEndTs(null);
-                        }}
-                        className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--bg-card-elevated)] py-4 text-base font-bold"
-                      >
-                        <Square className="h-4 w-4" />
-                        <span>停止计时</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        audio.unlock();
-                        incrementCurrentSet();
-                      }}
-                      aria-label="直接打勾本组"
-                      className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card-elevated)]"
-                    >
-                      <Check className="h-7 w-7 text-[var(--accent)]" strokeWidth={2.8} />
-                    </button>
-                  </div>
-                </div>
-              ) : isHold ? (
-                <div className="space-y-4 text-center">
-                  {holdRunning && (
-                    <div>
-                      <div className="text-3xl font-black text-[var(--accent)]">
-                        {holdPhase === 'hold' ? `保持 ${holdSecLeft}s` : `放松 ${holdSecLeft}s`}
-                      </div>
-                      <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                        本组次数：{holdRepCount} / {currentStep.reps ?? 10}
-                      </p>
+          {currentStep && (
+            <>
+              <div className="surface-card space-y-3 rounded-3xl p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-lg bg-[var(--rehab-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--rehab)]">
+                        第 {safeIdx + 1}/{payload.steps.length} 项
+                      </span>
+                      {currentStep.sideLabel && (
+                        <span className="rounded-lg bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] font-bold text-[var(--text-primary)]">
+                          {currentStep.sideLabel}
+                        </span>
+                      )}
                     </div>
+                    <h2 className="mt-1.5 text-lg font-black">{currentStep.name}</h2>
+                    <p className="mt-0.5 text-xs font-semibold text-[var(--text-secondary)]">
+                      {currentStep.sets} 组 ×{' '}
+                      {isTimed
+                        ? `${currentStep.perSide ? '每侧 ' : ''}${currentStep.durationSec} 秒`
+                        : `${currentStep.perSide ? '每侧 ' : ''}${currentStep.reps ?? 10} 次${
+                            currentStep.holdSecPerRep
+                              ? `（每次保持 ${currentStep.holdSecPerRep}s）`
+                              : ''
+                          }`}
+                      <span className="ml-2 font-mono text-[var(--accent)]">
+                        已完成 {currentStep.completedSets}/{currentStep.sets} 组
+                      </span>
+                    </p>
+                  </div>
+                  {currentEx && (
+                    <button
+                      type="button"
+                      onClick={() => setGuideExercise(currentEx)}
+                      className="tap-scale inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+                    >
+                      <Info className="h-4 w-4" />
+                    </button>
                   )}
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        audio.unlock();
-                        setHoldRunning((v) => !v);
-                      }}
-                      className={`flex flex-1 items-center justify-center gap-2 rounded-2xl py-4 text-base font-extrabold ${
-                        holdRunning
-                          ? 'bg-[var(--bg-card-elevated)] text-[var(--text-primary)]'
-                          : 'bg-[var(--accent)] text-[var(--accent-fg)]'
-                      }`}
-                    >
-                      {holdRunning ? <Square className="h-4 w-4" /> : <Play className="h-5 w-5" />}
-                      <span>{holdRunning ? '停止保持节拍' : '开始保持节拍'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        audio.unlock();
-                        incrementCurrentSet();
-                      }}
-                      aria-label="完成一组"
-                      className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card-elevated)]"
-                    >
-                      <Check className="h-7 w-7 text-[var(--accent)]" strokeWidth={2.8} />
-                    </button>
-                  </div>
                 </div>
-              ) : (
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex gap-1.5">
-                    {Array.from({ length: currentStep.sets }).map((_, i) => (
-                      <span
-                        key={i}
-                        className={`h-3 w-8 rounded-full ${
-                          i < currentStep.completedSets
-                            ? 'bg-[var(--accent)]'
-                            : 'bg-[var(--bg-card-elevated)]'
-                        }`}
-                      />
-                    ))}
-                  </div>
+
+                <ExerciseVisual
+                  media={media}
+                  name={currentStep.name}
+                  kind={currentEx?.kind}
+                  targetTags={currentStep.targetTags}
+                  variant="card"
+                  activePhase={visualPhase}
+                />
+
+                <ul className="space-y-1 rounded-2xl bg-[var(--bg-page)] px-3 py-2.5 text-xs text-[var(--text-secondary)]">
+                  {currentStep.cues.map((cue, idx) => (
+                    <li key={idx} className="flex gap-2 leading-relaxed">
+                      <span className="font-mono font-bold text-[var(--rehab)]">{idx + 1}.</span>
+                      <span>{cue}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {autoAdvanceSec !== null && (
+                <div className="flex items-center justify-between rounded-2xl bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-bold text-[var(--accent)]">
+                  <span>本项已完成！{autoAdvanceSec} 秒后自动进下一项…</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      audio.unlock();
-                      incrementCurrentSet();
-                    }}
-                    className="flex h-16 min-w-[140px] items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-6 text-base font-extrabold text-[var(--accent-fg)] active:scale-95"
+                    onClick={() => setAutoAdvanceSec(null)}
+                    className="underline"
                   >
-                    <Check className="h-6 w-6" strokeWidth={3} />
-                    <span>完成 1 组</span>
+                    取消
                   </button>
                 </div>
               )}
-            </div>
-          </div>
 
-          {/* 下一项 / 结束 */}
-          <div className="flex gap-2">
-            {activeIdx + 1 < steps.length ? (
-              <button
-                type="button"
-                onClick={() => setActiveStepIdx(activeIdx + 1)}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[var(--bg-card-elevated)] py-3.5 text-sm font-bold"
-              >
-                <span>下一项：{steps[activeIdx + 1].name}</span>
-                <SkipForward className="h-4 w-4" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={openFinish}
-                className="flex-1 rounded-2xl bg-[var(--accent)] py-4 text-base font-extrabold text-[var(--accent-fg)]"
-              >
-                完成并保存记录
-              </button>
-            )}
-          </div>
+              {/* 统一防漂移计时 / 保持发力跟练器 */}
+              {(isTimed || isHold) && (
+                <GuidedTimerCard
+                  stepKey={`${currentStep.itemId}-${safeIdx}-${currentStep.completedSets}`}
+                  mode={isTimed ? 'timed' : 'hold'}
+                  durationSec={currentStep.durationSec}
+                  holdSecPerRep={currentStep.holdSecPerRep}
+                  targetReps={currentStep.reps}
+                  perSide={currentStep.perSide}
+                  enableBreathGuide={enableBreath}
+                  tone={acute ? 'timer' : 'rehab'}
+                  audio={audio}
+                  onFlash={triggerFlash}
+                  onVisualPhaseChange={setVisualPhase}
+                  onComplete={() => changeSetCount(1)}
+                />
+              )}
+            </>
+          )}
         </div>
-      </div>
+      </RunnerShell>
 
-      {/* 完成与阶段自评弹窗 */}
+      {/* 结束打卡与阶段自评弹窗 */}
       {finishModalOpen && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/75 p-4 sm:items-center">
-          <div className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 shadow-2xl">
-            <h3 className="text-lg font-extrabold">完成{title}</h3>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">
-              已完成 {completedSetsTotal} / {totalSets} 组 · {MODE_BADGE[mode]}
-            </p>
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"
+          onClick={() => setFinishModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="w-full max-w-md space-y-4 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h3 className="text-lg font-black">完成 {payload.moduleName}</h3>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                已完成 {completedStepsCount}/{payload.steps.length} 项动作
+              </p>
+            </div>
 
-            {stageCriteria.length > 0 && (
-              <div className="mt-4 space-y-3 rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/5 p-3">
-                <div className="text-xs font-bold text-[var(--accent)]">
-                  阶段 {draftPayload?.stage} 达标快速自评（用于 7 天窗口升阶评估）
+            {criteria.length > 0 && (
+              <div className="space-y-2.5 rounded-2xl bg-[var(--bg-page)] p-3.5">
+                <div className="text-xs font-bold text-[var(--rehab)]">
+                  阶段 {payload.stage} 升阶自评（可选）
                 </div>
-                {stageCriteria.map((c) => (
-                  <div key={c.id} className="space-y-1.5 text-xs">
-                    <div className="font-medium">{c.label}</div>
+                {criteria.map((c) => (
+                  <div key={c.id} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="leading-snug text-[var(--text-primary)]">{c.label}</span>
                     {c.type === 'boolean' ? (
-                      <div className="grid grid-cols-2 gap-2">
-                        {[true, false].map((val) => (
+                      <div className="inline-flex shrink-0 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-0.5">
+                        {[
+                          { v: true, label: '是' },
+                          { v: false, label: '否' },
+                        ].map((opt) => (
                           <button
-                            key={String(val)}
+                            key={String(opt.v)}
                             type="button"
-                            onClick={() => setAssessment((prev) => ({ ...prev, [c.id]: val }))}
-                            className={`rounded-xl border py-2 font-bold ${
-                              assessment[c.id] === val
-                                ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
-                                : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-secondary)]'
+                            onClick={() =>
+                              setAssessment((prev) => ({ ...prev, [c.id]: opt.v }))
+                            }
+                            className={`rounded-lg px-3 py-1 font-bold ${
+                              assessment[c.id] === opt.v
+                                ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                                : 'text-[var(--text-secondary)]'
                             }`}
                           >
-                            {val ? '是，达标' : '否，还需巩固'}
+                            {opt.label}
                           </button>
                         ))}
                       </div>
                     ) : (
                       <input
                         type="number"
+                        inputMode="numeric"
                         min={0}
-                        max={200}
-                        value={typeof assessment[c.id] === 'number' ? (assessment[c.id] as number) : 0}
-                        onChange={(e) =>
-                          setAssessment((prev) => ({
-                            ...prev,
-                            [c.id]: Number.parseInt(e.target.value, 10) || 0,
-                          }))
+                        placeholder={c.threshold ? `≥${c.threshold}` : '数值'}
+                        value={
+                          typeof assessment[c.id] === 'number' ? String(assessment[c.id]) : ''
                         }
-                        className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 py-2 font-mono text-sm"
+                        onChange={(e) => {
+                          const n = Number.parseFloat(e.target.value);
+                          setAssessment((prev) => {
+                            const copy = { ...prev };
+                            if (Number.isFinite(n)) copy[c.id] = n;
+                            else delete copy[c.id];
+                            return copy;
+                          });
+                        }}
+                        className="w-20 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1.5 text-center font-mono text-xs outline-none focus:border-[var(--accent)]"
                       />
                     )}
                   </div>
@@ -650,16 +438,16 @@ export function RehabRunner({ acute = false }: RehabRunnerProps) {
               </div>
             )}
 
-            <div className="mt-3">
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                备注（可选）
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[var(--text-secondary)]">
+                体感备注（可选）
               </label>
-              <input
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="例如：右脚外踝放松不少"
-                className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
+              <textarea
+                rows={2}
+                value={noteInput}
+                onChange={(e) => setNoteInput(e.target.value)}
+                placeholder="例如：单脚站稳了很多、外踝轻微酸胀…"
+                className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
               />
             </div>
 
@@ -667,58 +455,65 @@ export function RehabRunner({ acute = false }: RehabRunnerProps) {
               type="button"
               onClick={() => {
                 if (acute) {
-                  const doneIds = acuteSteps
+                  const doneIds = payload.steps
                     .filter((s) => s.completedSets > 0)
                     .map((s) => s.itemId);
-                  void finishAcuteDriving(doneIds, note);
-                } else if (resolvedSlot) {
-                  void finishRehab(resolvedSlot, {
-                    assessment: stageCriteria.length > 0 ? assessment : undefined,
-                    note,
-                  });
+                  void finishAcuteDriving(doneIds, noteInput);
+                } else {
+                  void finishRehab(slot, { assessment, note: noteInput });
                 }
               }}
-              className="mt-4 w-full rounded-xl bg-[var(--accent)] py-3 text-sm font-extrabold text-[var(--accent-fg)]"
+              className="tap-scale min-h-[50px] w-full rounded-2xl bg-[var(--accent)] text-sm font-black text-[var(--accent-fg)]"
             >
-              保存记录
+              保存打卡记录
             </button>
 
-            <div className="mt-3 flex items-center justify-between text-xs">
-              {!acute && resolvedSlot ? (
-                <button
-                  type="button"
-                  onClick={() => void discardRehabDraft(resolvedSlot)}
-                  className="text-red-500 hover:underline dark:text-red-400"
-                >
-                  放弃草稿
-                </button>
+            <div className="border-t border-[var(--border-subtle)] pt-3">
+              {!confirmDiscard ? (
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDiscard(true)}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[var(--danger)]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>放弃草稿</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFinishModalOpen(false)}
+                    className="rounded-xl px-3 py-1.5 text-xs font-bold text-[var(--text-secondary)]"
+                  >
+                    继续练习
+                  </button>
+                </div>
               ) : (
-                <span />
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-3.5 py-2.5">
+                  <span className="text-xs font-bold text-[var(--danger)]">确定放弃当前草稿？</span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void discardRehabDraft(slot)}
+                      className="rounded-xl bg-[var(--danger)] px-3 py-1.5 text-xs font-black text-white"
+                    >
+                      确认放弃
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDiscard(false)}
+                      className="rounded-xl bg-[var(--bg-card)] px-3 py-1.5 text-xs font-bold"
+                    >
+                      取消
+                    </button>
+                  </div>
+                </div>
               )}
-              <button
-                type="button"
-                onClick={() => setFinishModalOpen(false)}
-                className="rounded-lg px-3 py-1.5 text-[var(--text-secondary)]"
-              >
-                继续
-              </button>
             </div>
           </div>
         </div>
       )}
 
-      <ExerciseGuideModal
-        exercise={
-          guideOpen
-            ? EXERCISE_MAP[currentStep.exerciseId] ??
-              plans?.customExercises[currentStep.exerciseId] ??
-              null
-            : null
-        }
-        displayNameOverride={currentStep.name}
-        cuesOverride={currentStep.cues}
-        onClose={() => setGuideOpen(false)}
-      />
-    </div>
+      <ExerciseGuideModal exercise={guideExercise} onClose={() => setGuideExercise(null)} />
+    </>
   );
 }

@@ -1,688 +1,732 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, Eye, Plus, Settings2, Trash2 } from 'lucide-react';
-import { EXERCISE_MAP } from '../../catalog/exercises';
 import {
-  addTrainingDayToPlans,
-  deleteTrainingDayFromPlans,
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  Eye,
+  Plus,
+  Save,
+  Sparkles,
+  Trash2,
+  Wand2,
+} from 'lucide-react';
+import { EXERCISE_MAP } from '../../catalog/exercises';
+import { isDeloadSession } from '../../domain/compose';
+import {
   listActiveExercises,
   listActiveFlows,
   listActiveRehabModules,
   upsertSessionInPlans,
 } from '../../domain/planEditor';
+import { resolveExerciseMedia } from '../../domain/videoLinks';
 import { useAppStore } from '../../stores/useAppStore';
+import { ExerciseVisual } from '../ExerciseVisual';
+import {
+  ChipSelector,
+  ExercisePickerSheet,
+  SegmentedControl,
+  StepperField,
+} from '../ui/FormKit';
 import type {
   ExerciseDef,
-  PlansFileV3,
+  PlansFile,
   Prescription,
-  ResistanceTier,
   SessionTemplate,
-  StateFileV3,
 } from '../../types/models';
-import { FlowsEditorAccordion } from './FlowsEditorAccordion';
+
+const REST_PRESETS = [
+  { value: 45, label: '45s' },
+  { value: 60, label: '60s' },
+  { value: 75, label: '75s' },
+  { value: 90, label: '90s' },
+  { value: 120, label: '120s' },
+];
+
+const TEMPO_PRESETS = [
+  { value: '2-0-1', label: '2-0-1' },
+  { value: '3-0-1', label: '3-0-1' },
+  { value: '3-1-1', label: '3-1-1' },
+  { value: '3-2-1', label: '3-2-1' },
+  { value: '4-2-1', label: '4-2-1' },
+];
+
+const FLOW_FRIENDLY_NAME: Record<string, string> = {
+  'warmup-d1': 'Day 1 推日专项热身',
+  'warmup-d2': 'Day 2 拉日专项热身',
+  'warmup-d3': 'Day 3 下肢 A 热身（含脚踝前置）',
+  'warmup-d4': 'Day 4 上肢综合快热身',
+  'warmup-d5': 'Day 5 下肢 B 热身（含脚踝前置）',
+  'warmup-ankle-pre': '脚踝前置激活（2 分钟）',
+  'stretch-d1': 'Day 1 推日拉伸',
+  'stretch-d2': 'Day 2 拉日拉伸',
+  'stretch-d3': 'Day 3 下肢 A 拉伸',
+  'stretch-d4': 'Day 4 上肢综合拉伸',
+  'stretch-d5': 'Day 5 下肢 B 拉伸',
+  'acute-driving-back': '长途开车 5 分钟护腰急救',
+};
 
 interface SessionEditorPanelProps {
-  plans: PlansFileV3;
-  state: StateFileV3;
-  activeDay: string;
-  onSelectDay: (day: string) => void;
+  plans: PlansFile;
+  dayId: string;
+  onDirtyChange?: (dirty: boolean) => void;
   onSaved: (msg: string) => void;
-  onPreview: (target: { exercise: ExerciseDef; tier?: ResistanceTier; tempo?: string }) => void;
+  onPreview: (ex: ExerciseDef) => void;
+}
+
+function makeDefaultWeeks(
+  weekCount: number,
+  ex: ExerciseDef,
+): Record<number, Prescription> {
+  const weeks: Record<number, Prescription> = {};
+  for (let w = 1; w <= weekCount; w++) {
+    weeks[w] =
+      ex.measure === 'time'
+        ? { sets: 3, durationSec: 30, restSec: 60 }
+        : { sets: 3, reps: 10, restSec: 75, tempo: '2-0-1' };
+  }
+  return weeks;
 }
 
 export function SessionEditorPanel({
   plans,
-  state,
-  activeDay,
-  onSelectDay,
+  dayId,
+  onDirtyChange,
   onSaved,
   onPreview,
 }: SessionEditorPanelProps) {
-  const { commitPlansUpdate } = useAppStore();
+  const commitPlansUpdate = useAppStore((s) => s.commitPlansUpdate);
+  const registerActionUndo = useAppStore((s) => s.registerActionUndo);
 
-  const days = plans.cycle.days;
-  const weeks = useMemo(
-    () => Array.from({ length: plans.cycle.weeks }, (_, i) => i + 1),
-    [plans.cycle.weeks],
+  const session = plans.sessions[dayId];
+  const weekCount = plans.cycle.weeks;
+  const weeks = useMemo(() => Array.from({ length: weekCount }, (_, i) => i + 1), [weekCount]);
+
+  const allExercises = useMemo(() => listActiveExercises(plans), [plans]);
+  const customIds = useMemo(
+    () => new Set(Object.keys(plans.customExercises).filter((k) => !plans.customExercises[k].deletedAt)),
+    [plans.customExercises],
   );
-  const session = activeDay ? plans.sessions[activeDay] : undefined;
-
-  const strengthCatalog = useMemo(
-    () => listActiveExercises(plans, ['dumbbell', 'bodyweight']),
+  const warmupFlows = useMemo(
+    () => listActiveFlows(plans).filter((f) => f.kind === 'warmup'),
     [plans],
   );
-  const activeFlows = useMemo(() => listActiveFlows(plans), [plans]);
+  const stretchFlows = useMemo(
+    () => listActiveFlows(plans).filter((f) => f.kind === 'stretch'),
+    [plans],
+  );
   const activeRehabs = useMemo(() => listActiveRehabModules(plans), [plans]);
 
-  const [metaOpen, setMetaOpen] = useState(false);
-  const [addingDay, setAddingDay] = useState(false);
-  const [newDayName, setNewDayName] = useState('');
-  const [newDayFocus, setNewDayFocus] = useState<'upper' | 'lower'>('upper');
-  const [confirmDeleteDay, setConfirmDeleteDay] = useState(false);
-
-  // Local draft of current SessionTemplate
-  const [draftName, setDraftName] = useState('');
-  const [draftFocus, setDraftFocus] = useState<'upper' | 'lower'>('upper');
-  const [draftWarmupId, setDraftWarmupId] = useState('');
-  const [draftStretchId, setDraftStretchId] = useState('');
-  const [draftRehabIds, setDraftRehabIds] = useState<string[]>([]);
-  const [draftExercises, setDraftExercises] = useState<SessionTemplate['exercises']>([]);
+  const [draft, setDraft] = useState<Omit<SessionTemplate, 'updatedAt' | 'updatedBy' | 'deletedAt'> | null>(null);
+  const [activeWeek, setActiveWeek] = useState<number>(1);
   const [dirty, setDirty] = useState(false);
-  const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-
-  const syncFromSession = (s: SessionTemplate | undefined) => {
-    if (!s) return;
-    setDraftName(s.name);
-    setDraftFocus(s.focus);
-    setDraftWarmupId(s.warmupFlowId);
-    setDraftStretchId(s.stretchFlowId);
-    setDraftRehabIds([...(s.countsTowardRehabIds ?? [])]);
-    setDraftExercises(
-      s.exercises.map((item) => ({
-        exerciseId: item.exerciseId,
-        weeks: Object.fromEntries(
-          Object.entries(item.weeks).map(([k, v]) => [Number(k), { ...v }]),
-        ),
-      })),
-    );
-    setDirty(false);
-    setConfirmDeleteDay(false);
-    setError('');
-  };
+  const [saveError, setSaveError] = useState('');
+  const [pickerTarget, setPickerTarget] = useState<null | { mode: 'add' } | { mode: 'replace'; idx: number }>(null);
 
   useEffect(() => {
-    syncFromSession(session);
-  }, [session?.id, session?.updatedAt]);
-
-  const handleAddDay = async () => {
-    setError('');
-    try {
-      let createdId = '';
-      await commitPlansUpdate((prev) => {
-        const res = addTrainingDayToPlans(prev, {
-          name: newDayName,
-          focus: newDayFocus,
-        });
-        createdId = res.dayId;
-        return res.nextPlans;
-      });
-      setNewDayName('');
-      setAddingDay(false);
-      if (createdId) onSelectDay(createdId);
-      onSaved(`已新增训练日 ${createdId}`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '新增训练日失败');
-    }
-  };
-
-  const handleDeleteDay = async () => {
     if (!session) return;
-    setError('');
-    try {
-      await commitPlansUpdate((prev) => deleteTrainingDayFromPlans(prev, session.id));
-      const fallback = days.find((d) => d !== session.id);
-      if (fallback) onSelectDay(fallback);
-      setConfirmDeleteDay(false);
-      onSaved(`已删除训练日 ${session.id}`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '删除训练日失败');
-      setConfirmDeleteDay(false);
-    }
-  };
-
-  const handleAddExercise = () => {
-    const picked =
-      strengthCatalog.find((e) => !draftExercises.some((row) => row.exerciseId === e.id)) ??
-      strengthCatalog[0];
-    if (!picked) return;
-    const defaultWeeks: Record<number, Prescription> = {};
-    for (const w of weeks) {
-      defaultWeeks[w] =
-        picked.measure === 'time'
-          ? { sets: 3, durationSec: 30, restSec: 60, tempo: '2-0-1' }
-          : { sets: 3, reps: 10, restSec: 75, tempo: '2-0-1' };
-    }
-    setDraftExercises((prev) => [...prev, { exerciseId: picked.id, weeks: defaultWeeks }]);
-    setDirty(true);
-  };
-
-  const moveExercise = (idx: number, delta: -1 | 1) => {
-    const nextIdx = idx + delta;
-    if (nextIdx < 0 || nextIdx >= draftExercises.length) return;
-    setDraftExercises((prev) => {
-      const copy = [...prev];
-      const [picked] = copy.splice(idx, 1);
-      copy.splice(nextIdx, 0, picked);
-      return copy;
+    setDraft({
+      id: session.id,
+      name: session.name,
+      focus: session.focus,
+      warmupFlowId: session.warmupFlowId,
+      stretchFlowId: session.stretchFlowId,
+      ...(session.countsTowardRehabIds ? { countsTowardRehabIds: [...session.countsTowardRehabIds] } : {}),
+      exercises: session.exercises.map((e) => ({
+        exerciseId: e.exerciseId,
+        weeks: Object.fromEntries(
+          Object.entries(e.weeks).map(([k, v]) => [Number(k), { ...v }]),
+        ),
+      })),
     });
-    setDirty(true);
-  };
+    setDirty(false);
+    setSaveError('');
+    setActiveWeek((w) => Math.min(w, weekCount));
+  }, [dayId, session?.updatedAt, weekCount]);
 
-  const replaceExercise = (exIdx: number, nextExerciseId: string) => {
-    setDraftExercises((prev) =>
-      prev.map((item, i) => (i === exIdx ? { ...item, exerciseId: nextExerciseId } : item)),
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  if (!draft || !session) {
+    return (
+      <div className="surface-card rounded-3xl p-6 text-center text-xs text-[var(--text-secondary)]">
+        未找到该训练日配置
+      </div>
     );
+  }
+
+  const patchDraft = (
+    updater: (
+      prev: Omit<SessionTemplate, 'updatedAt' | 'updatedBy' | 'deletedAt'>,
+    ) => Omit<SessionTemplate, 'updatedAt' | 'updatedBy' | 'deletedAt'>,
+  ) => {
+    setDraft((prev) => (prev ? updater(prev) : prev));
     setDirty(true);
   };
 
-  const editPrescription = (exIdx: number, week: number, patch: Partial<Prescription>) => {
-    setDraftExercises((prev) =>
-      prev.map((item, i) => {
+  const updatePresc = (exIdx: number, week: number, patch: Partial<Prescription>) => {
+    patchDraft((prev) => ({
+      ...prev,
+      exercises: prev.exercises.map((item, i) => {
         if (i !== exIdx) return item;
-        const base = item.weeks[week] ?? { sets: 3, reps: 10, restSec: 75, tempo: '2-0-1' };
+        const cur = item.weeks[week] ?? { sets: 3, reps: 10, restSec: 75, tempo: '2-0-1' };
         return {
           ...item,
           weeks: {
             ...item.weeks,
-            [week]: { ...base, ...patch },
+            [week]: { ...cur, ...patch },
           },
         };
       }),
-    );
-    setDirty(true);
+    }));
   };
 
-  const toggleLinkedRehab = (moduleId: string) => {
-    setDraftRehabIds((prev) =>
-      prev.includes(moduleId) ? prev.filter((x) => x !== moduleId) : [...prev, moduleId],
-    );
-    setDirty(true);
+  const copyWeek1ToAll = () => {
+    patchDraft((prev) => ({
+      ...prev,
+      exercises: prev.exercises.map((item) => {
+        const w1 = item.weeks[1] ?? Object.values(item.weeks)[0];
+        if (!w1) return item;
+        const nextWeeks: Record<number, Prescription> = {};
+        for (const w of weeks) {
+          nextWeeks[w] = { ...w1 };
+        }
+        return { ...item, weeks: nextWeeks };
+      }),
+    }));
   };
 
-  const handleSaveSession = async () => {
-    if (!session) return;
-    if (!draftName.trim()) {
-      setError('请填写训练日名称');
+  const autoLinearProgression = () => {
+    patchDraft((prev) => ({
+      ...prev,
+      exercises: prev.exercises.map((item) => {
+        const w1 = item.weeks[1] ?? Object.values(item.weeks)[0];
+        if (!w1) return item;
+        const nextWeeks: Record<number, Prescription> = {};
+        for (const w of weeks) {
+          const isDeload = isDeloadSession(plans.cycle, w, dayId);
+          if (isDeload) {
+            nextWeeks[w] = {
+              ...w1,
+              sets: Math.max(2, w1.sets - 1),
+              ...(w1.reps !== undefined ? { reps: Math.max(6, w1.reps - 2) } : {}),
+              tempo: '2-0-1',
+              restSec: Math.max(90, w1.restSec),
+            };
+          } else {
+            nextWeeks[w] = {
+              ...w1,
+              ...(w1.reps !== undefined ? { reps: w1.reps + (w - 1) } : {}),
+              ...(w1.durationSec !== undefined ? { durationSec: w1.durationSec + (w - 1) * 5 } : {}),
+              tempo: w >= 3 ? '3-1-1' : w1.tempo ?? '2-0-1',
+              restSec: w >= 2 ? Math.max(60, w1.restSec - 15) : w1.restSec,
+            };
+          }
+        }
+        return { ...item, weeks: nextWeeks };
+      }),
+    }));
+  };
+
+  const copyExerciseWeekToAll = (exIdx: number) => {
+    patchDraft((prev) => ({
+      ...prev,
+      exercises: prev.exercises.map((item, i) => {
+        if (i !== exIdx) return item;
+        const cur = item.weeks[activeWeek] ?? item.weeks[1];
+        if (!cur) return item;
+        const nextWeeks: Record<number, Prescription> = {};
+        for (const w of weeks) nextWeeks[w] = { ...cur };
+        return { ...item, weeks: nextWeeks };
+      }),
+    }));
+  };
+
+  const moveExercise = (idx: number, delta: -1 | 1) => {
+    const nextIdx = idx + delta;
+    if (nextIdx < 0 || nextIdx >= draft.exercises.length) return;
+    patchDraft((prev) => {
+      const copy = [...prev.exercises];
+      const [picked] = copy.splice(idx, 1);
+      copy.splice(nextIdx, 0, picked);
+      return { ...prev, exercises: copy };
+    });
+  };
+
+  const handleSave = async () => {
+    if (!draft.name.trim()) {
+      setSaveError('课次名称不能为空');
       return;
     }
     setSaving(true);
-    setError('');
+    setSaveError('');
+    const prevSnapshot: Omit<SessionTemplate, 'updatedAt' | 'updatedBy' | 'deletedAt'> = {
+      id: session.id,
+      name: session.name,
+      focus: session.focus,
+      warmupFlowId: session.warmupFlowId,
+      stretchFlowId: session.stretchFlowId,
+      ...(session.countsTowardRehabIds ? { countsTowardRehabIds: [...session.countsTowardRehabIds] } : {}),
+      exercises: session.exercises,
+    };
     try {
-      const { changedCount } = await commitPlansUpdate((prev) =>
-        upsertSessionInPlans(prev, {
-          id: session.id,
-          name: draftName,
-          focus: draftFocus,
-          warmupFlowId: draftWarmupId,
-          stretchFlowId: draftStretchId,
-          countsTowardRehabIds: draftRehabIds,
-          exercises: draftExercises,
-        }),
-      );
+      await commitPlansUpdate((prev) => upsertSessionInPlans(prev, draft));
       setDirty(false);
-      onSaved(changedCount > 0 ? `已保存 ${session.id} 课次配置` : '内容无变化');
+      onSaved(`已保存 ${dayId} · ${draft.name}`);
+      registerActionUndo(`已保存 ${dayId} 课表`, async () => {
+        await commitPlansUpdate((prev) => upsertSessionInPlans(prev, prevSnapshot));
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : '保存本节配置失败');
+      setSaveError(err instanceof Error ? err.message : '保存失败');
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[220px_1fr]">
-      {/* 训练日列表 + 新增按钮 */}
-      <div className="space-y-2">
-        <div className="flex gap-2 overflow-x-auto pb-1 lg:flex-col">
-          {days.map((day) => {
-            const s = plans.sessions[day];
-            const active = day === activeDay;
-            return (
-              <button
-                key={day}
-                type="button"
-                onClick={() => onSelectDay(day)}
-                className={`shrink-0 rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium ${
-                  active
-                    ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]'
-                }`}
-              >
-                <div className="font-bold">{day}</div>
-                <div className="opacity-80">{s?.name ?? day}</div>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setAddingDay((v) => !v)}
-            className="inline-flex shrink-0 items-center justify-center gap-1 rounded-xl border border-dashed border-[var(--accent)]/50 px-3.5 py-2.5 text-xs font-bold text-[var(--accent)]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            新增训练日
-          </button>
+    <div className="space-y-4">
+      {/* 课次基础信息卡片 */}
+      <div className="surface-card space-y-3.5 rounded-3xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="rounded-lg bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-[11px] font-black text-[var(--accent)]">
+              {dayId}
+            </span>
+            <h2 className="mt-1 text-base font-black">{draft.name || '未命名课次'}</h2>
+          </div>
+          {dirty && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void handleSave()}
+              className="tap-scale inline-flex h-10 items-center gap-1.5 rounded-2xl bg-[var(--accent)] px-4 text-xs font-black text-[var(--accent-fg)] shadow-lg disabled:opacity-50"
+            >
+              <Save className="h-3.5 w-3.5" />
+              <span>{saving ? '保存中…' : '保存修改'}</span>
+            </button>
+          )}
         </div>
 
-        {addingDay && (
-          <div className="space-y-2 rounded-xl border border-[var(--accent)]/40 bg-[var(--bg-card)] p-3 text-xs">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold text-[var(--text-secondary)]">课次名称</label>
             <input
               type="text"
-              placeholder="课名，如：弱项补强"
-              value={newDayName}
-              onChange={(e) => setNewDayName(e.target.value)}
-              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-1.5 outline-none focus:border-[var(--accent)]"
+              value={draft.name}
+              onChange={(e) => patchDraft((p) => ({ ...p, name: e.target.value }))}
+              className="h-11 w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 text-sm font-bold outline-none focus:border-[var(--accent)]"
             />
-            <div className="flex gap-2">
-              <select
-                aria-label="上下肢分类"
-                value={newDayFocus}
-                onChange={(e) => setNewDayFocus(e.target.value as 'upper' | 'lower')}
-                className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-1.5"
-              >
-                <option value="upper">上肢</option>
-                <option value="lower">下肢</option>
-              </select>
-              <button
-                type="button"
-                onClick={() => void handleAddDay()}
-                className="rounded-lg bg-[var(--accent)] px-3 py-1.5 font-bold text-[var(--accent-fg)]"
-              >
-                添加
-              </button>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold text-[var(--text-secondary)]">部位侧重</label>
+            <SegmentedControl
+              className="w-full"
+              value={draft.focus}
+              options={[
+                { value: 'upper', label: '上肢主导' },
+                { value: 'lower', label: '下肢主导' },
+              ]}
+              onChange={(v) => patchDraft((p) => ({ ...p, focus: v }))}
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold text-[var(--text-secondary)]">绑定热身流程</label>
+            <select
+              value={draft.warmupFlowId}
+              onChange={(e) => patchDraft((p) => ({ ...p, warmupFlowId: e.target.value }))}
+              className="h-11 w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 text-xs font-bold outline-none focus:border-[var(--accent)]"
+            >
+              {warmupFlows.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {FLOW_FRIENDLY_NAME[f.id] ?? f.id}（{f.items.length} 项）
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold text-[var(--text-secondary)]">绑定拉伸流程</label>
+            <select
+              value={draft.stretchFlowId}
+              onChange={(e) => patchDraft((p) => ({ ...p, stretchFlowId: e.target.value }))}
+              className="h-11 w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 text-xs font-bold outline-none focus:border-[var(--accent)]"
+            >
+              {stretchFlows.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {FLOW_FRIENDLY_NAME[f.id] ?? f.id}（{f.items.length} 项）
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* 计入周目标康复模块（友好中文多选胶囊） */}
+        {activeRehabs.filter((m) => m.schedule.type === 'weekly').length > 0 && (
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-bold text-[var(--text-secondary)]">
+              完成本课次自动计入以下周目标康复
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {activeRehabs
+                .filter((m) => m.schedule.type === 'weekly')
+                .map((m) => {
+                  const active = (draft.countsTowardRehabIds ?? []).includes(m.id);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() =>
+                        patchDraft((p) => {
+                          const cur = new Set(p.countsTowardRehabIds ?? []);
+                          if (cur.has(m.id)) cur.delete(m.id);
+                          else cur.add(m.id);
+                          const arr = Array.from(cur);
+                          return {
+                            ...p,
+                            ...(arr.length > 0 ? { countsTowardRehabIds: arr } : { countsTowardRehabIds: undefined }),
+                          };
+                        })
+                      }
+                      className={`tap-scale rounded-xl border px-3 py-1.5 text-xs font-bold ${
+                        active
+                          ? 'border-[var(--core)] bg-[var(--core-soft)] text-[var(--core)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {m.name} {active ? '✓' : ''}
+                    </button>
+                  );
+                })}
             </div>
           </div>
         )}
       </div>
 
-      {session && (
-        <div className="space-y-3">
-          {/* 折叠：本节基础配置 */}
-          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]">
+      {/* 周次切换 + 批量工具条（彻底消灭 96 个小输入框） */}
+      <div className="surface-card space-y-3 rounded-3xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs font-extrabold text-[var(--text-primary)]">
+            按周编辑处方（共 {draft.exercises.length} 个动作）
+          </div>
+          <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
-              onClick={() => setMetaOpen((v) => !v)}
-              aria-expanded={metaOpen}
-              className="flex w-full items-center justify-between gap-2 p-4 text-left"
+              onClick={copyWeek1ToAll}
+              className="tap-scale inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--text-primary)]"
             >
-              <div className="flex items-center gap-2">
-                <Settings2 className="h-4 w-4 text-[var(--accent)]" />
-                <div>
-                  <div className="text-sm font-bold">
-                    本节基础配置（{session.id} · {draftName || session.name}）
-                  </div>
-                  <div className="text-[11px] text-[var(--text-secondary)]">
-                    {draftFocus === 'upper' ? '上肢' : '下肢'} · 热身 {draftWarmupId} · 拉伸{' '}
-                    {draftStretchId}
-                  </div>
-                </div>
-              </div>
-              <ChevronDown
-                className={`h-4 w-4 shrink-0 text-[var(--text-secondary)] transition-transform ${
-                  metaOpen ? 'rotate-180' : ''
-                }`}
-              />
+              <Copy className="h-3 w-3 text-[var(--timer)]" />
+              <span>W1 同步到全周</span>
             </button>
+            <button
+              type="button"
+              onClick={autoLinearProgression}
+              className="tap-scale inline-flex items-center gap-1 rounded-xl bg-[var(--accent-soft)] px-2.5 py-1.5 text-[11px] font-extrabold text-[var(--accent)]"
+            >
+              <Wand2 className="h-3 w-3" />
+              <span>一键生成波浪渐进</span>
+            </button>
+          </div>
+        </div>
 
-            {metaOpen && (
-              <div className="space-y-3 border-t border-[var(--border-subtle)] px-4 pt-3 pb-4 text-xs">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <label className="block">
-                    <span className="text-[10px] text-[var(--text-secondary)]">训练日名称</span>
-                    <input
-                      type="text"
-                      value={draftName}
-                      onChange={(e) => {
-                        setDraftName(e.target.value);
-                        setDirty(true);
-                      }}
-                      className="mt-0.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-1.5 outline-none focus:border-[var(--accent)]"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="text-[10px] text-[var(--text-secondary)]">
-                      肌群部位分类（用于连续下肢轻提示）
-                    </span>
-                    <select
-                      value={draftFocus}
-                      onChange={(e) => {
-                        setDraftFocus(e.target.value as 'upper' | 'lower');
-                        setDirty(true);
-                      }}
-                      className="mt-0.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-1.5"
-                    >
-                      <option value="upper">上肢 upper</option>
-                      <option value="lower">下肢 lower</option>
-                    </select>
-                  </label>
-                  <label className="block">
-                    <span className="text-[10px] text-[var(--text-secondary)]">绑定热身流</span>
-                    <select
-                      value={draftWarmupId}
-                      onChange={(e) => {
-                        setDraftWarmupId(e.target.value);
-                        setDirty(true);
-                      }}
-                      className="mt-0.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-1.5 font-mono"
-                    >
-                      {!activeFlows.some((f) => f.id === draftWarmupId) && (
-                        <option value={draftWarmupId}>{draftWarmupId}</option>
-                      )}
-                      {activeFlows.map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.id} ({f.kind})
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block">
-                    <span className="text-[10px] text-[var(--text-secondary)]">绑定拉伸流</span>
-                    <select
-                      value={draftStretchId}
-                      onChange={(e) => {
-                        setDraftStretchId(e.target.value);
-                        setDirty(true);
-                      }}
-                      className="mt-0.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-1.5 font-mono"
-                    >
-                      {!activeFlows.some((f) => f.id === draftStretchId) && (
-                        <option value={draftStretchId}>{draftStretchId}</option>
-                      )}
-                      {activeFlows.map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.id} ({f.kind})
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
+        <SegmentedControl
+          className="w-full"
+          value={activeWeek}
+          options={weeks.map((w) => ({
+            value: w,
+            label: `第 ${w} 周`,
+            badge: isDeloadSession(plans.cycle, w, dayId) ? '减载' : undefined,
+          }))}
+          onChange={setActiveWeek}
+        />
 
-                {/* 联动计入康复模块 countsTowardRehabIds */}
-                <div className="space-y-1">
-                  <div className="text-[10px] text-[var(--text-secondary)]">
-                    完成本节时自动计入以下康复模块周目标（countsTowardRehabIds）
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {activeRehabs.map((mod) => {
-                      const active = draftRehabIds.includes(mod.id);
-                      return (
-                        <button
-                          key={mod.id}
-                          type="button"
-                          onClick={() => toggleLinkedRehab(mod.id)}
-                          className={`rounded-lg px-2.5 py-1 font-bold ${
-                            active
-                              ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
-                              : 'border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-secondary)]'
-                          }`}
-                        >
-                          {mod.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {days.length > 1 && (
-                  <div className="border-t border-[var(--border-subtle)] pt-3">
-                    {!confirmDeleteDay ? (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteDay(true)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-red-500/30 px-3 py-1.5 font-bold text-red-400 hover:bg-red-500/10"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        删除训练日 {session.id}
-                      </button>
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteDay()}
-                          className="rounded-xl bg-red-500/20 px-3 py-1.5 font-bold text-red-300"
-                        >
-                          确认删除 {session.id}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteDay(false)}
-                          className="rounded-xl border border-[var(--border-subtle)] px-2.5 py-1.5 text-[var(--text-secondary)]"
-                        >
-                          取消
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
-
-          {/* 主训动作列表 */}
-          {draftExercises.length === 0 && (
-            <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 text-xs text-[var(--text-secondary)]">
-              本节尚无主训动作，点击下方「+ 添加动作」开始编排。
-            </div>
-          )}
-
-          {draftExercises.map((item, exIdx) => {
-            const targetEx =
-              EXERCISE_MAP[item.exerciseId] ?? plans.customExercises[item.exerciseId];
-            const isTimeBased = targetEx?.measure === 'time';
+        {/* 单周聚焦动作卡片列表 */}
+        <div className="space-y-3 pt-1">
+          {draft.exercises.map((item, idx) => {
+            const ex = EXERCISE_MAP[item.exerciseId] ?? plans.customExercises[item.exerciseId];
+            const presc = item.weeks[activeWeek] ?? {
+              sets: 3,
+              reps: 10,
+              restSec: 75,
+              tempo: '2-0-1',
+            };
+            const isTimed = ex?.measure === 'time' || (presc.durationSec !== undefined && presc.reps === undefined);
 
             return (
               <div
-                key={`${item.exerciseId}-${exIdx}`}
-                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4"
+                key={`${item.exerciseId}-${idx}`}
+                className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-3.5"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[var(--text-secondary)]">
-                    动作 {exIdx + 1}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <select
-                      aria-label={`替换动作 ${exIdx + 1}`}
-                      value={item.exerciseId}
-                      onChange={(e) => replaceExercise(exIdx, e.target.value)}
-                      className="max-w-[200px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-1.5 text-xs font-bold outline-none focus:border-[var(--accent)]"
+                {/* 动作标题行 */}
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => ex && onPreview(ex)}
+                    className="shrink-0"
+                    title="预览解剖图解"
+                  >
+                    <ExerciseVisual
+                      media={resolveExerciseMedia(ex)}
+                      name={ex?.name ?? item.exerciseId}
+                      kind={ex?.kind}
+                      variant="thumb"
+                      className="h-11 w-14"
+                    />
+                  </button>
+
+                  <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => setPickerTarget({ mode: 'replace', idx })}
+                      className="flex max-w-full items-center gap-1.5 text-left"
                     >
-                      {!strengthCatalog.some((e) => e.id === item.exerciseId) && (
-                        <option value={item.exerciseId}>
-                          {targetEx?.name ?? item.exerciseId}
-                        </option>
-                      )}
-                      {strengthCatalog.map((ex) => (
-                        <option key={ex.id} value={ex.id}>
-                          {ex.name}
-                        </option>
-                      ))}
-                    </select>
-                    {targetEx && (
+                      <span className="truncate text-sm font-black text-[var(--text-primary)] underline decoration-dotted underline-offset-4">
+                        {ex?.name ?? item.exerciseId}
+                      </span>
+                    </button>
+                    {/* 4 周速览胶囊 */}
+                    <div className="mt-1 flex flex-wrap gap-1 font-mono text-[10px] text-[var(--text-secondary)]">
+                      {weeks.map((w) => {
+                        const wp = item.weeks[w];
+                        return (
+                          <span
+                            key={w}
+                            className={`rounded px-1.5 py-0.5 ${
+                              w === activeWeek
+                                ? 'bg-[var(--accent-soft)] font-bold text-[var(--accent)]'
+                                : 'bg-[var(--bg-card)]'
+                            }`}
+                          >
+                            W{w}:{wp ? `${wp.sets}×${wp.durationSec ? `${wp.durationSec}s` : wp.reps ?? '-'}` : '-'}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1">
+                    {ex && (
                       <button
                         type="button"
-                        onClick={() => {
-                          const r = state.exerciseResistance[item.exerciseId];
-                          onPreview({
-                            exercise: targetEx,
-                            tier: r?.tier ?? 1,
-                            tempo: item.weeks[1]?.tempo,
-                          });
-                        }}
-                        className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1.5 text-xs font-bold text-[var(--accent)]"
+                        onClick={() => onPreview(ex)}
+                        aria-label="查看图解"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--bg-card)] text-[var(--text-secondary)]"
                       >
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>示范</span>
+                        <Eye className="h-4 w-4" />
                       </button>
                     )}
                     <button
                       type="button"
-                      disabled={exIdx === 0}
-                      onClick={() => moveExercise(exIdx, -1)}
-                      aria-label={`上移动作 ${exIdx + 1}`}
-                      className="rounded-lg border border-[var(--border-subtle)] p-1.5 text-[var(--text-secondary)] disabled:opacity-30"
+                      disabled={idx === 0}
+                      onClick={() => moveExercise(idx, -1)}
+                      aria-label="上移"
+                      className="inline-flex h-9 w-8 items-center justify-center rounded-xl bg-[var(--bg-card)] text-[var(--text-secondary)] disabled:opacity-30"
                     >
                       <ArrowUp className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
-                      disabled={exIdx === draftExercises.length - 1}
-                      onClick={() => moveExercise(exIdx, 1)}
-                      aria-label={`下移动作 ${exIdx + 1}`}
-                      className="rounded-lg border border-[var(--border-subtle)] p-1.5 text-[var(--text-secondary)] disabled:opacity-30"
+                      disabled={idx === draft.exercises.length - 1}
+                      onClick={() => moveExercise(idx, 1)}
+                      aria-label="下移"
+                      className="inline-flex h-9 w-8 items-center justify-center rounded-xl bg-[var(--bg-card)] text-[var(--text-secondary)] disabled:opacity-30"
                     >
                       <ArrowDown className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setDraftExercises((prev) => prev.filter((_, i) => i !== exIdx));
-                        setDirty(true);
-                      }}
-                      aria-label={`删除动作 ${exIdx + 1}`}
-                      className="rounded-lg border border-red-500/30 p-1.5 text-red-400 hover:bg-red-500/10"
+                      onClick={() =>
+                        patchDraft((p) => ({
+                          ...p,
+                          exercises: p.exercises.filter((_, i) => i !== idx),
+                        }))
+                      }
+                      aria-label="移除动作"
+                      className="inline-flex h-9 w-8 items-center justify-center rounded-xl bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--danger)]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
 
-                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {weeks.map((w) => {
-                    const presc = item.weeks[w] ?? {
-                      sets: 3,
-                      reps: isTimeBased ? undefined : 10,
-                      durationSec: isTimeBased ? 30 : undefined,
-                      restSec: 75,
-                      tempo: '2-0-1',
-                    };
-                    const showDuration = isTimeBased || presc.durationSec !== undefined;
-                    return (
-                      <div
-                        key={w}
-                        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-2.5 text-xs"
-                      >
-                        <div className="mb-1.5 font-bold text-[var(--accent)]">W{w}</div>
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <label className="block">
-                            <span className="text-[10px] text-[var(--text-secondary)]">组数</span>
-                            <input
-                              type="number"
-                              min={1}
-                              max={12}
-                              value={presc.sets}
-                              onChange={(e) => {
-                                const v = Number.parseInt(e.target.value, 10);
-                                editPrescription(exIdx, w, { sets: Number.isFinite(v) ? v : 1 });
-                              }}
-                              className="mt-0.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-1 font-mono"
-                            />
-                          </label>
-                          {showDuration ? (
-                            <label className="block">
-                              <span className="text-[10px] text-[var(--text-secondary)]">
-                                时长(秒)
-                              </span>
-                              <input
-                                type="number"
-                                min={1}
-                                max={600}
-                                value={presc.durationSec ?? 30}
-                                onChange={(e) => {
-                                  const v = Number.parseInt(e.target.value, 10);
-                                  editPrescription(exIdx, w, {
-                                    durationSec: Number.isFinite(v) && v > 0 ? v : undefined,
-                                  });
-                                }}
-                                className="mt-0.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-1 font-mono"
-                              />
-                            </label>
-                          ) : (
-                            <label className="block">
-                              <span className="text-[10px] text-[var(--text-secondary)]">次数</span>
-                              <input
-                                type="number"
-                                min={1}
-                                max={100}
-                                value={presc.reps ?? 10}
-                                onChange={(e) => {
-                                  const v = Number.parseInt(e.target.value, 10);
-                                  editPrescription(exIdx, w, {
-                                    reps: Number.isFinite(v) && v > 0 ? v : undefined,
-                                  });
-                                }}
-                                className="mt-0.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-1 font-mono"
-                              />
-                            </label>
-                          )}
-                          <label className="block">
-                            <span className="text-[10px] text-[var(--text-secondary)]">组休(秒)</span>
-                            <input
-                              type="number"
-                              min={0}
-                              max={300}
-                              step={15}
-                              value={presc.restSec}
-                              onChange={(e) => {
-                                const v = Number.parseInt(e.target.value, 10);
-                                editPrescription(exIdx, w, { restSec: Number.isFinite(v) ? v : 0 });
-                              }}
-                              className="mt-0.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-1 font-mono"
-                            />
-                          </label>
-                          <label className="block">
-                            <span className="text-[10px] text-[var(--text-secondary)]">节奏</span>
-                            <input
-                              type="text"
-                              placeholder="2-0-1"
-                              value={presc.tempo ?? ''}
-                              onChange={(e) =>
-                                editPrescription(exIdx, w, { tempo: e.target.value })
-                              }
-                              className="mt-0.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-1 font-mono"
-                            />
-                          </label>
-                        </div>
-                      </div>
-                    );
-                  })}
+                {/* 大触控步进器：组数 + 次数/秒数 */}
+                <div className="grid grid-cols-2 gap-3">
+                  <StepperField
+                    label="组数"
+                    unit="组"
+                    value={presc.sets}
+                    min={1}
+                    max={12}
+                    onChange={(v) => updatePresc(idx, activeWeek, { sets: v })}
+                    compact
+                  />
+                  {isTimed ? (
+                    <StepperField
+                      label="时长"
+                      unit="秒"
+                      value={presc.durationSec ?? 30}
+                      min={5}
+                      max={300}
+                      step={5}
+                      onChange={(v) => updatePresc(idx, activeWeek, { durationSec: v, reps: undefined })}
+                      compact
+                    />
+                  ) : (
+                    <StepperField
+                      label="目标次数"
+                      unit="次"
+                      value={presc.reps ?? 10}
+                      min={1}
+                      max={100}
+                      onChange={(v) => updatePresc(idx, activeWeek, { reps: v, durationSec: undefined })}
+                      compact
+                    />
+                  )}
+                </div>
+
+                {/* 快捷胶囊：组休 + 节奏 */}
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <ChipSelector
+                    label="组间休息"
+                    value={presc.restSec}
+                    options={REST_PRESETS}
+                    onChange={(v) => updatePresc(idx, activeWeek, { restSec: v })}
+                  />
+                  <ChipSelector
+                    label="动作节奏"
+                    value={presc.tempo ?? '2-0-1'}
+                    options={TEMPO_PRESETS}
+                    onChange={(v) => updatePresc(idx, activeWeek, { tempo: v })}
+                  />
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => copyExerciseWeekToAll(idx)}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--accent)]"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    <span>将本动作 W{activeWeek} 套用到所有周</span>
+                  </button>
                 </div>
               </div>
             );
           })}
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={handleAddExercise}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)]/15 px-3.5 py-2 text-xs font-bold text-[var(--accent)]"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              添加动作
-            </button>
+          <button
+            type="button"
+            onClick={() => setPickerTarget({ mode: 'add' })}
+            className="tap-scale flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[var(--border-strong)] text-xs font-extrabold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+          >
+            <Plus className="h-4 w-4" />
+            <span>从动作库添加主训动作</span>
+          </button>
+        </div>
+      </div>
 
-            {dirty && (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => syncFromSession(session)}
-                  className="rounded-xl border border-[var(--border-subtle)] px-3.5 py-2 text-xs font-bold text-[var(--text-secondary)]"
-                >
-                  取消
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void handleSaveSession()}
-                  className="rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-extrabold text-[var(--accent-fg)] disabled:opacity-50"
-                >
-                  {saving ? '保存中…' : '保存本节修改'}
-                </button>
-              </div>
-            )}
-          </div>
-
-          {error && (
-            <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-2.5 text-xs text-red-300">
-              {error}
-            </div>
-          )}
-
-          {/* 折叠：热身 / 拉伸 / 急救流配置 */}
-          <FlowsEditorAccordion
-            plans={plans}
-            preferredFlowIds={[draftWarmupId, draftStretchId].filter(Boolean)}
-            onSaved={onSaved}
-          />
+      {/* 吸底未保存提示条 */}
+      {saveError && (
+        <div className="rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-4 py-2.5 text-xs font-bold text-[var(--danger)]">
+          {saveError}
         </div>
       )}
+      {dirty && (
+        <div className="sticky bottom-3 z-20 flex items-center justify-between gap-3 rounded-2xl border border-[var(--accent)]/40 bg-[var(--bg-card)]/95 px-4 py-3 shadow-2xl backdrop-blur-xl">
+          <span className="text-xs font-bold text-[var(--text-primary)]">
+            {dayId} 有尚未保存的改动
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setDraft({
+                  id: session.id,
+                  name: session.name,
+                  focus: session.focus,
+                  warmupFlowId: session.warmupFlowId,
+                  stretchFlowId: session.stretchFlowId,
+                  ...(session.countsTowardRehabIds
+                    ? { countsTowardRehabIds: [...session.countsTowardRehabIds] }
+                    : {}),
+                  exercises: session.exercises,
+                });
+                setDirty(false);
+              }}
+              className="rounded-xl border border-[var(--border-subtle)] px-3 py-2 text-xs font-bold text-[var(--text-secondary)]"
+            >
+              还原
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void handleSave()}
+              className="tap-scale rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-black text-[var(--accent-fg)]"
+            >
+              {saving ? '保存中…' : '保存课表'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 可搜索动作选择抽屉 */}
+      <ExercisePickerSheet
+        open={pickerTarget !== null}
+        title={pickerTarget?.mode === 'replace' ? '替换为其他动作' : '添加主训动作'}
+        exercises={allExercises}
+        customIds={customIds}
+        selectedId={
+          pickerTarget?.mode === 'replace'
+            ? draft.exercises[pickerTarget.idx]?.exerciseId
+            : undefined
+        }
+        onClose={() => setPickerTarget(null)}
+        onSelect={(ex) => {
+          if (!pickerTarget) return;
+          if (pickerTarget.mode === 'add') {
+            patchDraft((p) => ({
+              ...p,
+              exercises: [
+                ...p.exercises,
+                { exerciseId: ex.id, weeks: makeDefaultWeeks(weekCount, ex) },
+              ],
+            }));
+          } else {
+            const idx = pickerTarget.idx;
+            patchDraft((p) => ({
+              ...p,
+              exercises: p.exercises.map((item, i) => {
+                if (i !== idx) return item;
+                const prevEx = EXERCISE_MAP[item.exerciseId] ?? plans.customExercises[item.exerciseId];
+                const measureChanged = prevEx ? prevEx.measure !== ex.measure : false;
+                if (!measureChanged) {
+                  return { ...item, exerciseId: ex.id };
+                }
+                const rebuilt: Record<number, Prescription> = {};
+                for (const w of weeks) {
+                  const oldW = item.weeks[w];
+                  rebuilt[w] =
+                    ex.measure === 'time'
+                      ? {
+                          sets: oldW?.sets ?? 3,
+                          durationSec: 30,
+                          restSec: oldW?.restSec ?? 60,
+                        }
+                      : {
+                          sets: oldW?.sets ?? 3,
+                          reps: 10,
+                          restSec: oldW?.restSec ?? 75,
+                          tempo: oldW?.tempo ?? '2-0-1',
+                        };
+                }
+                return { exerciseId: ex.id, weeks: rebuilt };
+              }),
+            }));
+          }
+        }}
+      />
     </div>
   );
 }

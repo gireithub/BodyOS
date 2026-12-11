@@ -8,8 +8,8 @@ interface ActivityHeatmapProps {
 
 const LEVEL_FILL: Record<HeatmapCell['level'], string> = {
   0: 'var(--bg-card-elevated)',
-  1: 'rgba(163, 230, 53, 0.30)',
-  2: 'rgba(163, 230, 53, 0.65)',
+  1: 'color-mix(in srgb, var(--accent) 28%, transparent)',
+  2: 'color-mix(in srgb, var(--accent) 62%, transparent)',
   3: 'var(--accent)',
 };
 
@@ -25,7 +25,7 @@ export function ActivityHeatmap({ cells, weeks }: ActivityHeatmapProps) {
   const height = 7 * (cellSize + gap) + 4;
 
   return (
-    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+    <section className="surface-card rounded-3xl p-4">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="font-bold">近 {weeks} 周训练与康复热力图</h2>
         <div className="flex items-center gap-1 text-[10px] text-[var(--text-secondary)]">

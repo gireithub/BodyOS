@@ -5,7 +5,7 @@ import type {
   ExerciseDef,
   FlowItem,
   FlowTemplate,
-  PlansFileV3,
+  PlansFile,
   Prescription,
   RehabCriterion,
   RehabItem,
@@ -141,7 +141,7 @@ function cleanRehabStage(stage: RehabStage, index: number): RehabStage {
 }
 
 export function listActiveExercises(
-  plans: PlansFileV3,
+  plans: PlansFile,
   kinds?: ExerciseDef['kind'][],
 ): ExerciseDef[] {
   const custom = Object.values(plans.customExercises).filter((ex) => !ex.deletedAt);
@@ -152,7 +152,7 @@ export function listActiveExercises(
 }
 
 export function listActiveFlows(
-  plans: PlansFileV3,
+  plans: PlansFile,
   kind?: FlowTemplate['kind'],
 ): FlowTemplate[] {
   return Object.values(plans.flows).filter(
@@ -160,7 +160,7 @@ export function listActiveFlows(
   );
 }
 
-export function listActiveRehabModules(plans: PlansFileV3): RehabModule[] {
+export function listActiveRehabModules(plans: PlansFile): RehabModule[] {
   return Object.values(plans.rehabModules).filter((m) => !m.deletedAt);
 }
 
@@ -179,7 +179,7 @@ export function slugifyId(prefix: string, label: string, existingIds: Set<string
   return `${base}-${seq}`;
 }
 
-export function findFlowReferences(plans: PlansFileV3, flowId: string): string[] {
+export function findFlowReferences(plans: PlansFile, flowId: string): string[] {
   const refs: string[] = [];
   for (const session of Object.values(plans.sessions)) {
     if (session.deletedAt) continue;
@@ -199,7 +199,7 @@ export function findFlowReferences(plans: PlansFileV3, flowId: string): string[]
   return refs;
 }
 
-export function findExerciseReferences(plans: PlansFileV3, exerciseId: string): string[] {
+export function findExerciseReferences(plans: PlansFile, exerciseId: string): string[] {
   const refs: string[] = [];
   for (const session of Object.values(plans.sessions)) {
     if (session.deletedAt) continue;
@@ -232,7 +232,7 @@ export function findExerciseReferences(plans: PlansFileV3, exerciseId: string): 
   return refs;
 }
 
-export function findRehabModuleReferences(plans: PlansFileV3, moduleId: string): string[] {
+export function findRehabModuleReferences(plans: PlansFile, moduleId: string): string[] {
   const refs: string[] = [];
   for (const session of Object.values(plans.sessions)) {
     if (session.deletedAt) continue;
@@ -250,10 +250,10 @@ export function findRehabModuleReferences(plans: PlansFileV3, moduleId: string):
 }
 
 export function applyCycleAndTierRulesEdit(
-  plans: PlansFileV3,
+  plans: PlansFile,
   nextCycle: Omit<CycleConfig, keyof Unit>,
   nextTierRules: Omit<TierRules, keyof Unit>,
-): PlansFileV3 {
+): PlansFile {
   const weeks = Math.trunc(nextCycle.weeks);
   if (!Number.isFinite(weeks) || weeks < 1) {
     throw new Error('周期总周数必须为正整数');
@@ -284,7 +284,7 @@ export function applyCycleAndTierRulesEdit(
   }
   deloadSessions.sort((a, b) => a.week - b.week || days.indexOf(a.day) - days.indexOf(b.day));
 
-  const nextSessions: PlansFileV3['sessions'] = {};
+  const nextSessions: PlansFile['sessions'] = {};
   for (const [dayKey, session] of Object.entries(plans.sessions)) {
     if (session.deletedAt) {
       // Preserve existing tombstones untouched
@@ -357,9 +357,9 @@ export function applyCycleAndTierRulesEdit(
 }
 
 export function addTrainingDayToPlans(
-  plans: PlansFileV3,
+  plans: PlansFile,
   opts: { dayId?: string; name: string; focus: 'upper' | 'lower' },
-): { nextPlans: PlansFileV3; dayId: string } {
+): { nextPlans: PlansFile; dayId: string } {
   const name = opts.name.trim();
   if (!name) {
     throw new Error('请输入训练日名称');
@@ -408,7 +408,7 @@ export function addTrainingDayToPlans(
   };
 }
 
-export function deleteTrainingDayFromPlans(plans: PlansFileV3, dayId: string): PlansFileV3 {
+export function deleteTrainingDayFromPlans(plans: PlansFile, dayId: string): PlansFile {
   if (plans.cycle.days.length <= 1) {
     throw new Error('至少需要保留 1 个训练日，无法删除');
   }
@@ -416,7 +416,7 @@ export function deleteTrainingDayFromPlans(plans: PlansFileV3, dayId: string): P
   if (nextDays.length === plans.cycle.days.length) {
     return plans;
   }
-  const nextSessions: PlansFileV3['sessions'] = {};
+  const nextSessions: PlansFile['sessions'] = {};
   for (const [k, v] of Object.entries(plans.sessions)) {
     if (k === dayId) continue;
     nextSessions[k] = v;
@@ -433,9 +433,9 @@ export function deleteTrainingDayFromPlans(plans: PlansFileV3, dayId: string): P
 }
 
 export function upsertSessionInPlans(
-  plans: PlansFileV3,
+  plans: PlansFile,
   session: Omit<SessionTemplate, keyof Unit>,
-): PlansFileV3 {
+): PlansFile {
   const existing = plans.sessions[session.id];
   const countsTowardRehabIds = session.countsTowardRehabIds
     ?.map((id) => id.trim())
@@ -485,9 +485,9 @@ export function upsertSessionInPlans(
 }
 
 export function upsertFlowInPlans(
-  plans: PlansFileV3,
+  plans: PlansFile,
   flow: Omit<FlowTemplate, keyof Unit>,
-): PlansFileV3 {
+): PlansFile {
   const id = flow.id.trim();
   const existing = plans.flows[id];
   const prependFlowIds = flow.prependFlowIds
@@ -520,12 +520,12 @@ export function upsertFlowInPlans(
   };
 }
 
-export function deleteFlowFromPlans(plans: PlansFileV3, flowId: string): PlansFileV3 {
+export function deleteFlowFromPlans(plans: PlansFile, flowId: string): PlansFile {
   const refs = findFlowReferences(plans, flowId);
   if (refs.length > 0) {
     throw new Error(`该流程仍被引用，无法删除：${refs.join('、')}`);
   }
-  const nextFlows: PlansFileV3['flows'] = {};
+  const nextFlows: PlansFile['flows'] = {};
   for (const [k, v] of Object.entries(plans.flows)) {
     if (k === flowId) continue;
     nextFlows[k] = v;
@@ -537,9 +537,9 @@ export function deleteFlowFromPlans(plans: PlansFileV3, flowId: string): PlansFi
 }
 
 export function upsertRehabModuleInPlans(
-  plans: PlansFileV3,
+  plans: PlansFile,
   mod: Omit<RehabModule, keyof Unit>,
-): PlansFileV3 {
+): PlansFile {
   const id = mod.id.trim();
   const existing = plans.rehabModules[id];
   const stages = mod.stages.map(cleanRehabStage);
@@ -586,12 +586,12 @@ export function upsertRehabModuleInPlans(
   };
 }
 
-export function deleteRehabModuleFromPlans(plans: PlansFileV3, moduleId: string): PlansFileV3 {
+export function deleteRehabModuleFromPlans(plans: PlansFile, moduleId: string): PlansFile {
   const refs = findRehabModuleReferences(plans, moduleId);
   if (refs.length > 0) {
     throw new Error(`该康复模块仍被引用，无法删除：${refs.join('、')}`);
   }
-  const nextMods: PlansFileV3['rehabModules'] = {};
+  const nextMods: PlansFile['rehabModules'] = {};
   for (const [k, v] of Object.entries(plans.rehabModules)) {
     if (k === moduleId) continue;
     nextMods[k] = v;
@@ -603,9 +603,9 @@ export function deleteRehabModuleFromPlans(plans: PlansFileV3, moduleId: string)
 }
 
 export function upsertCustomExerciseInPlans(
-  plans: PlansFileV3,
+  plans: PlansFile,
   exercise: ExerciseDef,
-): PlansFileV3 {
+): PlansFile {
   const id = exercise.id.trim();
   const existing = plans.customExercises[id];
 
@@ -644,7 +644,6 @@ export function upsertCustomExerciseInPlans(
         ...(ov.technique ? { technique: ov.technique } : {}),
         ...(ovCues ? { cues: ovCues } : {}),
         ...(ovVideo ? { videoQuery: ovVideo } : {}),
-        ...(ov.pose ?? prevOv?.pose ? { pose: ov.pose ?? prevOv?.pose } : {}),
         ...(ov.media ?? prevOv?.media ? { media: ov.media ?? prevOv?.media } : {}),
       };
       if (Object.keys(cleanedOv).length > 0) {
@@ -673,7 +672,6 @@ export function upsertCustomExerciseInPlans(
     ...(cleanedOverrides ? { tierOverrides: cleanedOverrides } : {}),
     cues,
     targetTags,
-    ...(exercise.pose ?? existing?.pose ? { pose: exercise.pose ?? existing?.pose } : {}),
     ...(exercise.media ?? existing?.media ? { media: exercise.media ?? existing?.media } : {}),
   };
 
@@ -695,14 +693,14 @@ export function upsertCustomExerciseInPlans(
 }
 
 export function deleteCustomExerciseFromPlans(
-  plans: PlansFileV3,
+  plans: PlansFile,
   exerciseId: string,
-): PlansFileV3 {
+): PlansFile {
   const refs = findExerciseReferences(plans, exerciseId);
   if (refs.length > 0) {
     throw new Error(`该动作仍被引用，无法删除：${refs.join('、')}`);
   }
-  const nextCustom: PlansFileV3['customExercises'] = {};
+  const nextCustom: PlansFile['customExercises'] = {};
   for (const [k, v] of Object.entries(plans.customExercises)) {
     if (k === exerciseId) continue;
     nextCustom[k] = v;

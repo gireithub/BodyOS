@@ -9,10 +9,16 @@ import {
   upsertFlowInPlans,
 } from '../../domain/planEditor';
 import { useAppStore } from '../../stores/useAppStore';
-import type { FlowItem, FlowTemplate, PlansFileV3 } from '../../types/models';
+import {
+  ExercisePickerSheet,
+  SegmentedControl,
+  StepperField,
+  ToggleSwitch,
+} from '../ui/FormKit';
+import type { FlowItem, FlowTemplate, PlansFile } from '../../types/models';
 
 interface FlowsEditorAccordionProps {
-  plans: PlansFileV3;
+  plans: PlansFile;
   preferredFlowIds?: string[];
   onSaved: (msg: string) => void;
 }
@@ -23,16 +29,42 @@ const KIND_LABEL: Record<FlowTemplate['kind'], string> = {
   acute: '急救',
 };
 
+const FLOW_TITLE_MAP: Record<string, string> = {
+  'warmup-d1': 'Day 1 推日热身',
+  'warmup-d2': 'Day 2 拉日热身',
+  'warmup-d3': 'Day 3 下肢 A 热身',
+  'warmup-d4': 'Day 4 上肢综合热身',
+  'warmup-d5': 'Day 5 下肢 B 热身',
+  'warmup-ankle-pre': '脚踝前置激活（2 分钟）',
+  'stretch-d1': 'Day 1 推日拉伸',
+  'stretch-d2': 'Day 2 拉日拉伸',
+  'stretch-d3': 'Day 3 下肢 A 拉伸',
+  'stretch-d4': 'Day 4 上肢综合拉伸',
+  'stretch-d5': 'Day 5 下肢 B 拉伸',
+  'acute-driving-back': '长途开车 5 分钟护腰急救',
+};
+
+function getFlowFriendlyName(flow: FlowTemplate): string {
+  return FLOW_TITLE_MAP[flow.id] ?? `${KIND_LABEL[flow.kind]}流程 · ${flow.id}`;
+}
+
 export function FlowsEditorAccordion({
   plans,
   preferredFlowIds = [],
   onSaved,
 }: FlowsEditorAccordionProps) {
-  const { commitPlansUpdate } = useAppStore();
+  const commitPlansUpdate = useAppStore((s) => s.commitPlansUpdate);
   const [open, setOpen] = useState(false);
 
   const activeFlows = useMemo(() => listActiveFlows(plans), [plans]);
   const allExercises = useMemo(() => listActiveExercises(plans), [plans]);
+  const customIds = useMemo(
+    () =>
+      new Set(
+        Object.keys(plans.customExercises).filter((k) => !plans.customExercises[k].deletedAt),
+      ),
+    [plans.customExercises],
+  );
   const activeRehabs = useMemo(() => listActiveRehabModules(plans), [plans]);
 
   const sortedFlows = useMemo(() => {
@@ -45,48 +77,82 @@ export function FlowsEditorAccordion({
     });
   }, [activeFlows, preferredFlowIds]);
 
-  const [selectedId, setSelectedId] = useState<string>(
-    preferredFlowIds[0] ?? sortedFlows[0]?.id ?? '',
-  );
-  const [creating, setCreating] = useState(false);
-  const [newFlowName, setNewFlowName] = useState('');
+  const [selectedId, setSelectedId] = useState<string>(() => sortedFlows[0]?.id ?? '');
+  const [creatingNew, setCreatingNew] = useState(false);
+  const [newFlowId, setNewFlowId] = useState('');
   const [newFlowKind, setNewFlowKind] = useState<FlowTemplate['kind']>('warmup');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [pickerIdx, setPickerIdx] = useState<number | 'add' | 'ratio' | null>(null);
+  const [ratioTargetIdx, setRatioTargetIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!creatingNew && !sortedFlows.some((f) => f.id === selectedId)) {
+      setSelectedId(sortedFlows[0]?.id ?? '');
+    }
+  }, [sortedFlows, selectedId, creatingNew]);
+
+  const selectedFlow = !creatingNew
+    ? sortedFlows.find((f) => f.id === selectedId)
+    : undefined;
 
   const [draftKind, setDraftKind] = useState<FlowTemplate['kind']>('warmup');
   const [draftItems, setDraftItems] = useState<FlowItem[]>([]);
   const [draftPrependIds, setDraftPrependIds] = useState<string[]>([]);
-  const [draftSkipRehabId, setDraftSkipRehabId] = useState<string>('');
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  const currentFlow = activeFlows.find((f) => f.id === selectedId) ?? sortedFlows[0];
+  const [draftSkippableRehabId, setDraftSkippableRehabId] = useState<string>('');
+  const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
-    if (!currentFlow) return;
-    if (selectedId !== currentFlow.id) {
-      setSelectedId(currentFlow.id);
+    if (creatingNew) return;
+    if (!selectedFlow) {
+      setDraftItems([]);
+      setDraftPrependIds([]);
+      setDraftSkippableRehabId('');
+      setDirty(false);
+      return;
     }
-  }, [currentFlow?.id]);
-
-  const syncDraftFromCurrent = (flow: FlowTemplate | undefined) => {
-    if (!flow) return;
-    setDraftKind(flow.kind);
+    setDraftKind(selectedFlow.kind);
     setDraftItems(
-      flow.items.map((i) => ({
-        ...i,
-        ...(i.weightRatioOf ? { weightRatioOf: { ...i.weightRatioOf } } : {}),
+      selectedFlow.items.map((it) => ({
+        ...it,
+        ...(it.weightRatioOf ? { weightRatioOf: { ...it.weightRatioOf } } : {}),
       })),
     );
-    setDraftPrependIds([...(flow.prependFlowIds ?? [])]);
-    setDraftSkipRehabId(flow.prependSkippableIfRehabDoneId ?? '');
+    setDraftPrependIds([...(selectedFlow.prependFlowIds ?? [])]);
+    setDraftSkippableRehabId(selectedFlow.prependSkippableIfRehabDoneId ?? '');
+    setDirty(false);
+    setConfirmDelete(false);
+    setError('');
+  }, [selectedFlow?.id, selectedFlow?.updatedAt, creatingNew]);
+
+  const exerciseMap = useMemo(
+    () => new Map(allExercises.map((e) => [e.id, e])),
+    [allExercises],
+  );
+
+  const otherFlows = useMemo(
+    () => activeFlows.filter((f) => f.id !== (creatingNew ? '' : selectedId)),
+    [activeFlows, creatingNew, selectedId],
+  );
+
+  const startCreate = () => {
+    setCreatingNew(true);
+    setNewFlowId('');
+    setNewFlowKind('warmup');
+    setDraftKind('warmup');
+    setDraftItems([]);
+    setDraftPrependIds([]);
+    setDraftSkippableRehabId('');
+    setDirty(true);
     setConfirmDelete(false);
     setError('');
   };
 
-  useEffect(() => {
-    syncDraftFromCurrent(currentFlow);
-  }, [currentFlow?.id, currentFlow?.updatedAt]);
+  const updateItem = (idx: number, patch: Partial<FlowItem>) => {
+    setDraftItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
+    setDirty(true);
+  };
 
   const moveItem = (idx: number, delta: -1 | 1) => {
     const nextIdx = idx + delta;
@@ -97,60 +163,42 @@ export function FlowsEditorAccordion({
       copy.splice(nextIdx, 0, picked);
       return copy;
     });
-  };
-
-  const handleAddItem = () => {
-    const defaultEx =
-      allExercises.find((e) =>
-        draftKind === 'stretch' ? e.kind === 'stretch' : e.kind === 'mobility',
-      ) ?? allExercises[0];
-    if (!defaultEx) return;
-    setDraftItems((prev) => [
-      ...prev,
-      {
-        exerciseId: defaultEx.id,
-        sets: 1,
-        ...(defaultEx.measure === 'time' ? { durationSec: 30 } : { reps: 10 }),
-      },
-    ]);
-  };
-
-  const handleCreateFlow = async () => {
-    setError('');
-    const existingIds = new Set(Object.keys(plans.flows));
-    const id = slugifyId(newFlowKind, newFlowName || newFlowKind, existingIds);
-    try {
-      await commitPlansUpdate((prev) =>
-        upsertFlowInPlans(prev, {
-          id,
-          kind: newFlowKind,
-          items: [],
-        }),
-      );
-      setCreating(false);
-      setNewFlowName('');
-      setSelectedId(id);
-      onSaved(`已新建流程 ${id}`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '新建流程失败');
-    }
+    setDirty(true);
   };
 
   const handleSave = async () => {
-    if (!currentFlow) return;
-    setSaving(true);
     setError('');
+    const targetId = creatingNew
+      ? slugifyId(draftKind, newFlowId, new Set(Object.keys(plans.flows)))
+      : selectedId;
+    if (!targetId) {
+      setError('请填写流程标识');
+      return;
+    }
+    if (creatingNew && plans.flows[targetId] && !plans.flows[targetId].deletedAt) {
+      setError(`已存在同标识流程 "${targetId}"`);
+      return;
+    }
+    if (draftItems.length === 0) {
+      setError('流程至少需要包含 1 个动作');
+      return;
+    }
+
+    setSaving(true);
     try {
-      const { changedCount } = await commitPlansUpdate((prev) =>
+      await commitPlansUpdate((prev) =>
         upsertFlowInPlans(prev, {
-          id: currentFlow.id,
-          kind: draftKind,
+          id: targetId,
+          kind: creatingNew ? newFlowKind : draftKind,
           items: draftItems,
-          prependFlowIds: draftPrependIds,
-          prependSkippableIfRehabDoneId: draftSkipRehabId || undefined,
+          ...(draftPrependIds.length > 0 ? { prependFlowIds: draftPrependIds } : {}),
+          ...(draftSkippableRehabId ? { prependSkippableIfRehabDoneId: draftSkippableRehabId } : {}),
         }),
       );
-      onSaved(changedCount > 0 ? `已保存流程 ${currentFlow.id}` : '内容无变化');
+      setCreatingNew(false);
+      setSelectedId(targetId);
+      setDirty(false);
+      onSaved(`已保存流程「${FLOW_TITLE_MAP[targetId] ?? targetId}」`);
     } catch (err) {
       setError(err instanceof Error ? err.message : '保存流程失败');
     } finally {
@@ -159,408 +207,451 @@ export function FlowsEditorAccordion({
   };
 
   const handleDelete = async () => {
-    if (!currentFlow) return;
+    if (!selectedId) return;
     setError('');
+    setSaving(true);
     try {
-      await commitPlansUpdate((prev) => deleteFlowFromPlans(prev, currentFlow.id));
+      await commitPlansUpdate((prev) => deleteFlowFromPlans(prev, selectedId));
       setConfirmDelete(false);
-      onSaved(`已删除流程 ${currentFlow.id}`);
+      onSaved(`已删除流程「${FLOW_TITLE_MAP[selectedId] ?? selectedId}」`);
     } catch (err) {
       setError(err instanceof Error ? err.message : '删除流程失败');
-      setConfirmDelete(false);
+    } finally {
+      setSaving(false);
     }
   };
 
-  const togglePrepend = (fid: string) => {
-    setDraftPrependIds((prev) =>
-      prev.includes(fid) ? prev.filter((x) => x !== fid) : [...prev, fid],
-    );
-  };
-
   return (
-    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]">
+    <section className="surface-card overflow-hidden rounded-3xl">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-2 p-4 text-left"
+        className="flex w-full items-center justify-between gap-2 px-4 py-4 text-left"
       >
-        <div className="flex items-center gap-2">
-          <Wind className="h-4 w-4 text-[var(--accent)]" />
-          <div>
-            <div className="text-sm font-bold">
-              热身 / 拉伸 / 急救流配置（{activeFlows.length} 个）
-            </div>
-            <div className="text-[11px] text-[var(--text-secondary)]">
-              编辑任意流程的动作清单、热身负重比例与前置跳过联动
-            </div>
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--timer-soft)] text-[var(--timer)]">
+            <Wind className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-sm font-black">热身 / 拉伸 / 急救流程编辑</div>
+            <p className="truncate text-[11px] text-[var(--text-secondary)]">
+              共 {activeFlows.length} 套流程 · 自定义动作顺序、组次/时长、轻重量热身比例与前置激活
+            </p>
           </div>
         </div>
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-[var(--text-secondary)] transition-transform ${
+          className={`h-5 w-5 shrink-0 text-[var(--text-secondary)] transition-transform ${
             open ? 'rotate-180' : ''
           }`}
         />
       </button>
 
       {open && (
-        <div className="space-y-3 border-t border-[var(--border-subtle)] px-4 pt-3 pb-4 text-xs">
-          {/* 选择或新建流 */}
+        <div className="space-y-4 border-t border-[var(--border-subtle)] p-4 text-xs">
+          {/* 顶部流程选择器 + 新建按钮 */}
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="选择要编辑的流程"
-              value={currentFlow?.id ?? ''}
-              onChange={(e) => setSelectedId(e.target.value)}
-              className="min-w-[160px] flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 py-2 font-mono font-bold outline-none focus:border-[var(--accent)]"
+              value={creatingNew ? '__new__' : selectedId}
+              onChange={(e) => {
+                if (e.target.value === '__new__') {
+                  startCreate();
+                } else {
+                  setCreatingNew(false);
+                  setSelectedId(e.target.value);
+                }
+              }}
+              className="h-11 min-w-[200px] flex-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 text-xs font-bold outline-none focus:border-[var(--accent)]"
             >
               {sortedFlows.map((f) => (
                 <option key={f.id} value={f.id}>
-                  [{KIND_LABEL[f.kind]}] {f.id}
-                  {preferredFlowIds.includes(f.id) ? '（本节绑定）' : ''}
+                  [{KIND_LABEL[f.kind]}] {getFlowFriendlyName(f)}（{f.items.length} 项）
                 </option>
               ))}
+              {creatingNew && <option value="__new__">+ 新建流程（编辑中）</option>}
             </select>
+
             <button
               type="button"
-              onClick={() => setCreating((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent)]/15 px-3 py-2 font-bold text-[var(--accent)]"
+              onClick={startCreate}
+              className="tap-scale inline-flex h-11 items-center gap-1 rounded-2xl bg-[var(--accent-soft)] px-3.5 text-xs font-black text-[var(--accent)]"
             >
-              <Plus className="h-3.5 w-3.5" />
-              新建流
+              <Plus className="h-4 w-4" />
+              <span>新建流程</span>
             </button>
           </div>
 
-          {creating && (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--accent)]/40 bg-[var(--bg-page)] p-2.5">
-              <input
-                type="text"
-                placeholder="流程标识关键词（可选，如 upper-light）"
-                value={newFlowName}
-                onChange={(e) => setNewFlowName(e.target.value)}
-                className="min-w-[140px] flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1.5"
-              />
-              <select
-                aria-label="新流程类型"
-                value={newFlowKind}
-                onChange={(e) => setNewFlowKind(e.target.value as FlowTemplate['kind'])}
-                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1.5"
-              >
-                <option value="warmup">热身 warmup</option>
-                <option value="stretch">拉伸 stretch</option>
-                <option value="acute">急救 acute</option>
-              </select>
-              <button
-                type="button"
-                onClick={() => void handleCreateFlow()}
-                className="rounded-lg bg-[var(--accent)] px-3 py-1.5 font-bold text-[var(--accent-fg)]"
-              >
-                创建
-              </button>
+          {creatingNew && (
+            <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--accent)]/35 bg-[var(--bg-page)] p-3.5 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-[var(--text-secondary)]">
+                  新流程名称 / 标识
+                </label>
+                <input
+                  type="text"
+                  value={newFlowId}
+                  onChange={(e) => setNewFlowId(e.target.value)}
+                  placeholder="例如：上肢推日快热身"
+                  className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 text-xs outline-none focus:border-[var(--accent)]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-[var(--text-secondary)]">流程类型</label>
+                <SegmentedControl
+                  size="sm"
+                  className="w-full"
+                  value={newFlowKind}
+                  options={[
+                    { value: 'warmup', label: '热身' },
+                    { value: 'stretch', label: '拉伸' },
+                    { value: 'acute', label: '急救' },
+                  ]}
+                  onChange={(v) => {
+                    setNewFlowKind(v);
+                    setDraftKind(v);
+                  }}
+                />
+              </div>
             </div>
           )}
 
+          {/* 前置插入流程 & 今日康复联动跳过（仅热身/拉伸常用） */}
+          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-3.5 lg:grid-cols-2">
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold text-[var(--text-secondary)]">
+                开头自动插入前置流程（可选）
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {otherFlows.filter((f) => f.kind === draftKind).map((f) => {
+                  const active = draftPrependIds.includes(f.id);
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => {
+                        setDraftPrependIds((prev) =>
+                          prev.includes(f.id) ? prev.filter((x) => x !== f.id) : [...prev, f.id],
+                        );
+                        setDirty(true);
+                      }}
+                      className={`tap-scale rounded-xl border px-2.5 py-1 text-[11px] font-bold ${
+                        active
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {getFlowFriendlyName(f)} {active ? '✓' : ''}
+                    </button>
+                  );
+                })}
+                {otherFlows.filter((f) => f.kind === draftKind).length === 0 && (
+                  <span className="text-[11px] text-[var(--text-muted)]">无其他同类型流程</span>
+                )}
+              </div>
+            </div>
+
+            {draftPrependIds.length > 0 && (
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-[var(--text-secondary)]">
+                  当日完成以下康复后，允许一键跳过前置块
+                </label>
+                <select
+                  value={draftSkippableRehabId}
+                  onChange={(e) => {
+                    setDraftSkippableRehabId(e.target.value);
+                    setDirty(true);
+                  }}
+                  className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 text-xs font-bold outline-none focus:border-[var(--accent)]"
+                >
+                  <option value="">不联动跳过</option>
+                  {activeRehabs.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          {/* 动作条目列表 */}
+          <div className="space-y-2.5">
+            {draftItems.map((item, idx) => {
+              const ex = exerciseMap.get(item.exerciseId);
+              const isTimed = item.durationSec !== undefined && item.reps === undefined;
+              const ratioEx = item.weightRatioOf
+                ? exerciseMap.get(item.weightRatioOf.exerciseId)
+                : undefined;
+
+              return (
+                <div
+                  key={`${item.exerciseId}-${idx}`}
+                  className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-3.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPickerIdx(idx)}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <span className="text-xs font-black text-[var(--text-primary)] underline decoration-dotted underline-offset-4">
+                        {idx + 1}. {ex?.name ?? item.exerciseId}
+                      </span>
+                    </button>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => moveItem(idx, -1)}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--bg-card)] text-[var(--text-secondary)] disabled:opacity-30"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === draftItems.length - 1}
+                        onClick={() => moveItem(idx, 1)}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--bg-card)] text-[var(--text-secondary)] disabled:opacity-30"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDraftItems((prev) => prev.filter((_, i) => i !== idx));
+                          setDirty(true);
+                        }}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--danger)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    <StepperField
+                      label="组数"
+                      unit="组"
+                      value={item.sets ?? 1}
+                      min={1}
+                      max={10}
+                      onChange={(v) => updateItem(idx, { sets: v })}
+                      compact
+                    />
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-bold text-[var(--text-secondary)]">计量方式</div>
+                      <SegmentedControl
+                        size="sm"
+                        className="w-full"
+                        value={isTimed ? 'time' : 'reps'}
+                        options={[
+                          { value: 'reps', label: '按次数' },
+                          { value: 'time', label: '按秒数' },
+                        ]}
+                        onChange={(m) =>
+                          updateItem(
+                            idx,
+                            m === 'time'
+                              ? { durationSec: item.durationSec ?? 30, reps: undefined }
+                              : { reps: item.reps ?? 10, durationSec: undefined },
+                          )
+                        }
+                      />
+                    </div>
+                    {isTimed ? (
+                      <StepperField
+                        label="时长"
+                        unit="秒"
+                        value={item.durationSec ?? 30}
+                        min={5}
+                        max={300}
+                        step={5}
+                        onChange={(v) => updateItem(idx, { durationSec: v })}
+                        compact
+                      />
+                    ) : (
+                      <StepperField
+                        label="次数"
+                        unit="次"
+                        value={item.reps ?? 10}
+                        min={1}
+                        max={100}
+                        onChange={(v) => updateItem(idx, { reps: v })}
+                        compact
+                      />
+                    )}
+                  </div>
+
+                  {/* 轻重量热身比例开关 */}
+                  {draftKind === 'warmup' && (
+                    <div className="space-y-2 border-t border-[var(--border-subtle)] pt-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-[var(--text-secondary)]">
+                          按主训动作比例自动推荐轻重量（如 50% 热身组）
+                        </span>
+                        <ToggleSwitch
+                          checked={Boolean(item.weightRatioOf)}
+                          onChange={(on) =>
+                            updateItem(idx, {
+                              weightRatioOf: on
+                                ? { exerciseId: item.exerciseId, ratio: 0.5 }
+                                : undefined,
+                            })
+                          }
+                          label="启用轻重量比例"
+                        />
+                      </div>
+                      {item.weightRatioOf && (
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRatioTargetIdx(idx);
+                              setPickerIdx('ratio');
+                            }}
+                            className="h-9 truncate rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 text-left text-xs font-bold"
+                          >
+                            参照动作：{ratioEx?.name ?? item.weightRatioOf.exerciseId}
+                          </button>
+                          <StepperField
+                            label="重量比例"
+                            unit="倍"
+                            value={item.weightRatioOf.ratio}
+                            min={0.2}
+                            max={1.2}
+                            step={0.1}
+                            onChange={(v) =>
+                              updateItem(idx, {
+                                weightRatioOf: { ...item.weightRatioOf!, ratio: v },
+                              })
+                            }
+                            compact
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => setPickerIdx('add')}
+              className="tap-scale flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[var(--border-strong)] text-xs font-extrabold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            >
+              <Plus className="h-4 w-4" />
+              <span>从动作库添加动作</span>
+            </button>
+          </div>
+
           {error && (
-            <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-2.5 text-red-300">
+            <div className="rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-bold text-[var(--danger)]">
               {error}
             </div>
           )}
 
-          {currentFlow && (
-            <div className="space-y-3 rounded-xl bg-[var(--bg-page)] p-3">
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <label className="block">
-                  <span className="text-[10px] text-[var(--text-secondary)]">流程类型 kind</span>
-                  <select
-                    value={draftKind}
-                    onChange={(e) => setDraftKind(e.target.value as FlowTemplate['kind'])}
-                    className="mt-0.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1.5"
-                  >
-                    <option value="warmup">热身 warmup</option>
-                    <option value="stretch">拉伸 stretch</option>
-                    <option value="acute">急救 acute</option>
-                  </select>
-                </label>
-
-                <label className="block">
-                  <span className="text-[10px] text-[var(--text-secondary)]">
-                    若已完成某康复则允许跳过前置流
-                  </span>
-                  <select
-                    value={draftSkipRehabId}
-                    onChange={(e) => setDraftSkipRehabId(e.target.value)}
-                    className="mt-0.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1.5"
-                  >
-                    <option value="">不联动</option>
-                    {activeRehabs.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name} ({m.id})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              {/* 前置流 prependFlowIds */}
-              <div className="space-y-1">
-                <div className="text-[10px] text-[var(--text-secondary)]">
-                  前置流（prependFlowIds，开始本流前自动插入）
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {activeFlows
-                    .filter((f) => f.id !== currentFlow.id)
-                    .map((f) => {
-                      const active = draftPrependIds.includes(f.id);
-                      return (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => togglePrepend(f.id)}
-                          className={`rounded-lg px-2 py-1 font-mono text-[11px] ${
-                            active
-                              ? 'bg-[var(--accent)] font-bold text-[var(--accent-fg)]'
-                              : 'border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]'
-                          }`}
-                        >
-                          {f.id}
-                        </button>
-                      );
-                    })}
-                </div>
-              </div>
-
-              {/* 动作条目列表 */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold">动作清单（{draftItems.length} 项）</span>
-                  <button
-                    type="button"
-                    onClick={handleAddItem}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent)]/15 px-2.5 py-1 text-[11px] font-bold text-[var(--accent)]"
-                  >
-                    <Plus className="h-3 w-3" />
-                    添加动作
-                  </button>
-                </div>
-
-                {draftItems.map((item, idx) => {
-                  const patchItem = (patch: Partial<FlowItem>) =>
-                    setDraftItems((prev) =>
-                      prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)),
-                    );
-                  const hasRatio = Boolean(item.weightRatioOf);
-                  return (
-                    <div
-                      key={`${item.exerciseId}-${idx}`}
-                      className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-2.5"
-                    >
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[11px] text-[var(--text-secondary)]">
-                          #{idx + 1}
-                        </span>
-                        <select
-                          aria-label={`流程第 ${idx + 1} 项动作`}
-                          value={item.exerciseId}
-                          onChange={(e) => patchItem({ exerciseId: e.target.value })}
-                          className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 font-bold"
-                        >
-                          {!allExercises.some((e) => e.id === item.exerciseId) && (
-                            <option value={item.exerciseId}>{item.exerciseId}</option>
-                          )}
-                          {allExercises.map((ex) => (
-                            <option key={ex.id} value={ex.id}>
-                              {ex.name} ({ex.kind})
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          disabled={idx === 0}
-                          onClick={() => moveItem(idx, -1)}
-                          aria-label="上移"
-                          className="rounded-md border border-[var(--border-subtle)] p-1 text-[var(--text-secondary)] disabled:opacity-30"
-                        >
-                          <ArrowUp className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={idx === draftItems.length - 1}
-                          onClick={() => moveItem(idx, 1)}
-                          aria-label="下移"
-                          className="rounded-md border border-[var(--border-subtle)] p-1 text-[var(--text-secondary)] disabled:opacity-30"
-                        >
-                          <ArrowDown className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDraftItems((prev) => prev.filter((_, i) => i !== idx))
-                          }
-                          aria-label="删除"
-                          className="rounded-md border border-red-500/30 p-1 text-red-400"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <label className="block">
-                          <span className="text-[10px] text-[var(--text-secondary)]">组数</span>
-                          <input
-                            type="number"
-                            min={1}
-                            placeholder="1"
-                            value={item.sets ?? ''}
-                            onChange={(e) => {
-                              const n = Number.parseInt(e.target.value, 10);
-                              patchItem({ sets: Number.isFinite(n) && n > 0 ? n : undefined });
-                            }}
-                            className="mt-0.5 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 font-mono"
-                          />
-                        </label>
-                        <label className="block">
-                          <span className="text-[10px] text-[var(--text-secondary)]">次数</span>
-                          <input
-                            type="number"
-                            min={1}
-                            placeholder="留空"
-                            value={item.reps ?? ''}
-                            onChange={(e) => {
-                              const n = Number.parseInt(e.target.value, 10);
-                              patchItem({ reps: Number.isFinite(n) && n > 0 ? n : undefined });
-                            }}
-                            className="mt-0.5 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 font-mono"
-                          />
-                        </label>
-                        <label className="block">
-                          <span className="text-[10px] text-[var(--text-secondary)]">时长(秒)</span>
-                          <input
-                            type="number"
-                            min={1}
-                            placeholder="留空"
-                            value={item.durationSec ?? ''}
-                            onChange={(e) => {
-                              const n = Number.parseInt(e.target.value, 10);
-                              patchItem({
-                                durationSec: Number.isFinite(n) && n > 0 ? n : undefined,
-                              });
-                            }}
-                            className="mt-0.5 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 font-mono"
-                          />
-                        </label>
-                      </div>
-
-                      {/* 热身负重比例 weightRatioOf */}
-                      <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-1.5">
-                        <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-                          <input
-                            type="checkbox"
-                            checked={hasRatio}
-                            onChange={(e) =>
-                              patchItem({
-                                weightRatioOf: e.target.checked
-                                  ? { exerciseId: item.exerciseId, ratio: 0.5 }
-                                  : undefined,
-                              })
-                            }
-                          />
-                          <span>按主训动作比例换算热身重量（weightRatioOf）</span>
-                        </label>
-                        {item.weightRatioOf && (
-                          <div className="grid grid-cols-[1fr_84px] gap-1.5">
-                            <select
-                              aria-label="参照主训动作"
-                              value={item.weightRatioOf.exerciseId}
-                              onChange={(e) =>
-                                patchItem({
-                                  weightRatioOf: {
-                                    exerciseId: e.target.value,
-                                    ratio: item.weightRatioOf?.ratio ?? 0.5,
-                                  },
-                                })
-                              }
-                              className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1"
-                            >
-                              {allExercises.map((ex) => (
-                                <option key={ex.id} value={ex.id}>
-                                  {ex.name}
-                                </option>
-                              ))}
-                            </select>
-                            <input
-                              type="number"
-                              min={0.1}
-                              max={2}
-                              step={0.05}
-                              value={item.weightRatioOf.ratio}
-                              onChange={(e) => {
-                                const r = Number.parseFloat(e.target.value);
-                                patchItem({
-                                  weightRatioOf: {
-                                    exerciseId: item.weightRatioOf!.exerciseId,
-                                    ratio: Number.isFinite(r) ? r : 0.5,
-                                  },
-                                });
-                              }}
-                              className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 font-mono"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                {!confirmDelete ? (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete(true)}
-                    className="rounded-xl border border-red-500/30 px-3 py-2 font-bold text-red-400 hover:bg-red-500/10"
-                  >
-                    删除此流
-                  </button>
-                ) : (
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => void handleDelete()}
-                      className="rounded-xl bg-red-500/20 px-3 py-2 font-bold text-red-300"
-                    >
-                      确认删除
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(false)}
-                      className="rounded-xl border border-[var(--border-subtle)] px-2.5 py-2 text-[var(--text-secondary)]"
-                    >
-                      取消
-                    </button>
-                  </div>
-                )}
-
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => syncDraftFromCurrent(currentFlow)}
-                    className="rounded-xl border border-[var(--border-subtle)] px-3.5 py-2 font-bold text-[var(--text-secondary)]"
-                  >
-                    取消
-                  </button>
+          {/* 底部保存/删除栏 */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
+            {!creatingNew && selectedFlow ? (
+              !confirmDelete ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[var(--danger)]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>删除此流程</span>
+                </button>
+              ) : (
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     disabled={saving}
-                    onClick={() => void handleSave()}
-                    className="rounded-xl bg-[var(--accent)] px-4 py-2 font-extrabold text-[var(--accent-fg)] disabled:opacity-50"
+                    onClick={() => void handleDelete()}
+                    className="rounded-xl bg-[var(--danger)] px-3 py-1.5 text-xs font-black text-white"
                   >
-                    {saving ? '保存中…' : '保存流配置'}
+                    确认删除
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(false)}
+                    className="rounded-xl bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-bold"
+                  >
+                    取消
                   </button>
                 </div>
-              </div>
-            </div>
-          )}
+              )
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setCreatingNew(false);
+                  setError('');
+                }}
+                className="rounded-xl bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-bold text-[var(--text-secondary)]"
+              >
+                取消新建
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={saving || (!dirty && !creatingNew)}
+              onClick={() => void handleSave()}
+              className="tap-scale rounded-2xl bg-[var(--accent)] px-5 py-2.5 text-xs font-black text-[var(--accent-fg)] disabled:opacity-45"
+            >
+              {saving ? '保存中…' : creatingNew ? '创建流程' : '保存流程'}
+            </button>
+          </div>
         </div>
       )}
+
+      <ExercisePickerSheet
+        open={pickerIdx !== null}
+        title={
+          pickerIdx === 'ratio'
+            ? '选择参照主训动作'
+            : pickerIdx === 'add'
+              ? '添加流程动作'
+              : '替换为其他动作'
+        }
+        exercises={allExercises}
+        customIds={customIds}
+        defaultKind={
+          pickerIdx === 'ratio'
+            ? 'dumbbell'
+            : draftKind === 'stretch'
+              ? 'stretch'
+              : draftKind === 'warmup'
+                ? 'mobility'
+                : 'all'
+        }
+        onClose={() => {
+          setPickerIdx(null);
+          setRatioTargetIdx(null);
+        }}
+        onSelect={(ex) => {
+          if (pickerIdx === 'add') {
+            setDraftItems((prev) => [
+              ...prev,
+              ex.measure === 'time'
+                ? { exerciseId: ex.id, sets: 1, durationSec: 35 }
+                : { exerciseId: ex.id, sets: 1, reps: 10 },
+            ]);
+            setDirty(true);
+          } else if (pickerIdx === 'ratio' && ratioTargetIdx !== null) {
+            updateItem(ratioTargetIdx, {
+              weightRatioOf: {
+                exerciseId: ex.id,
+                ratio: draftItems[ratioTargetIdx]?.weightRatioOf?.ratio ?? 0.5,
+              },
+            });
+          } else if (typeof pickerIdx === 'number') {
+            updateItem(pickerIdx, { exerciseId: ex.id });
+          }
+        }}
+      />
     </section>
   );
 }

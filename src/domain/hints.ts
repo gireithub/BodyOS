@@ -1,5 +1,5 @@
 import { compareClock } from '../sync/clock';
-import type { LocalDate, PlansFileV3, RehabLog, WorkoutLog } from '../types/models';
+import type { LocalDate, PlansFile, RehabLog, WorkoutLog } from '../types/models';
 import type { QueueState } from './queue';
 
 export interface TodayHints {
@@ -12,7 +12,7 @@ export interface TodayHints {
 export function computeTodayHints(
   today: LocalDate,
   queueState: QueueState,
-  plans: PlansFileV3,
+  plans: PlansFile,
   workouts: WorkoutLog[],
   rehabLogs: RehabLog[],
 ): TodayHints {

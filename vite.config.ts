@@ -71,6 +71,24 @@ function bodyosVersionManifestPlugin(): Plugin {
 
 export default defineConfig({
   base: process.env.VITE_BASE ?? './',
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';
+            if (id.includes('dexie')) return 'vendor-db';
+            if (id.includes('zod')) return 'vendor-zod';
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            if (id.includes('zustand')) return 'vendor-state';
+            return 'vendor';
+          }
+          if (id.includes('/src/catalog/')) return 'catalog';
+          return undefined;
+        },
+      },
+    },
+  },
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
     __APP_COMMIT__: JSON.stringify(appCommit),
@@ -92,8 +110,8 @@ export default defineConfig({
         start_url: './',
         scope: './',
         display: 'standalone',
-        background_color: '#09090b',
-        theme_color: '#09090b',
+        background_color: '#050608',
+        theme_color: '#050608',
         icons: [
           {
             src: 'pwa-192x192.png',

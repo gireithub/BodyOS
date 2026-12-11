@@ -2,10 +2,10 @@ import { compareClock } from '../sync/clock';
 import { getNextWeightStep, isDeloadSession } from './compose';
 import type {
   ExerciseDef,
-  PlansFileV3,
+  PlansFile,
   ResistanceTier,
   SettlementDecision,
-  StateFileV3,
+  StateFile,
   WorkoutExerciseLog,
   WorkoutLog,
   WorkoutSetLog,
@@ -29,7 +29,7 @@ export function isSetPassed(set: WorkoutSetLog): boolean {
  */
 export function selectQualifyingWorkouts(
   cycleNum: number,
-  plans: PlansFileV3,
+  plans: PlansFile,
   workouts: WorkoutLog[],
 ): WorkoutLog[] {
   const bySlot = new Map<string, WorkoutLog>();
@@ -48,7 +48,7 @@ export function selectQualifyingWorkouts(
   return Array.from(bySlot.values());
 }
 
-function getRequiredPeakWeeks(exerciseId: string, plans: PlansFileV3): number[] {
+function getRequiredPeakWeeks(exerciseId: string, plans: PlansFile): number[] {
   const required: number[] = [];
   for (const week of plans.cycle.peakWeeks) {
     let hasNonDeload = false;
@@ -106,8 +106,8 @@ function exerciseUsesWeightAtTier(
  */
 export function computeCycleSettlement(
   cycleNum: number,
-  plans: PlansFileV3,
-  state: StateFileV3,
+  plans: PlansFile,
+  state: StateFile,
   exercisesMap: Record<string, ExerciseDef>,
   workouts: WorkoutLog[],
 ): SettlementDecision[] {

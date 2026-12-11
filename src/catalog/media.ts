@@ -23,7 +23,7 @@ function anatomy(
 
 /**
  * 定制暗黑扁平矢量解剖分步图解映射（exercises/anatomy/*.jpg）。
- * 尚未入库的动作自动回退至精准矢量 PoseFigure，保证零破图。
+ * 尚未入库的动作自动回退至极简占位图标与动作口诀，保证零破图。
  */
 export const EXERCISE_MEDIA: Record<string, ExerciseMedia> = {
   'decline-deficit-pushup': anatomy('decline-deficit-pushup', {

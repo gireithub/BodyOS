@@ -3,9 +3,9 @@ import { canonicalizeJson } from './serialize';
 import type {
   DailyCheckInLog,
   ISO,
-  LogsMonthFileV3,
-  PlansFileV3,
-  StateFileV3,
+  LogsMonthFile,
+  PlansFile,
+  StateFile,
   SyncRecord,
   Unit,
 } from '../types/models';
@@ -85,9 +85,21 @@ export function mergeRecordsById<T extends SyncRecord>(
   return Array.from(map.values()).sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
 }
 
-export function mergeStateFiles(a: StateFileV3, b: StateFileV3): StateFileV3 {
+export function compareTemplateVersion(a: string, b: string): number {
+  const pa = a.split(/[^0-9]+/).filter(Boolean).map(Number);
+  const pb = b.split(/[^0-9]+/).filter(Boolean).map(Number);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] ?? 0;
+    const db = pb[i] ?? 0;
+    if (da !== db) return da > db ? 1 : -1;
+  }
+  return a === b ? 0 : a > b ? 1 : -1;
+}
+
+export function mergeStateFiles(a: StateFile, b: StateFile): StateFile {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     profile: mergeUnit(a.profile, b.profile)!,
     equipment: mergeUnit(a.equipment, b.equipment)!,
     exerciseResistance: mergeUnitMap(a.exerciseResistance, b.exerciseResistance),
@@ -106,7 +118,7 @@ function mergePlanUnit<T extends Unit>(
   if (!a) return b;
   if (!b) return a;
   if (isSeedUnit(a) && isSeedUnit(b) && aTemplateVersion !== bTemplateVersion) {
-    return aTemplateVersion > bTemplateVersion ? a : b;
+    return compareTemplateVersion(aTemplateVersion, bTemplateVersion) > 0 ? a : b;
   }
   return mergeUnit(a, b);
 }
@@ -126,11 +138,13 @@ function mergePlanUnitMap<T extends Unit>(
   return out;
 }
 
-export function mergePlansFiles(a: PlansFileV3, b: PlansFileV3): PlansFileV3 {
+export function mergePlansFiles(a: PlansFile, b: PlansFile): PlansFile {
   const templateVersion =
-    a.templateVersion >= b.templateVersion ? a.templateVersion : b.templateVersion;
+    compareTemplateVersion(a.templateVersion, b.templateVersion) >= 0
+      ? a.templateVersion
+      : b.templateVersion;
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     templateVersion,
     cycle: mergePlanUnit(a.cycle, b.cycle, a.templateVersion, b.templateVersion)!,
     sessions: mergePlanUnitMap(a.sessions, b.sessions, a.templateVersion, b.templateVersion),
@@ -152,11 +166,11 @@ export function mergePlansFiles(a: PlansFileV3, b: PlansFileV3): PlansFileV3 {
 }
 
 export function mergeLogsMonthFiles(
-  a: LogsMonthFileV3,
-  b: LogsMonthFileV3,
-): LogsMonthFileV3 {
+  a: LogsMonthFile,
+  b: LogsMonthFile,
+): LogsMonthFile {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     month: a.month,
     workouts: mergeRecordsById(a.workouts, b.workouts),
     rehab: mergeRecordsById(a.rehab, b.rehab),
@@ -236,15 +250,15 @@ function diffUnitMap<T extends Unit>(
  * 仅给实际改动或新增的单元盖新时间戳，被删单元写墓碑，未动单元保留原时间戳。
  */
 export function diffAndStampPlans(
-  prev: PlansFileV3,
-  nextRaw: PlansFileV3,
+  prev: PlansFile,
+  nextRaw: PlansFile,
   updatedAt: ISO,
   updatedBy: string,
-): { plans: PlansFileV3; changedKeys: string[] } {
+): { plans: PlansFile; changedKeys: string[] } {
   const changedKeys: string[] = [];
 
-  const plans: PlansFileV3 = {
-    schemaVersion: 3,
+  const plans: PlansFile = {
+    schemaVersion: 4,
     templateVersion: nextRaw.templateVersion || prev.templateVersion,
     cycle: diffSingleUnit(prev.cycle, nextRaw.cycle, 'cycle', updatedAt, updatedBy, changedKeys),
     tierRules: diffSingleUnit(

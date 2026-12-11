@@ -7,9 +7,9 @@ import type {
   FlowItem,
   ISO,
   LocalDate,
-  PlansFileV3,
+  PlansFile,
   SessionRef,
-  StateFileV3,
+  StateFile,
   WorkoutDraftPayload,
   WorkoutLog,
 } from '../types/models';
@@ -22,8 +22,8 @@ function resolveFlowSteps(
   prefix: string,
   isPrepended: boolean,
   exercisesMap: Record<string, ExerciseDef>,
-  plans: PlansFileV3,
-  state: StateFileV3,
+  plans: PlansFile,
+  state: StateFile,
 ): DraftFlowStep[] {
   const result: DraftFlowStep[] = [];
   items.forEach((item, idx) => {
@@ -62,8 +62,8 @@ function resolveFlowSteps(
 export function buildWorkoutDraft(
   sessionRef: SessionRef,
   isAdHoc: boolean,
-  plans: PlansFileV3,
-  state: StateFileV3,
+  plans: PlansFile,
+  state: StateFile,
   exercisesMap: Record<string, ExerciseDef>,
   nowMs: number = Date.now(),
 ): ActiveSessionDraft {
@@ -170,6 +170,10 @@ export function buildWorkoutDraft(
 export function summarizeDraftProgress(payload: WorkoutDraftPayload): {
   completedSets: number;
   totalSets: number;
+  warmupDone: number;
+  warmupTotal: number;
+  stretchDone: number;
+  stretchTotal: number;
   ratio: number;
   isUnderHalf: boolean;
 } {
@@ -181,10 +185,18 @@ export function summarizeDraftProgress(payload: WorkoutDraftPayload): {
       if (s.completed) completedSets += 1;
     }
   }
+  const warmupDone = payload.warmupItems.filter((i) => i.completed).length;
+  const warmupTotal = payload.warmupItems.length;
+  const stretchDone = payload.stretchItems.filter((i) => i.completed).length;
+  const stretchTotal = payload.stretchItems.length;
   const ratio = totalSets > 0 ? completedSets / totalSets : 0;
   return {
     completedSets,
     totalSets,
+    warmupDone,
+    warmupTotal,
+    stretchDone,
+    stretchTotal,
     ratio,
     isUnderHalf: totalSets > 0 && ratio < 0.5,
   };

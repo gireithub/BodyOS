@@ -1,4 +1,7 @@
 import {
+  atomicMergeLogsMonth,
+  atomicMergePlans,
+  atomicMergeState,
   BodyOSDB,
   getLocalSetting,
   listLocalLogMonths,
@@ -6,9 +9,6 @@ import {
   loadPlansFile,
   loadStateFile,
   markSyncFileDirty,
-  replaceLogsMonthFromMerged,
-  replacePlansFromMerged,
-  replaceStateFromMerged,
   setLocalSetting,
 } from '../storage/db';
 import { observeHlc } from './clock';
@@ -19,14 +19,19 @@ import {
 } from './merge';
 import { migrateLogsMonth, migratePlans, migrateState } from './schemas';
 import { canonicalizeJson } from './serialize';
-import type { LogsMonthFileV3, PlansFileV3, StateFileV3 } from '../types/models';
+import {
+  CURRENT_SCHEMA_VERSION,
+  type LogsMonthFile,
+  type PlansFile,
+  type StateFile,
+} from '../types/models';
 
 export interface FullBackupBundle {
-  schemaVersion: 3;
+  schemaVersion: typeof CURRENT_SCHEMA_VERSION;
   exportedAt: string;
-  state: StateFileV3;
-  plans: PlansFileV3;
-  logsByMonth: Record<string, LogsMonthFileV3>;
+  state: StateFile;
+  plans: PlansFile;
+  logsByMonth: Record<string, LogsMonthFile>;
 }
 
 /**
@@ -39,13 +44,13 @@ export async function exportFullBackup(database: BodyOSDB): Promise<string> {
     listLocalLogMonths(database),
   ]);
 
-  const logsByMonth: Record<string, LogsMonthFileV3> = {};
+  const logsByMonth: Record<string, LogsMonthFile> = {};
   for (const m of months) {
     logsByMonth[m] = await loadLogsMonthFile(database, m);
   }
 
   const bundle: FullBackupBundle = {
-    schemaVersion: 3,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
     state,
     plans,
@@ -71,7 +76,7 @@ function advanceClockFromUnknown(obj: unknown, currentMax?: string): string | un
 }
 
 /**
- * 导入全量 JSON 备份：走 Zod 校验 + CRDT 合并（绝不直接覆盖本地），并标记受影响文件 dirty。
+ * 导入全量 JSON 备份：走 Zod 校验 + Dexie 原子事务 CRDT 合并（绝不直接覆盖本地），并标记受影响文件 dirty。
  */
 export async function importBackupMerge(
   database: BodyOSDB,
@@ -87,18 +92,14 @@ export async function importBackupMerge(
   if (parsed.state) {
     const incomingState = migrateState(parsed.state);
     maxSeen = advanceClockFromUnknown(incomingState, maxSeen);
-    const localState = await loadStateFile(database);
-    const mergedState = mergeStateFiles(localState, incomingState);
-    await replaceStateFromMerged(database, mergedState);
+    await atomicMergeState(database, incomingState, mergeStateFiles);
     await markSyncFileDirty(database, 'state.json');
   }
 
   if (parsed.plans) {
     const incomingPlans = migratePlans(parsed.plans);
     maxSeen = advanceClockFromUnknown(incomingPlans, maxSeen);
-    const localPlans = await loadPlansFile(database);
-    const mergedPlans = mergePlansFiles(localPlans, incomingPlans);
-    await replacePlansFromMerged(database, mergedPlans);
+    await atomicMergePlans(database, incomingPlans, mergePlansFiles);
     await markSyncFileDirty(database, 'plans.json');
   }
 
@@ -107,9 +108,7 @@ export async function importBackupMerge(
     for (const [month, rawMonth] of Object.entries(parsed.logsByMonth)) {
       const incomingMonth = migrateLogsMonth(rawMonth);
       maxSeen = advanceClockFromUnknown(incomingMonth, maxSeen);
-      const localMonth = await loadLogsMonthFile(database, month);
-      const mergedMonth = mergeLogsMonthFiles(localMonth, incomingMonth);
-      await replaceLogsMonthFromMerged(database, mergedMonth);
+      await atomicMergeLogsMonth(database, incomingMonth, mergeLogsMonthFiles);
       await markSyncFileDirty(database, `logs/${month}.json`);
       monthsMerged += 1;
     }

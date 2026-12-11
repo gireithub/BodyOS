@@ -17,9 +17,9 @@ export function BottomNav({ current, onChange }: BottomNavProps) {
   return (
     <nav
       aria-label="主导航"
-      className="pb-safe-compact shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-card)]/95 backdrop-blur"
+      className="pb-safe-compact shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-xl"
     >
-      <div className="mx-auto grid max-w-2xl grid-cols-4">
+      <div className="mx-auto grid max-w-3xl grid-cols-4 px-2">
         {ITEMS.map(({ id, label, Icon }) => {
           const active = current === id;
           return (
@@ -27,13 +27,16 @@ export function BottomNav({ current, onChange }: BottomNavProps) {
               key={id}
               type="button"
               onClick={() => onChange(id)}
-              className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 text-[11px] font-medium transition-colors ${
+              className={`tap-scale relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 text-[11px] font-bold transition-colors ${
                 active
                   ? 'text-[var(--accent)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 1.8} />
+              {active && (
+                <span className="absolute top-0 h-0.5 w-8 rounded-full bg-[var(--accent)]" />
+              )}
+              <Icon className="h-5 w-5" strokeWidth={active ? 2.5 : 1.8} />
               <span>{label}</span>
             </button>
           );

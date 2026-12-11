@@ -5,6 +5,7 @@ import {
   compareTempo,
   composeExerciseTarget,
   snapWeightToStep,
+  stepDumbbellWeight,
 } from '../compose';
 
 describe('domain/compose', () => {
@@ -89,5 +90,23 @@ describe('domain/compose', () => {
     const steps = [2.5, 5, 7.5, 10, 11];
     expect(snapWeightToStep(11 * 0.5, steps)).toBe(5);
     expect(snapWeightToStep(6.25, steps)).toBe(5);
+  });
+
+  it('steps dumbbell weight smoothly without jumping to min or skipping intermediate steps', () => {
+    const steps = [2.5, 5, 7.5, 10, 11];
+    // Above max: "-" steps down to max, "+" stays at max
+    expect(stepDumbbellWeight(15, steps, -1)).toBe(11);
+    expect(stepDumbbellWeight(15, steps, 1)).toBe(11);
+    // Below min: "+" steps up to min, "-" stays at min
+    expect(stepDumbbellWeight(1, steps, 1)).toBe(2.5);
+    expect(stepDumbbellWeight(1, steps, -1)).toBe(2.5);
+    // Between steps: "+" moves to next higher step, "-" moves to next lower step
+    expect(stepDumbbellWeight(6, steps, 1)).toBe(7.5);
+    expect(stepDumbbellWeight(6, steps, -1)).toBe(5);
+    // Exact step: moves to adjacent step
+    expect(stepDumbbellWeight(5, steps, 1)).toBe(7.5);
+    expect(stepDumbbellWeight(5, steps, -1)).toBe(2.5);
+    // Undefined: defaults to first step
+    expect(stepDumbbellWeight(undefined, steps, 1)).toBe(2.5);
   });
 });

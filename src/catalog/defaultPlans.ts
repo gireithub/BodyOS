@@ -1,11 +1,11 @@
 import { makeSeedUnit } from '../sync/clock';
 import type {
-  PlansFileV3,
+  PlansFile,
   Prescription,
-  StateFileV3,
+  StateFile,
 } from '../types/models';
 
-export const TEMPLATE_VERSION = '2026.12.v6';
+export const TEMPLATE_VERSION = '2026.12.v7';
 
 function p(
   sets: number,
@@ -16,9 +16,9 @@ function p(
   return tempo ? { sets, reps, tempo, restSec } : { sets, reps, restSec };
 }
 
-export function createDefaultPlans(): PlansFileV3 {
+export function createDefaultPlans(): PlansFile {
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     templateVersion: TEMPLATE_VERSION,
     cycle: makeSeedUnit({
       weeks: 4,
@@ -573,7 +573,7 @@ export const DEFAULT_DUMBBELL_STEPS_KG: readonly number[] = [
   7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11,
 ];
 
-export function createDefaultState(): StateFileV3 {
+export function createDefaultState(): StateFile {
   const res = (weightKg?: number) =>
     makeSeedUnit({
       ...(weightKg !== undefined ? { weightKg } : {}),
@@ -582,7 +582,7 @@ export function createDefaultState(): StateFileV3 {
     });
 
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     // 公开默认模板中 profile 保持空白，绝不硬编码个人体征
     profile: makeSeedUnit({}),
     equipment: makeSeedUnit({

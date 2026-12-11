@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# 允许显式跳过：SKIP_AUTO_BUMP=1 git commit ...
+if [ "${SKIP_AUTO_BUMP:-0}" = "1" ]; then
+  exit 0
+fi
+
+# merge / rebase / cherry-pick 期间不自动递增版本号，避免冲突
+GIT_DIR="$(git rev-parse --git-dir)"
+if [ -f "${GIT_DIR}/MERGE_HEAD" ] || [ -f "${GIT_DIR}/CHERRY_PICK_HEAD" ] || [ -d "${GIT_DIR}/rebase-merge" ] || [ -d "${GIT_DIR}/rebase-apply" ]; then
+  exit 0
+fi
+
+# 首次初始化提交（尚无 HEAD）不自动递增
+if ! git rev-parse --verify HEAD >/dev/null 2>&1; then
+  exit 0
+fi
+
+# 必须存在至少一个已暂存文件
+if git diff --cached --quiet; then
+  exit 0
+fi
+
+# 检查本次提交中 package.json 是否已变更版本号（例如 ./start.sh sync 或手动升大版本），避免重复递增
+HEAD_VER="$(git show HEAD:package.json 2>/dev/null | node -e '
+  const fs = require("fs");
+  try {
+    const d = JSON.parse(fs.readFileSync(0, "utf8"));
+    process.stdout.write(String(d.version || "").trim());
+  } catch {}
+' || true)"
+
+STAGED_VER="$(git show :package.json 2>/dev/null | node -e '
+  const fs = require("fs");
+  try {
+    const d = JSON.parse(fs.readFileSync(0, "utf8"));
+    process.stdout.write(String(d.version || "").trim());
+  } catch {}
+' || true)"
+
+if [ -n "$HEAD_VER" ] && [ -n "$STAGED_VER" ] && [ "$HEAD_VER" != "$STAGED_VER" ]; then
+  exit 0
+fi
+
+# 工作区如果 package.json 或 package-lock.json 存在未暂存修改，避免误暂存或覆盖
+if ! git diff --quiet -- package.json || ( [ -f package-lock.json ] && ! git diff --quiet -- package-lock.json ); then
+  exit 0
+fi
+
+NEXT_VER="$(node scripts/bump-version.mjs patch)"
+git add package.json
+if [ -f package-lock.json ]; then
+  git add package-lock.json
+fi
+echo "🏷️  pre-commit 自动递增版本号至 v${NEXT_VER}"

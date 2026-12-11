@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  Footprints,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import {
   deleteRehabModuleFromPlans,
   listActiveExercises,
@@ -7,9 +14,15 @@ import {
   upsertRehabModuleInPlans,
 } from '../../domain/planEditor';
 import { useAppStore } from '../../stores/useAppStore';
+import {
+  ExercisePickerSheet,
+  SegmentedControl,
+  StepperField,
+  ToggleSwitch,
+} from '../ui/FormKit';
 import type {
   ExerciseDef,
-  PlansFileV3,
+  PlansFile,
   RehabCriterion,
   RehabItem,
   RehabModule,
@@ -17,23 +30,26 @@ import type {
   RehabUpgradeRule,
 } from '../../types/models';
 
-interface RehabItemListEditorProps {
-  items: RehabItem[];
-  allExercises: ExerciseDef[];
-  protectiveIds?: string[];
-  onToggleProtective?: (itemId: string) => void;
-  onChange: (next: RehabItem[]) => void;
-  addLabel?: string;
-}
-
 function RehabItemListEditor({
   items,
   allExercises,
+  customIds,
   protectiveIds,
   onToggleProtective,
   onChange,
   addLabel = '添加动作',
-}: RehabItemListEditorProps) {
+}: {
+  items: RehabItem[];
+  allExercises: ExerciseDef[];
+  customIds: Set<string>;
+  protectiveIds?: string[];
+  onToggleProtective?: (itemId: string) => void;
+  onChange: (next: RehabItem[]) => void;
+  addLabel?: string;
+}) {
+  const [pickerTarget, setPickerTarget] = useState<number | 'add' | null>(null);
+  const exMap = useMemo(() => new Map(allExercises.map((e) => [e.id, e])), [allExercises]);
+
   const moveItem = (idx: number, delta: -1 | 1) => {
     const nextIdx = idx + delta;
     if (nextIdx < 0 || nextIdx >= items.length) return;
@@ -43,168 +59,155 @@ function RehabItemListEditor({
     onChange(copy);
   };
 
-  const handleAdd = () => {
-    const defaultEx = allExercises.find((e) => e.kind === 'rehab') ?? allExercises[0];
-    if (!defaultEx) return;
-    const existingIds = new Set(items.map((i) => i.id));
-    const id = slugifyId('item', defaultEx.id, existingIds);
-    onChange([
-      ...items,
-      {
-        id,
-        exerciseId: defaultEx.id,
-        sets: 2,
-        ...(defaultEx.measure === 'time' ? { durationSec: 30 } : { reps: 10 }),
-      },
-    ]);
+  const updateItem = (idx: number, patch: Partial<RehabItem>) => {
+    onChange(items.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       {items.map((item, idx) => {
-        const patch = (p: Partial<RehabItem>) =>
-          onChange(items.map((row, i) => (i === idx ? { ...row, ...p } : row)));
+        const ex = exMap.get(item.exerciseId);
+        const isTimed = item.durationSec !== undefined && item.reps === undefined;
         const isProtective = protectiveIds?.includes(item.id) ?? false;
 
         return (
           <div
             key={`${item.id}-${idx}`}
-            className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-2.5"
+            className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3"
           >
-            <div className="flex items-center gap-1.5">
-              <span className="font-mono text-[10px] text-[var(--text-secondary)]">#{idx + 1}</span>
-              <select
-                aria-label={`康复动作 ${idx + 1}`}
-                value={item.exerciseId}
-                onChange={(e) => patch({ exerciseId: e.target.value })}
-                className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 font-bold"
-              >
-                {!allExercises.some((e) => e.id === item.exerciseId) && (
-                  <option value={item.exerciseId}>{item.exerciseId}</option>
-                )}
-                {allExercises.map((ex) => (
-                  <option key={ex.id} value={ex.id}>
-                    {ex.name} ({ex.kind})
-                  </option>
-                ))}
-              </select>
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
-                disabled={idx === 0}
-                onClick={() => moveItem(idx, -1)}
-                aria-label="上移"
-                className="rounded-md border border-[var(--border-subtle)] p-1 text-[var(--text-secondary)] disabled:opacity-30"
+                onClick={() => setPickerTarget(idx)}
+                className="min-w-0 flex-1 text-left"
               >
-                <ArrowUp className="h-3 w-3" />
+                <span className="text-xs font-black text-[var(--text-primary)] underline decoration-dotted underline-offset-4">
+                  {idx + 1}. {ex?.name ?? item.exerciseId}
+                </span>
               </button>
-              <button
-                type="button"
-                disabled={idx === items.length - 1}
-                onClick={() => moveItem(idx, 1)}
-                aria-label="下移"
-                className="rounded-md border border-[var(--border-subtle)] p-1 text-[var(--text-secondary)] disabled:opacity-30"
-              >
-                <ArrowDown className="h-3 w-3" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onChange(items.filter((_, i) => i !== idx))}
-                aria-label="删除"
-                className="rounded-md border border-red-500/30 p-1 text-red-400"
-              >
-                <Trash2 className="h-3 w-3" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 gap-1.5">
-              <label className="block">
-                <span className="text-[10px] text-[var(--text-secondary)]">组数</span>
-                <input
-                  type="number"
-                  min={1}
-                  value={item.sets}
-                  onChange={(e) => {
-                    const n = Number.parseInt(e.target.value, 10);
-                    patch({ sets: Number.isFinite(n) && n > 0 ? n : 1 });
-                  }}
-                  className="mt-0.5 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 font-mono"
-                />
-              </label>
-              <label className="block">
-                <span className="text-[10px] text-[var(--text-secondary)]">次数</span>
-                <input
-                  type="number"
-                  min={1}
-                  placeholder="留空"
-                  value={item.reps ?? ''}
-                  onChange={(e) => {
-                    const n = Number.parseInt(e.target.value, 10);
-                    patch({ reps: Number.isFinite(n) && n > 0 ? n : undefined });
-                  }}
-                  className="mt-0.5 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 font-mono"
-                />
-              </label>
-              <label className="block">
-                <span className="text-[10px] text-[var(--text-secondary)]">时长(秒)</span>
-                <input
-                  type="number"
-                  min={1}
-                  placeholder="留空"
-                  value={item.durationSec ?? ''}
-                  onChange={(e) => {
-                    const n = Number.parseInt(e.target.value, 10);
-                    patch({ durationSec: Number.isFinite(n) && n > 0 ? n : undefined });
-                  }}
-                  className="mt-0.5 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 font-mono"
-                />
-              </label>
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5">
-              <label className="block">
-                <span className="text-[10px] text-[var(--text-secondary)]">侧别 side</span>
-                <select
-                  value={item.side ?? ''}
-                  onChange={(e) =>
-                    patch({
-                      side: (e.target.value || undefined) as RehabItem['side'],
-                    })
-                  }
-                  className="mt-0.5 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1"
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  disabled={idx === 0}
+                  onClick={() => moveItem(idx, -1)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--bg-elevated)] text-[var(--text-secondary)] disabled:opacity-30"
                 >
-                  <option value="">默认不限</option>
-                  <option value="affected">仅患侧 affected</option>
-                  <option value="other">仅健侧 other</option>
-                  <option value="both">双侧 both</option>
-                </select>
-              </label>
-              <label className="block">
-                <span className="text-[10px] text-[var(--text-secondary)]">弹力带条件</span>
-                <select
+                  <ArrowUp className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={idx === items.length - 1}
+                  onClick={() => moveItem(idx, 1)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--bg-elevated)] text-[var(--text-secondary)] disabled:opacity-30"
+                >
+                  <ArrowDown className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChange(items.filter((_, i) => i !== idx))}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--danger)]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <StepperField
+                label="组数"
+                unit="组"
+                value={item.sets}
+                min={1}
+                max={10}
+                onChange={(v) => updateItem(idx, { sets: v })}
+                compact
+              />
+              <div className="space-y-1">
+                <div className="text-[11px] font-bold text-[var(--text-secondary)]">计量方式</div>
+                <SegmentedControl
+                  size="sm"
+                  className="w-full"
+                  value={isTimed ? 'time' : 'reps'}
+                  options={[
+                    { value: 'reps', label: '按次数' },
+                    { value: 'time', label: '按秒数' },
+                  ]}
+                  onChange={(m) =>
+                    updateItem(
+                      idx,
+                      m === 'time'
+                        ? { durationSec: item.durationSec ?? 30, reps: undefined }
+                        : { reps: item.reps ?? 10, durationSec: undefined },
+                    )
+                  }
+                />
+              </div>
+              {isTimed ? (
+                <StepperField
+                  label="时长"
+                  unit="秒"
+                  value={item.durationSec ?? 30}
+                  min={5}
+                  max={300}
+                  step={5}
+                  onChange={(v) => updateItem(idx, { durationSec: v })}
+                  compact
+                />
+              ) : (
+                <StepperField
+                  label="次数"
+                  unit="次"
+                  value={item.reps ?? 10}
+                  min={1}
+                  max={100}
+                  onChange={(v) => updateItem(idx, { reps: v })}
+                  compact
+                />
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="space-y-1">
+                <div className="text-[11px] font-bold text-[var(--text-secondary)]">执行侧别</div>
+                <SegmentedControl
+                  size="sm"
+                  className="w-full"
+                  value={item.side ?? 'both'}
+                  options={[
+                    { value: 'both', label: '双侧' },
+                    { value: 'affected', label: '仅患侧' },
+                    { value: 'other', label: '仅健侧' },
+                  ]}
+                  onChange={(v) => updateItem(idx, { side: v })}
+                />
+              </div>
+              <div className="space-y-1">
+                <div className="text-[11px] font-bold text-[var(--text-secondary)]">弹力带条件</div>
+                <SegmentedControl
+                  size="sm"
+                  className="w-full"
                   value={item.bandCondition ?? 'always'}
-                  onChange={(e) =>
-                    patch({
-                      bandCondition: e.target.value as RehabItem['bandCondition'],
-                    })
-                  }
-                  className="mt-0.5 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1"
-                >
-                  <option value="always">始终显示 always</option>
-                  <option value="without-band">仅纯徒手 without-band</option>
-                  <option value="with-band">仅开弹力带 with-band</option>
-                </select>
-              </label>
+                  options={[
+                    { value: 'always', label: '始终显示' },
+                    { value: 'without-band', label: '无弹力带' },
+                    { value: 'with-band', label: '有弹力带' },
+                  ]}
+                  onChange={(v) => updateItem(idx, { bandCondition: v })}
+                />
+              </div>
             </div>
 
             {onToggleProtective && (
-              <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-                <input
-                  type="checkbox"
+              <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2">
+                <span className="text-[11px] font-bold text-[var(--text-secondary)]">
+                  纳入「红灯保护降阶版」清单
+                </span>
+                <ToggleSwitch
                   checked={isProtective}
                   onChange={() => onToggleProtective(item.id)}
+                  label="纳入保护降阶"
                 />
-                <span>纳入红灯保护降阶版（protectiveItems）</span>
-              </label>
+              </div>
             )}
           </div>
         );
@@ -212,18 +215,40 @@ function RehabItemListEditor({
 
       <button
         type="button"
-        onClick={handleAdd}
-        className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent)]/15 px-2.5 py-1.5 text-[11px] font-bold text-[var(--accent)]"
+        onClick={() => setPickerTarget('add')}
+        className="tap-scale flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[var(--border-strong)] text-xs font-extrabold text-[var(--text-secondary)] hover:border-[var(--rehab)] hover:text-[var(--rehab)]"
       >
-        <Plus className="h-3 w-3" />
-        {addLabel}
+        <Plus className="h-4 w-4" />
+        <span>{addLabel}</span>
       </button>
+
+      <ExercisePickerSheet
+        open={pickerTarget !== null}
+        title={pickerTarget === 'add' ? '添加康复动作' : '替换为其他动作'}
+        exercises={allExercises}
+        customIds={customIds}
+        defaultKind="rehab"
+        onClose={() => setPickerTarget(null)}
+        onSelect={(ex) => {
+          if (pickerTarget === 'add') {
+            const newId = `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+            onChange([
+              ...items,
+              ex.measure === 'time'
+                ? { id: newId, exerciseId: ex.id, sets: 3, durationSec: 30, side: 'both', bandCondition: 'always' }
+                : { id: newId, exerciseId: ex.id, sets: 3, reps: 10, side: 'both', bandCondition: 'always' },
+            ]);
+          } else if (typeof pickerTarget === 'number') {
+            updateItem(pickerTarget, { exerciseId: ex.id });
+          }
+        }}
+      />
     </div>
   );
 }
 
 interface RehabModuleEditorAccordionProps {
-  plans: PlansFileV3;
+  plans: PlansFile;
   mod: RehabModule;
   onSaved: (msg: string) => void;
 }
@@ -233,8 +258,15 @@ export function RehabModuleEditorAccordion({
   mod,
   onSaved,
 }: RehabModuleEditorAccordionProps) {
-  const { commitPlansUpdate } = useAppStore();
+  const commitPlansUpdate = useAppStore((s) => s.commitPlansUpdate);
   const allExercises = useMemo(() => listActiveExercises(plans), [plans]);
+  const customIds = useMemo(
+    () =>
+      new Set(
+        Object.keys(plans.customExercises).filter((k) => !plans.customExercises[k].deletedAt),
+      ),
+    [plans.customExercises],
+  );
 
   const [open, setOpen] = useState(false);
   const [variantsOpen, setVariantsOpen] = useState(false);
@@ -243,133 +275,68 @@ export function RehabModuleEditorAccordion({
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const [draftName, setDraftName] = useState(mod.name);
-  const [draftSided, setDraftSided] = useState(Boolean(mod.sided));
-  const [draftScheduleType, setDraftScheduleType] = useState<'daily' | 'weekly'>(mod.schedule.type);
-  const [draftWeeklyTarget, setDraftWeeklyTarget] = useState(
-    mod.schedule.type === 'weekly' ? mod.schedule.target : 2,
+  const [name, setName] = useState(mod.name);
+  const [sided, setSided] = useState(Boolean(mod.sided));
+  const [scheduleType, setScheduleType] = useState<'daily' | 'weekly'>(mod.schedule.type);
+  const [weeklyTarget, setWeeklyTarget] = useState(
+    mod.schedule.type === 'weekly' ? mod.schedule.target : 3,
   );
-  const [draftStages, setDraftStages] = useState<RehabStage[]>([]);
-  const [draftQuickItems, setDraftQuickItems] = useState<RehabItem[]>([]);
-  const [draftMinimalItems, setDraftMinimalItems] = useState<RehabItem[]>([]);
-
-  const syncFromMod = () => {
-    setDraftName(mod.name);
-    setDraftSided(Boolean(mod.sided));
-    setDraftScheduleType(mod.schedule.type);
-    setDraftWeeklyTarget(mod.schedule.type === 'weekly' ? mod.schedule.target : 2);
-    setDraftStages(
-      mod.stages.map((s) => ({
-        ...s,
-        items: s.items.map((i) => ({ ...i })),
-        ...(s.protectiveItems ? { protectiveItems: [...s.protectiveItems] } : {}),
-        criteria: s.criteria.map((c) => ({ ...c })),
-        ...(s.upgradeRule ? { upgradeRule: { ...s.upgradeRule } } : {}),
-      })),
-    );
-    setDraftQuickItems((mod.quickItems ?? []).map((i) => ({ ...i })));
-    setDraftMinimalItems((mod.minimalItems ?? []).map((i) => ({ ...i })));
-    setStageIdx((prev) => Math.min(prev, Math.max(0, mod.stages.length - 1)));
-    setConfirmDelete(false);
-    setError('');
-  };
+  const [stages, setStages] = useState<RehabStage[]>(() => structuredClone(mod.stages));
+  const [quickItems, setQuickItems] = useState<RehabItem[]>(() =>
+    structuredClone(mod.quickItems ?? []),
+  );
+  const [minimalItems, setMinimalItems] = useState<RehabItem[]>(() =>
+    structuredClone(mod.minimalItems ?? []),
+  );
+  const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
-    syncFromMod();
+    setName(mod.name);
+    setSided(Boolean(mod.sided));
+    setScheduleType(mod.schedule.type);
+    setWeeklyTarget(mod.schedule.type === 'weekly' ? mod.schedule.target : 3);
+    setStages(structuredClone(mod.stages));
+    setQuickItems(structuredClone(mod.quickItems ?? []));
+    setMinimalItems(structuredClone(mod.minimalItems ?? []));
+    setStageIdx((i) => Math.min(i, Math.max(0, mod.stages.length - 1)));
+    setDirty(false);
+    setConfirmDelete(false);
+    setError('');
   }, [mod.id, mod.updatedAt]);
 
-  const activeStage = draftStages[stageIdx] ?? draftStages[0];
+  const currentStage = stages[stageIdx] ?? stages[0];
 
-  const patchActiveStage = (patch: Partial<RehabStage>) => {
-    setDraftStages((prev) =>
-      prev.map((st, idx) => (idx === stageIdx ? { ...st, ...patch } : st)),
-    );
-  };
-
-  const handleAddStage = () => {
-    const nextNum = draftStages.reduce((m, s) => Math.max(m, s.stage), 0) + 1;
-    setDraftStages((prev) => [
-      ...prev,
-      {
-        stage: nextNum,
-        title: `阶段 ${nextNum}`,
-        summary: '',
-        items: [],
-        criteria: [],
-      },
-    ]);
-    setStageIdx(draftStages.length);
-  };
-
-  const handleRemoveStage = () => {
-    if (draftStages.length <= 1) return;
-    setDraftStages((prev) => prev.filter((_, idx) => idx !== stageIdx));
-    setStageIdx((prev) => Math.max(0, prev - 1));
-  };
-
-  const toggleProtective = (itemId: string) => {
-    if (!activeStage) return;
-    const prev = activeStage.protectiveItems ?? [];
-    const next = prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId];
-    patchActiveStage({ protectiveItems: next });
-  };
-
-  const handleAddCriterion = () => {
-    if (!activeStage) return;
-    const existingIds = new Set(activeStage.criteria.map((c) => c.id));
-    const id = slugifyId('crit', `c${activeStage.criteria.length + 1}`, existingIds);
-    patchActiveStage({
-      criteria: [...activeStage.criteria, { id, label: '无痛完成', type: 'boolean' }],
-    });
-  };
-
-  const patchCriterion = (cIdx: number, patch: Partial<RehabCriterion>) => {
-    if (!activeStage) return;
-    patchActiveStage({
-      criteria: activeStage.criteria.map((c, idx) => (idx === cIdx ? { ...c, ...patch } : c)),
-    });
-  };
-
-  const toggleUpgradeRule = (enabled: boolean) => {
-    if (!activeStage) return;
-    if (!enabled) {
-      patchActiveStage({ upgradeRule: undefined });
-    } else {
-      const defaults: RehabUpgradeRule = {
-        windowDays: 7,
-        requiredPassDays: 5,
-        minCheckInDays: 3,
-        maxPainNextDay: 2,
-      };
-      patchActiveStage({ upgradeRule: activeStage.upgradeRule ?? defaults });
-    }
+  const updateCurrentStage = (updater: (st: RehabStage) => RehabStage) => {
+    setStages((prev) => prev.map((st, i) => (i === stageIdx ? updater(st) : st)));
+    setDirty(true);
   };
 
   const handleSave = async () => {
-    if (!draftName.trim()) {
-      setError('请填写康复模块名称');
+    if (!name.trim()) {
+      setError('模块名称不能为空');
       return;
     }
-    setSaving(true);
     setError('');
+    setSaving(true);
     try {
-      const { changedCount } = await commitPlansUpdate((prev) =>
+      await commitPlansUpdate((prev) =>
         upsertRehabModuleInPlans(prev, {
           id: mod.id,
-          name: draftName,
-          sided: draftSided,
+          name: name.trim(),
+          ...(sided ? { sided: true } : {}),
           schedule:
-            draftScheduleType === 'weekly'
-              ? { type: 'weekly', target: Math.max(1, draftWeeklyTarget) }
-              : { type: 'daily' },
-          quickItems: draftQuickItems,
-          minimalItems: draftMinimalItems,
-          stages: draftStages,
+            scheduleType === 'daily'
+              ? { type: 'daily' }
+              : { type: 'weekly', target: Math.max(1, weeklyTarget) },
+          stages,
+          ...(quickItems.length > 0 ? { quickItems } : {}),
+          ...(minimalItems.length > 0 ? { minimalItems } : {}),
         }),
       );
-      onSaved(changedCount > 0 ? `已保存「${draftName.trim()}」` : '内容无变化');
+      setDirty(false);
+      onSaved(`已保存康复模块「${name.trim()}」`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '保存康复模块失败');
+      setError(err instanceof Error ? err.message : '保存模块失败');
     } finally {
       setSaving(false);
     }
@@ -377,348 +344,421 @@ export function RehabModuleEditorAccordion({
 
   const handleDelete = async () => {
     setError('');
+    setSaving(true);
     try {
       await commitPlansUpdate((prev) => deleteRehabModuleFromPlans(prev, mod.id));
       setConfirmDelete(false);
       onSaved(`已删除康复模块「${mod.name}」`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '删除康复模块失败');
-      setConfirmDelete(false);
+      setError(err instanceof Error ? err.message : '删除模块失败');
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
-    <div className="border-t border-[var(--border-subtle)] pt-3">
+    <section className="surface-card overflow-hidden rounded-3xl">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-2 text-left text-xs font-bold text-[var(--accent)]"
+        className="flex w-full items-center justify-between gap-2 px-4 py-4 text-left"
       >
-        <span className="inline-flex items-center gap-1.5">
-          <SlidersHorizontal className="h-3.5 w-3.5" />
-          编辑模块规则与处方（{mod.stages.length} 个阶段）
-        </span>
-        <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--rehab-soft)] text-[var(--rehab)]">
+            <Footprints className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="truncate text-sm font-black">{mod.name}</div>
+            <p className="truncate text-[11px] text-[var(--text-secondary)]">
+              {mod.schedule.type === 'daily' ? '每日打卡' : `每周目标 ${mod.schedule.target} 次`} · 共{' '}
+              {mod.stages.length} 个阶段 · 编辑动作处方与升阶条件
+            </p>
+          </div>
+        </div>
+        <ChevronDown
+          className={`h-5 w-5 shrink-0 text-[var(--text-secondary)] transition-transform ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
       </button>
 
       {open && (
-        <div className="mt-3 space-y-3 rounded-xl bg-[var(--bg-page)] p-3 text-xs">
-          {/* 基本属性 */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <label className="block">
-              <span className="text-[10px] text-[var(--text-secondary)]">模块名称</span>
+        <div className="space-y-4 border-t border-[var(--border-subtle)] p-4 text-xs">
+          {/* 基础信息 */}
+          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-3.5 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-[var(--text-secondary)]">模块名称</label>
               <input
                 type="text"
-                value={draftName}
-                onChange={(e) => setDraftName(e.target.value)}
-                className="mt-0.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 py-1.5"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setDirty(true);
+                }}
+                className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 text-xs font-bold outline-none focus:border-[var(--accent)]"
               />
-            </label>
-            <div className="grid grid-cols-2 gap-1.5">
-              <label className="block">
-                <span className="text-[10px] text-[var(--text-secondary)]">频率类型</span>
-                <select
-                  value={draftScheduleType}
-                  onChange={(e) => setDraftScheduleType(e.target.value as 'daily' | 'weekly')}
-                  className="mt-0.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-1.5"
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-[var(--text-secondary)]">打卡频率</label>
+              <SegmentedControl
+                size="sm"
+                className="w-full"
+                value={scheduleType}
+                options={[
+                  { value: 'daily', label: '每日独立打卡' },
+                  { value: 'weekly', label: '按周目标打卡' },
+                ]}
+                onChange={(v) => {
+                  setScheduleType(v);
+                  setDirty(true);
+                }}
+              />
+            </div>
+
+            {scheduleType === 'weekly' && (
+              <StepperField
+                label="每周目标次数"
+                unit="次/周"
+                value={weeklyTarget}
+                min={1}
+                max={14}
+                onChange={(v) => {
+                  setWeeklyTarget(v);
+                  setDirty(true);
+                }}
+                compact
+              />
+            )}
+
+            <div className="flex items-center justify-between rounded-xl bg-[var(--bg-card)] px-3 py-2">
+              <span className="font-bold text-[var(--text-secondary)]">区分重点患侧（左/右）</span>
+              <ToggleSwitch
+                checked={sided}
+                onChange={(v) => {
+                  setSided(v);
+                  setDirty(true);
+                }}
+                label="区分重点患侧"
+              />
+            </div>
+          </div>
+
+          {/* 阶段切换条 */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              {stages.map((st, i) => (
+                <button
+                  key={st.stage}
+                  type="button"
+                  onClick={() => setStageIdx(i)}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
+                    i === stageIdx
+                      ? 'bg-[var(--rehab)] text-[var(--rehab-fg)]'
+                      : 'bg-[var(--bg-page)] text-[var(--text-secondary)]'
+                  }`}
                 >
-                  <option value="daily">每日 daily</option>
-                  <option value="weekly">每周目标 weekly</option>
-                </select>
-              </label>
-              {draftScheduleType === 'weekly' && (
-                <label className="block">
-                  <span className="text-[10px] text-[var(--text-secondary)]">每周目标次数</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={14}
-                    value={draftWeeklyTarget}
-                    onChange={(e) => {
-                      const n = Number.parseInt(e.target.value, 10);
-                      if (Number.isFinite(n) && n > 0) setDraftWeeklyTarget(n);
-                    }}
-                    className="mt-0.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-1.5 font-mono"
-                  />
-                </label>
+                  阶段 {st.stage}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const nextNum = stages.length + 1;
+                  setStages((prev) => [
+                    ...prev,
+                    {
+                      stage: nextNum,
+                      title: `阶段 ${nextNum}`,
+                      summary: '',
+                      items: [],
+                      criteria: [],
+                    },
+                  ]);
+                  setStageIdx(stages.length);
+                  setDirty(true);
+                }}
+                className="inline-flex items-center gap-1 rounded-xl bg-[var(--rehab-soft)] px-2.5 py-1.5 text-[11px] font-black text-[var(--rehab)]"
+              >
+                <Plus className="h-3 w-3" />
+                <span>新增阶段</span>
+              </button>
+              {stages.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = stages
+                      .filter((_, i) => i !== stageIdx)
+                      .map((st, i) => ({ ...st, stage: i + 1 }));
+                    setStages(next);
+                    setStageIdx(Math.max(0, stageIdx - 1));
+                    setDirty(true);
+                  }}
+                  className="rounded-xl bg-[var(--danger-soft)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--danger)]"
+                >
+                  删当前阶段
+                </button>
               )}
             </div>
           </div>
 
-          <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-            <input
-              type="checkbox"
-              checked={draftSided}
-              onChange={(e) => setDraftSided(e.target.checked)}
-            />
-            <span>区分重点患侧（左/右脚或左/右侧，sided）</span>
-          </label>
-
-          {/* 阶段切换与编辑 */}
-          <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-1">
-                {draftStages.map((s, idx) => (
-                  <button
-                    key={`${s.stage}-${idx}`}
-                    type="button"
-                    onClick={() => setStageIdx(idx)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${
-                      idx === stageIdx
-                        ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
-                        : 'border border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    阶段 {s.stage}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={handleAddStage}
-                  className="inline-flex items-center gap-0.5 rounded-lg border border-dashed border-[var(--accent)]/50 px-2 py-1 text-[11px] font-bold text-[var(--accent)]"
-                >
-                  <Plus className="h-3 w-3" />
-                  新增阶段
-                </button>
-              </div>
-              {draftStages.length > 1 && (
-                <button
-                  type="button"
-                  onClick={handleRemoveStage}
-                  className="text-[11px] text-red-400 hover:underline"
-                >
-                  删除此阶段
-                </button>
-              )}
-            </div>
-
-            {activeStage && (
-              <div className="space-y-3 pt-1">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <label className="block">
-                    <span className="text-[10px] text-[var(--text-secondary)]">阶段标题</span>
-                    <input
-                      type="text"
-                      value={activeStage.title}
-                      onChange={(e) => patchActiveStage({ title: e.target.value })}
-                      className="mt-0.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-1.5"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="text-[10px] text-[var(--text-secondary)]">阶段说明</span>
-                    <input
-                      type="text"
-                      value={activeStage.summary}
-                      onChange={(e) => patchActiveStage({ summary: e.target.value })}
-                      className="mt-0.5 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-1.5"
-                    />
-                  </label>
-                </div>
-
-                {/* 本阶段动作清单 */}
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-semibold">本阶段动作清单（items）</div>
-                  <RehabItemListEditor
-                    items={activeStage.items}
-                    allExercises={allExercises}
-                    protectiveIds={activeStage.protectiveItems}
-                    onToggleProtective={toggleProtective}
-                    onChange={(next) => patchActiveStage({ items: next })}
+          {/* 当前阶段详情 */}
+          {currentStage && (
+            <div className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-3.5">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-[var(--text-secondary)]">阶段名称</label>
+                  <input
+                    type="text"
+                    value={currentStage.title}
+                    onChange={(e) =>
+                      updateCurrentStage((st) => ({ ...st, title: e.target.value }))
+                    }
+                    className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 text-xs font-bold outline-none focus:border-[var(--accent)]"
                   />
                 </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-[var(--text-secondary)]">阶段目标摘要</label>
+                  <input
+                    type="text"
+                    value={currentStage.summary}
+                    onChange={(e) =>
+                      updateCurrentStage((st) => ({ ...st, summary: e.target.value }))
+                    }
+                    className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 text-xs outline-none focus:border-[var(--accent)]"
+                  />
+                </div>
+              </div>
 
-                {/* 自评项 criteria */}
-                <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold">
-                      康复后自评项（criteria，{activeStage.criteria.length} 项）
-                    </span>
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold text-[var(--text-secondary)]">
+                  本阶段动作处方（{currentStage.items.length} 项）
+                </div>
+                <RehabItemListEditor
+                  items={currentStage.items}
+                  allExercises={allExercises}
+                  customIds={customIds}
+                  protectiveIds={currentStage.protectiveItems}
+                  onToggleProtective={(itemId) =>
+                    updateCurrentStage((st) => {
+                      const set = new Set(st.protectiveItems ?? []);
+                      if (set.has(itemId)) set.delete(itemId);
+                      else set.add(itemId);
+                      return { ...st, protectiveItems: Array.from(set) };
+                    })
+                  }
+                  onChange={(nextItems) => updateCurrentStage((st) => ({ ...st, items: nextItems }))}
+                />
+              </div>
+
+              {/* 升阶自评指标 */}
+              <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-[var(--text-secondary)]">
+                    打卡结束自评项（{currentStage.criteria.length} 项）
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateCurrentStage((st) => ({
+                        ...st,
+                        criteria: [
+                          ...st.criteria,
+                          {
+                            id: `c-${Date.now().toString(36)}`,
+                            label: '完成无明显痛感或晃动？',
+                            type: 'boolean',
+                          },
+                        ],
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg-card)] px-2 py-1 text-[11px] font-bold text-[var(--accent)]"
+                  >
+                    <Plus className="h-3 w-3" />
+                    <span>加自评项</span>
+                  </button>
+                </div>
+
+                {currentStage.criteria.map((c: RehabCriterion, cIdx: number) => (
+                  <div
+                    key={c.id}
+                    className="flex flex-wrap items-center gap-2 rounded-xl bg-[var(--bg-card)] p-2.5"
+                  >
+                    <input
+                      type="text"
+                      value={c.label}
+                      onChange={(e) =>
+                        updateCurrentStage((st) => ({
+                          ...st,
+                          criteria: st.criteria.map((x, i) =>
+                            i === cIdx ? { ...x, label: e.target.value } : x,
+                          ),
+                        }))
+                      }
+                      className="h-9 min-w-[160px] flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 text-xs outline-none focus:border-[var(--accent)]"
+                    />
+                    <SegmentedControl
+                      size="sm"
+                      value={c.type}
+                      options={[
+                        { value: 'boolean', label: '是/否' },
+                        { value: 'number', label: '达标数值' },
+                      ]}
+                      onChange={(t) =>
+                        updateCurrentStage((st) => ({
+                          ...st,
+                          criteria: st.criteria.map((x, i) =>
+                            i === cIdx
+                              ? { ...x, type: t, ...(t === 'number' ? { threshold: x.threshold ?? 20 } : { threshold: undefined }) }
+                              : x,
+                          ),
+                        }))
+                      }
+                    />
+                    {c.type === 'number' && (
+                      <div className="w-28">
+                        <StepperField
+                          value={c.threshold ?? 20}
+                          min={1}
+                          max={300}
+                          onChange={(v) =>
+                            updateCurrentStage((st) => ({
+                              ...st,
+                              criteria: st.criteria.map((x, i) =>
+                                i === cIdx ? { ...x, threshold: v } : x,
+                              ),
+                            }))
+                          }
+                          compact
+                        />
+                      </div>
+                    )}
                     <button
                       type="button"
-                      onClick={handleAddCriterion}
-                      className="inline-flex items-center gap-0.5 rounded-lg bg-[var(--accent)]/15 px-2 py-1 text-[11px] font-bold text-[var(--accent)]"
+                      onClick={() =>
+                        updateCurrentStage((st) => ({
+                          ...st,
+                          criteria: st.criteria.filter((_, i) => i !== cIdx),
+                        }))
+                      }
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--danger)]"
                     >
-                      <Plus className="h-3 w-3" />
-                      添加自评
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                  {activeStage.criteria.map((c, cIdx) => (
-                    <div
-                      key={`${c.id}-${cIdx}`}
-                      className="flex flex-wrap items-center gap-1.5 rounded-lg bg-[var(--bg-page)] p-2"
-                    >
-                      <input
-                        type="text"
-                        value={c.label}
-                        onChange={(e) => patchCriterion(cIdx, { label: e.target.value })}
-                        placeholder="自评描述"
-                        className="min-w-[120px] flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-1"
-                      />
-                      <select
-                        value={c.type}
-                        onChange={(e) =>
-                          patchCriterion(cIdx, {
-                            type: e.target.value as 'boolean' | 'number',
-                          })
-                        }
-                        className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-1"
-                      >
-                        <option value="boolean">是/否</option>
-                        <option value="number">数值</option>
-                      </select>
-                      {c.type === 'number' && (
-                        <input
-                          type="number"
-                          placeholder="达标阈值"
-                          value={c.threshold ?? ''}
-                          onChange={(e) => {
-                            const n = Number.parseFloat(e.target.value);
-                            patchCriterion(cIdx, {
-                              threshold: Number.isFinite(n) ? n : undefined,
-                            });
-                          }}
-                          className="w-20 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-1 font-mono"
-                        />
-                      )}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          patchActiveStage({
-                            criteria: activeStage.criteria.filter((_, i) => i !== cIdx),
-                          })
-                        }
-                        aria-label="删除自评"
-                        className="rounded-md border border-red-500/30 p-1 text-red-400"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                {/* 升阶窗口规则 upgradeRule */}
-                <div className="space-y-2 border-t border-[var(--border-subtle)] pt-2">
-                  <label className="inline-flex items-center gap-1.5 font-semibold">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(activeStage.upgradeRule)}
-                      onChange={(e) => toggleUpgradeRule(e.target.checked)}
-                    />
-                    <span>启用滑动窗口自动升阶评估（upgradeRule）</span>
-                  </label>
-                  {activeStage.upgradeRule && (
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      <label className="block">
-                        <span className="text-[10px] text-[var(--text-secondary)]">窗口天数</span>
-                        <input
-                          type="number"
-                          min={1}
-                          value={activeStage.upgradeRule.windowDays}
-                          onChange={(e) => {
-                            const n = Number.parseInt(e.target.value, 10);
-                            if (Number.isFinite(n) && n > 0) {
-                              patchActiveStage({
-                                upgradeRule: { ...activeStage.upgradeRule!, windowDays: n },
-                              });
-                            }
-                          }}
-                          className="mt-0.5 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 font-mono"
-                        />
-                      </label>
-                      <label className="block">
-                        <span className="text-[10px] text-[var(--text-secondary)]">需达标天数</span>
-                        <input
-                          type="number"
-                          min={1}
-                          value={activeStage.upgradeRule.requiredPassDays}
-                          onChange={(e) => {
-                            const n = Number.parseInt(e.target.value, 10);
-                            if (Number.isFinite(n) && n > 0) {
-                              patchActiveStage({
-                                upgradeRule: { ...activeStage.upgradeRule!, requiredPassDays: n },
-                              });
-                            }
-                          }}
-                          className="mt-0.5 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 font-mono"
-                        />
-                      </label>
-                      <label className="block">
-                        <span className="text-[10px] text-[var(--text-secondary)]">最少打卡天</span>
-                        <input
-                          type="number"
-                          min={0}
-                          value={activeStage.upgradeRule.minCheckInDays}
-                          onChange={(e) => {
-                            const n = Number.parseInt(e.target.value, 10);
-                            if (Number.isFinite(n) && n >= 0) {
-                              patchActiveStage({
-                                upgradeRule: { ...activeStage.upgradeRule!, minCheckInDays: n },
-                              });
-                            }
-                          }}
-                          className="mt-0.5 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 font-mono"
-                        />
-                      </label>
-                      <label className="block">
-                        <span className="text-[10px] text-[var(--text-secondary)]">
-                          次日痛感上限
-                        </span>
-                        <input
-                          type="number"
-                          min={0}
-                          max={10}
-                          value={activeStage.upgradeRule.maxPainNextDay}
-                          onChange={(e) => {
-                            const n = Number.parseFloat(e.target.value);
-                            if (Number.isFinite(n) && n >= 0 && n <= 10) {
-                              patchActiveStage({
-                                upgradeRule: { ...activeStage.upgradeRule!, maxPainNextDay: n },
-                              });
-                            }
-                          }}
-                          className="mt-0.5 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 font-mono"
-                        />
-                      </label>
-                    </div>
-                  )}
-                </div>
+                ))}
               </div>
-            )}
-          </div>
 
-          {/* 嵌套折叠：快捷版 quickItems & 保底版 minimalItems */}
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)]">
+              {/* 滑动窗口升阶规则 */}
+              <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-[var(--text-secondary)]">
+                    启用半自动升阶提醒规则
+                  </span>
+                  <ToggleSwitch
+                    checked={Boolean(currentStage.upgradeRule)}
+                    onChange={(on) =>
+                      updateCurrentStage((st) => ({
+                        ...st,
+                        upgradeRule: on
+                          ? {
+                              windowDays: 7,
+                              requiredPassDays: 5,
+                              minCheckInDays: 3,
+                              maxPainNextDay: 2,
+                            }
+                          : undefined,
+                      }))
+                    }
+                    label="启用升阶规则"
+                  />
+                </div>
+
+                {currentStage.upgradeRule && (
+                  <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+                    {(
+                      [
+                        { key: 'windowDays', label: '考察窗口', unit: '天', min: 1, max: 30 },
+                        { key: 'requiredPassDays', label: '达标天数', unit: '天', min: 1, max: 30 },
+                        { key: 'minCheckInDays', label: '最少微日志', unit: '天', min: 0, max: 30 },
+                        { key: 'maxPainNextDay', label: '次日痛感上限', unit: '分', min: 0, max: 10 },
+                      ] as Array<{
+                        key: keyof RehabUpgradeRule;
+                        label: string;
+                        unit: string;
+                        min: number;
+                        max: number;
+                      }>
+                    ).map((f) => (
+                      <StepperField
+                        key={f.key}
+                        label={f.label}
+                        unit={f.unit}
+                        value={currentStage.upgradeRule![f.key]}
+                        min={f.min}
+                        max={f.max}
+                        onChange={(v) =>
+                          updateCurrentStage((st) => ({
+                            ...st,
+                            upgradeRule: { ...st.upgradeRule!, [f.key]: v },
+                          }))
+                        }
+                        compact
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 精简版 / 2 分钟保底版配置（折叠） */}
+          <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)]">
             <button
               type="button"
               onClick={() => setVariantsOpen((v) => !v)}
-              className="flex w-full items-center justify-between px-3 py-2 text-left font-bold"
+              className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold text-[var(--text-secondary)]"
             >
               <span>
-                快捷版（{draftQuickItems.length}）与 2 分钟保底版（{draftMinimalItems.length}）
+                精简版（{quickItems.length} 项）与忙碌保底版（{minimalItems.length} 项）
               </span>
               <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform ${variantsOpen ? 'rotate-180' : ''}`}
+                className={`h-4 w-4 transition-transform ${variantsOpen ? 'rotate-180' : ''}`}
               />
             </button>
             {variantsOpen && (
-              <div className="space-y-3 border-t border-[var(--border-subtle)] p-2.5">
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-semibold">快捷/精简版（quickItems）</div>
+              <div className="space-y-4 border-t border-[var(--border-subtle)] p-3.5">
+                <div className="space-y-2">
+                  <div className="text-[11px] font-bold text-[var(--text-secondary)]">
+                    忙碌日 2 分钟保底版
+                  </div>
                   <RehabItemListEditor
-                    items={draftQuickItems}
+                    items={minimalItems}
                     allExercises={allExercises}
-                    onChange={setDraftQuickItems}
-                    addLabel="添加快捷项"
+                    customIds={customIds}
+                    onChange={(next) => {
+                      setMinimalItems(next);
+                      setDirty(true);
+                    }}
+                    addLabel="添加保底版动作"
                   />
                 </div>
-                <div className="space-y-1.5 border-t border-[var(--border-subtle)] pt-2">
-                  <div className="text-[11px] font-semibold">2 分钟忙碌保底版（minimalItems）</div>
+                <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+                  <div className="text-[11px] font-bold text-[var(--text-secondary)]">
+                    关联主训日精简补做版
+                  </div>
                   <RehabItemListEditor
-                    items={draftMinimalItems}
+                    items={quickItems}
                     allExercises={allExercises}
-                    onChange={setDraftMinimalItems}
-                    addLabel="添加保底项"
+                    customIds={customIds}
+                    onChange={(next) => {
+                      setQuickItems(next);
+                      setDirty(true);
+                    }}
+                    addLabel="添加精简版动作"
                   />
                 </div>
               </div>
@@ -726,70 +766,64 @@ export function RehabModuleEditorAccordion({
           </div>
 
           {error && (
-            <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-2.5 text-red-300">
+            <div className="rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-bold text-[var(--danger)]">
               {error}
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3">
             {!confirmDelete ? (
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
-                className="rounded-xl border border-red-500/30 px-3 py-2 font-bold text-red-400 hover:bg-red-500/10"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[var(--danger)]"
               >
-                删除模块
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>删除此模块</span>
               </button>
             ) : (
-              <div className="flex gap-1.5">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  disabled={saving}
                   onClick={() => void handleDelete()}
-                  className="rounded-xl bg-red-500/20 px-3 py-2 font-bold text-red-300"
+                  className="rounded-xl bg-[var(--danger)] px-3 py-1.5 text-xs font-black text-white"
                 >
                   确认删除
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(false)}
-                  className="rounded-xl border border-[var(--border-subtle)] px-2.5 py-2 text-[var(--text-secondary)]"
+                  className="rounded-xl bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-bold"
                 >
                   取消
                 </button>
               </div>
             )}
 
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={syncFromMod}
-                className="rounded-xl border border-[var(--border-subtle)] px-3.5 py-2 font-bold text-[var(--text-secondary)]"
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void handleSave()}
-                className="rounded-xl bg-[var(--accent)] px-4 py-2 font-extrabold text-[var(--accent-fg)] disabled:opacity-50"
-              >
-                {saving ? '保存中…' : '保存模块'}
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={saving || !dirty}
+              onClick={() => void handleSave()}
+              className="tap-scale rounded-2xl bg-[var(--accent)] px-5 py-2.5 text-xs font-black text-[var(--accent-fg)] disabled:opacity-45"
+            >
+              {saving ? '保存中…' : '保存模块配置'}
+            </button>
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
 interface NewRehabModuleCardProps {
-  plans: PlansFileV3;
+  plans: PlansFile;
   onSaved: (msg: string) => void;
 }
 
 export function NewRehabModuleCard({ plans, onSaved }: NewRehabModuleCardProps) {
-  const { commitPlansUpdate } = useAppStore();
+  const commitPlansUpdate = useAppStore((s) => s.commitPlansUpdate);
+  const allExercises = useMemo(() => listActiveExercises(plans), [plans]);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [scheduleType, setScheduleType] = useState<'daily' | 'weekly'>('daily');
@@ -797,101 +831,110 @@ export function NewRehabModuleCard({ plans, onSaved }: NewRehabModuleCardProps) 
   const [sided, setSided] = useState(false);
   const [error, setError] = useState('');
 
-  const handleCreate = async () => {
-    setError('');
-    const trimmed = name.trim();
-    if (!trimmed) {
-      setError('请输入康复模块名称');
-      return;
-    }
-    const existingIds = new Set(Object.keys(plans.rehabModules));
-    const id = slugifyId('rehab', trimmed, existingIds);
-    try {
-      await commitPlansUpdate((prev) =>
-        upsertRehabModuleInPlans(prev, {
-          id,
-          name: trimmed,
-          sided,
-          schedule:
-            scheduleType === 'weekly'
-              ? { type: 'weekly', target: Math.max(1, weeklyTarget) }
-              : { type: 'daily' },
-          stages: [
-            {
-              stage: 1,
-              title: '阶段 1',
-              summary: '基础激活与稳定性建立',
-              items: [],
-              criteria: [],
-            },
-          ],
-        }),
-      );
-      setName('');
-      setOpen(false);
-      onSaved(`已新增康复模块「${trimmed}」`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '新增康复模块失败');
-    }
-  };
-
   if (!open) {
     return (
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[var(--accent)]/50 bg-[var(--bg-card)] py-3 text-xs font-bold text-[var(--accent)]"
+        className="surface-card tap-scale flex min-h-[52px] w-full items-center justify-center gap-2 rounded-3xl border-dashed text-xs font-extrabold text-[var(--text-secondary)] hover:border-[var(--rehab)] hover:text-[var(--rehab)]"
       >
         <Plus className="h-4 w-4" />
-        新增康复模块
+        <span>新增康复模块（如膝盖 / 肩袖 / 颈椎）</span>
       </button>
     );
   }
 
+  const handleCreate = async () => {
+    if (!name.trim()) {
+      setError('请填写新康复模块名称');
+      return;
+    }
+    const id = slugifyId('rehab', name, new Set(Object.keys(plans.rehabModules)));
+    if (plans.rehabModules[id] && !plans.rehabModules[id].deletedAt) {
+      setError(`已存在同标识模块 "${id}"`);
+      return;
+    }
+    const firstEx = allExercises.find((e) => e.kind === 'rehab') ?? allExercises[0];
+    setError('');
+    try {
+      await commitPlansUpdate((prev) =>
+        upsertRehabModuleInPlans(prev, {
+          id,
+          name: name.trim(),
+          ...(sided ? { sided: true } : {}),
+          schedule:
+            scheduleType === 'daily'
+              ? { type: 'daily' }
+              : { type: 'weekly', target: Math.max(1, weeklyTarget) },
+          stages: [
+            {
+              stage: 1,
+              title: '阶段 1 · 基础激活',
+              summary: '建立无痛控制与基础稳定性',
+              items: firstEx
+                ? [{ id: 's1-item-1', exerciseId: firstEx.id, sets: 3, reps: 10, side: 'both' }]
+                : [],
+              criteria: [],
+            },
+          ],
+        }),
+      );
+      setOpen(false);
+      setName('');
+      onSaved(`已创建康复模块「${name.trim()}」，现已同步出现在今日页`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '创建模块失败');
+    }
+  };
+
   return (
-    <div className="space-y-3 rounded-2xl border border-[var(--accent)]/40 bg-[var(--bg-card)] p-4 text-xs">
-      <div className="font-bold text-[var(--accent)]">新增康复模块</div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <input
-          type="text"
-          placeholder="模块名称，如：右肩袖稳定"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-2 outline-none focus:border-[var(--accent)]"
-        />
-        <div className="flex gap-1.5">
-          <select
-            aria-label="频率类型"
+    <div className="surface-card space-y-3 rounded-3xl p-4 text-xs">
+      <div className="text-sm font-black">新增康复模块</div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <label className="text-[11px] font-bold text-[var(--text-secondary)]">模块名称</label>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="例如：肩袖外旋稳定 / 膝盖离心康复"
+            className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 text-xs font-bold outline-none focus:border-[var(--accent)]"
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="text-[11px] font-bold text-[var(--text-secondary)]">打卡频率</label>
+          <SegmentedControl
+            size="sm"
+            className="w-full"
             value={scheduleType}
-            onChange={(e) => setScheduleType(e.target.value as 'daily' | 'weekly')}
-            className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-2"
-          >
-            <option value="daily">每日卡片</option>
-            <option value="weekly">每周目标</option>
-          </select>
-          {scheduleType === 'weekly' && (
-            <input
-              type="number"
-              min={1}
-              max={14}
-              value={weeklyTarget}
-              onChange={(e) => {
-                const n = Number.parseInt(e.target.value, 10);
-                if (Number.isFinite(n) && n > 0) setWeeklyTarget(n);
-              }}
-              className="w-16 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-2 font-mono"
-            />
-          )}
+            options={[
+              { value: 'daily', label: '每日打卡' },
+              { value: 'weekly', label: '每周目标' },
+            ]}
+            onChange={setScheduleType}
+          />
         </div>
       </div>
 
-      <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-        <input type="checkbox" checked={sided} onChange={(e) => setSided(e.target.checked)} />
-        <span>区分重点患侧（左/右）</span>
-      </label>
+      {scheduleType === 'weekly' && (
+        <StepperField
+          label="每周目标次数"
+          unit="次/周"
+          value={weeklyTarget}
+          min={1}
+          max={14}
+          onChange={setWeeklyTarget}
+          compact
+        />
+      )}
+
+      <div className="flex items-center justify-between rounded-2xl bg-[var(--bg-page)] px-3.5 py-2.5">
+        <span className="font-bold text-[var(--text-secondary)]">区分重点患侧（左/右）</span>
+        <ToggleSwitch checked={sided} onChange={setSided} label="区分重点患侧" />
+      </div>
 
       {error && (
-        <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-2 text-red-300">
+        <div className="rounded-xl border border-[var(--danger)]/40 bg-[var(--danger-soft)] p-2.5 font-bold text-[var(--danger)]">
           {error}
         </div>
       )}
@@ -903,14 +946,14 @@ export function NewRehabModuleCard({ plans, onSaved }: NewRehabModuleCardProps) 
             setOpen(false);
             setError('');
           }}
-          className="rounded-xl border border-[var(--border-subtle)] px-3.5 py-2 font-bold text-[var(--text-secondary)]"
+          className="rounded-xl bg-[var(--bg-elevated)] px-3.5 py-2 font-bold text-[var(--text-secondary)]"
         >
           取消
         </button>
         <button
           type="button"
           onClick={() => void handleCreate()}
-          className="rounded-xl bg-[var(--accent)] px-4 py-2 font-extrabold text-[var(--accent-fg)]"
+          className="tap-scale rounded-xl bg-[var(--accent)] px-4 py-2 font-black text-[var(--accent-fg)]"
         >
           创建模块
         </button>

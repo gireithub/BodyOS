@@ -7,6 +7,9 @@ export type DayKey = string; // 如 'D1'..'D5'，支持自定义增删
 export type LoadMode = 'pair' | 'single' | 'bodyweight';
 export type RepUnit = 'total' | 'alternating' | 'per-side';
 
+export const CURRENT_SCHEMA_VERSION = 4 as const;
+export type SchemaVersion = typeof CURRENT_SCHEMA_VERSION;
+
 export interface SessionRef {
   cycle: number;
   week: Week;
@@ -62,122 +65,9 @@ export interface TierOverride {
   allowWeight?: boolean;
   technique?: TechniqueKind;
   cues?: [string, string, string];
-  pose?: PoseDef;
   media?: ExerciseMedia;
   videoQuery?: string;
 }
-
-export type Joint =
-  | 'hipX'
-  | 'hipY'
-  | 'head'
-  | 'neck'
-  | 'shoulderL'
-  | 'shoulderR'
-  | 'elbowL'
-  | 'elbowR'
-  | 'hipL'
-  | 'hipR'
-  | 'kneeL'
-  | 'kneeR'
-  | 'ankleL'
-  | 'ankleR'
-  | 'trunk';
-
-export type BodyRegion =
-  | 'chest'
-  | 'back'
-  | 'shoulders'
-  | 'arms'
-  | 'core'
-  | 'glutes'
-  | 'quads'
-  | 'hamstrings'
-  | 'calves'
-  | 'ankle'
-  | 'hips'
-  | 'lower-back';
-
-export type PoseProp =
-  | 'wall'
-  | 'wall-left'
-  | 'step'
-  | 'chair'
-  | 'doorframe'
-  | 'towel'
-  | 'bar'
-  | 'pushup-bars'
-  | 'mat'
-  | 'band';
-
-export type HeldProp =
-  | 'db-pair'
-  | 'db-right'
-  | 'db-left'
-  | 'db-overhead-both'
-  | 'db-hip'
-  | 'db-feet';
-
-export interface PoseArrow {
-  from: [number, number];
-  to: [number, number];
-  curve?: [number, number];
-  bidir?: boolean;
-}
-
-export type FullbodyBase =
-  | 'standing'
-  | 'supine'
-  | 'prone'
-  | 'quadruped'
-  | 'kneeling'
-  | 'seated'
-  | 'hanging'
-  | 'pushup'
-  | 'side-lying'
-  | 'half-kneeling';
-
-export type FootCloseupKind =
-  | 'short-foot'
-  | 'toe-piano'
-  | 'wall-eversion'
-  | 'band-eversion'
-  | 'band-inversion'
-  | 'ankle-circle'
-  | 'heel-raise'
-  | 'eccentric-step'
-  | 'heel-toe-walk'
-  | 'sock-raise'
-  | 'plantar-release';
-
-export type PoseDef =
-  | {
-      mode: 'fullbody';
-      view: 'side' | 'front';
-      start: Partial<Record<Joint, number>>;
-      mid?: Partial<Record<Joint, number>>;
-      end: Partial<Record<Joint, number>>;
-      highlight: BodyRegion[];
-      base?: FullbodyBase;
-      props?: PoseProp[];
-      heldProps?: HeldProp[];
-      arrows?: PoseArrow[];
-      phaseLabels?: [string, string];
-      facing?: 'right' | 'left';
-    }
-  | {
-      mode: 'foot-closeup';
-      closeupKind: FootCloseupKind;
-      highlight: (
-        | 'arch'
-        | 'lateral-ankle'
-        | 'medial-ankle'
-        | 'achilles'
-        | 'plantar'
-        | 'toes'
-      )[];
-      phaseLabels?: [string, string];
-    };
 
 export interface ExerciseDef {
   id: string;
@@ -196,7 +86,6 @@ export interface ExerciseDef {
   tierOverrides?: Partial<Record<ResistanceTier, TierOverride>>;
   cues: [string, string, string];
   targetTags: string[];
-  pose?: PoseDef;
   media?: ExerciseMedia;
 }
 
@@ -295,8 +184,8 @@ export interface CycleConfig extends Unit {
   deloadSessions: Array<{ week: Week; day: DayKey }>;
 }
 
-export interface PlansFileV3 {
-  schemaVersion: 3;
+export interface PlansFileV4 {
+  schemaVersion: SchemaVersion;
   templateVersion: string;
   cycle: CycleConfig;
   sessions: Record<DayKey, SessionTemplate>;
@@ -305,6 +194,9 @@ export interface PlansFileV3 {
   tierRules: TierRules;
   customExercises: Record<string, ExerciseDef & Unit>;
 }
+
+/** 通用别名，方便模块间引用 */
+export type PlansFile = PlansFileV4;
 
 // ───────── state.json ─────────
 export interface ExerciseResistanceState extends Unit {
@@ -338,8 +230,8 @@ export interface SyncedPrefsState extends Unit {
   weekStartsOn: 1;
 }
 
-export interface StateFileV3 {
-  schemaVersion: 3;
+export interface StateFileV4 {
+  schemaVersion: SchemaVersion;
   profile: ProfileState;
   equipment: EquipmentState;
   exerciseResistance: Record<string, ExerciseResistanceState>;
@@ -347,6 +239,8 @@ export interface StateFileV3 {
   syncedPrefs: SyncedPrefsState;
   exerciseVideos?: Record<string, ExerciseVideoOverride>;
 }
+
+export type StateFile = StateFileV4;
 
 // ───────── logs/YYYY-MM.json ─────────
 export interface WorkoutSetLog {
@@ -439,8 +333,8 @@ export interface CycleSettlement extends SyncRecord {
   decisions: SettlementDecision[];
 }
 
-export interface LogsMonthFileV3 {
-  schemaVersion: 3;
+export interface LogsMonthFileV4 {
+  schemaVersion: SchemaVersion;
   month: string;
   workouts: WorkoutLog[];
   rehab: RehabLog[];
@@ -448,6 +342,8 @@ export interface LogsMonthFileV3 {
   queueEvents: QueueEvent[];
   settlements: CycleSettlement[];
 }
+
+export type LogsMonthFile = LogsMonthFileV4;
 
 // ───────── 仅本机（永不同步）─────────
 export interface DraftFlowStep {
@@ -527,7 +423,6 @@ export interface RehabDraftStep {
   sideLabel?: string;
   cues: [string, string, string];
   targetTags: string[];
-  pose?: PoseDef;
   completedSets: number;
 }
 
@@ -544,8 +439,8 @@ export interface RehabDraftPayload {
 }
 
 export interface ActiveSessionDraft {
-  slot: string; // 'workout' | 'rehab:<moduleId>'
-  kind: 'workout' | 'rehab';
+  slot: string; // 'workout' | 'rehab:<moduleId>' | 'acute'
+  kind: 'workout' | 'rehab' | 'acute';
   startedAt: ISO;
   updatedAt: ISO;
   expiresAt: ISO;
@@ -557,6 +452,10 @@ export interface SyncFileMeta {
   path: string;
   sha?: string;
   dirty: boolean;
+  /** 本地单调递增版本号：防 PUT in-flight 期间本地有新编辑却被误清 dirty */
+  localRevision?: number;
+  /** 最近一次成功推到远端的 localRevision */
+  syncedRevision?: number;
   lastSyncedAt?: ISO;
   lastError?: string;
 }
@@ -569,4 +468,11 @@ export interface SyncDirMeta {
 export interface LocalSettingRow {
   key: string;
   value: unknown;
+}
+
+export interface LocalUiPrefs {
+  theme: 'dark' | 'light';
+  soundEnabled: boolean;
+  visualFlashEnabled: boolean;
+  stretchBreathAudio: boolean;
 }

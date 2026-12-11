@@ -14,6 +14,7 @@ export interface MetronomeDisplay {
   active: boolean;
   label: string;
   phase: 'prep' | MetronomePhase | 'idle';
+  visualPhase: 'idle' | 'start' | 'peak';
   secLeft: number;
 }
 
@@ -23,6 +24,9 @@ const PHASE_LABEL: Record<MetronomePhase, string> = {
   concentric: '发力',
 };
 
+/**
+ * 绝对时间戳防漂移节拍器（不因 iOS 低电量或切后台降频产生累计误差）。
+ */
 export function useTempoMetronome({
   enabled,
   tempo,
@@ -34,6 +38,7 @@ export function useTempoMetronome({
     active: false,
     label: '',
     phase: 'idle',
+    visualPhase: 'idle',
     secLeft: 0,
   });
 
@@ -44,7 +49,7 @@ export function useTempoMetronome({
 
   useEffect(() => {
     if (!enabled) {
-      setDisplay({ active: false, label: '', phase: 'idle', secLeft: 0 });
+      setDisplay({ active: false, label: '', phase: 'idle', visualPhase: 'idle', secLeft: 0 });
       return;
     }
 
@@ -64,68 +69,66 @@ export function useTempoMetronome({
 
     if (segments.length === 0) return;
 
-    let prepRemaining = 3;
-    let segIdx = 0;
-    let segSecLeft = segments[0].duration;
+    const cycleSec = segments.reduce((sum, s) => sum + s.duration, 0);
+    const startMs = Date.now();
+    let lastBeatKey = '';
 
-    // 立即播第一下 3 秒预备音
-    prepRef.current(3);
-    setDisplay({ active: true, label: '预备 3', phase: 'prep', secLeft: 3 });
-
-    const interval = window.setInterval(() => {
-      if (prepRemaining > 1) {
-        prepRemaining -= 1;
-        prepRef.current(prepRemaining);
-        setDisplay({
-          active: true,
-          label: `预备 ${prepRemaining}`,
-          phase: 'prep',
-          secLeft: prepRemaining,
-        });
+    const tick = () => {
+      const elapsedSec = Math.floor((Date.now() - startMs) / 1000);
+      if (elapsedSec < 3) {
+        const prepLeft = 3 - elapsedSec;
+        const key = `prep:${prepLeft}`;
+        if (lastBeatKey !== key) {
+          lastBeatKey = key;
+          prepRef.current(prepLeft);
+          setDisplay({
+            active: true,
+            label: `预备 ${prepLeft}`,
+            phase: 'prep',
+            visualPhase: 'start',
+            secLeft: prepLeft,
+          });
+        }
         return;
       }
 
-      if (prepRemaining === 1) {
-        prepRemaining = 0;
-        const seg = segments[0];
-        segIdx = 0;
-        segSecLeft = seg.duration;
-        phaseRef.current(seg.phase);
-        setDisplay({
-          active: true,
-          label: `${PHASE_LABEL[seg.phase]} ${segSecLeft}s`,
-          phase: seg.phase,
-          secLeft: segSecLeft,
-        });
-        return;
+      const workSec = elapsedSec - 3;
+      const repIdx = Math.floor(workSec / cycleSec);
+      let inCycle = workSec % cycleSec;
+      let segIdx = 0;
+      while (segIdx < segments.length - 1 && inCycle >= segments[segIdx].duration) {
+        inCycle -= segments[segIdx].duration;
+        segIdx += 1;
       }
 
-      if (segSecLeft > 1) {
-        segSecLeft -= 1;
-        const seg = segments[segIdx];
+      const seg = segments[segIdx];
+      const secLeft = seg.duration - inCycle;
+      const segKey = `seg:${repIdx}:${segIdx}`;
+      const tickKey = `${segKey}:${secLeft}`;
+
+      if (lastBeatKey !== tickKey) {
+        const enteredNewSeg = !lastBeatKey.startsWith(segKey);
+        lastBeatKey = tickKey;
+        if (enteredNewSeg) {
+          phaseRef.current(seg.phase);
+        }
+        const visualPhase =
+          seg.phase === 'pause' || (segIdx === 0 && inCycle >= Math.floor(seg.duration / 2))
+            ? 'peak'
+            : 'start';
         setDisplay({
           active: true,
-          label: `${PHASE_LABEL[seg.phase]} ${segSecLeft}s`,
+          label: `${PHASE_LABEL[seg.phase]} ${secLeft}s`,
           phase: seg.phase,
-          secLeft: segSecLeft,
-        });
-      } else {
-        segIdx = (segIdx + 1) % segments.length;
-        const seg = segments[segIdx];
-        segSecLeft = seg.duration;
-        phaseRef.current(seg.phase);
-        setDisplay({
-          active: true,
-          label: `${PHASE_LABEL[seg.phase]} ${segSecLeft}s`,
-          phase: seg.phase,
-          secLeft: segSecLeft,
+          visualPhase,
+          secLeft,
         });
       }
-    }, 1000);
-
-    return () => {
-      window.clearInterval(interval);
     };
+
+    tick();
+    const id = window.setInterval(tick, 120);
+    return () => window.clearInterval(id);
   }, [enabled, tempo, tempoStart]);
 
   return display;

@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import type { LogsMonthFileV3, PlansFileV3, StateFileV3 } from '../types/models';
+import {
+  CURRENT_SCHEMA_VERSION,
+  type LogsMonthFile,
+  type PlansFile,
+  type StateFile,
+} from '../types/models';
 
 const isoSchema = z.string().min(10);
 const localDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -24,80 +29,6 @@ const sessionRefSchema = z.object({
   day: z.string().min(1),
 });
 
-const poseArrowSchema = z.object({
-  from: z.tuple([z.number(), z.number()]),
-  to: z.tuple([z.number(), z.number()]),
-  curve: z.tuple([z.number(), z.number()]).optional(),
-  bidir: z.boolean().optional(),
-});
-
-const poseDefSchema = z.discriminatedUnion('mode', [
-  z.object({
-    mode: z.literal('fullbody'),
-    view: z.enum(['side', 'front']),
-    start: z.record(z.number()),
-    mid: z.record(z.number()).optional(),
-    end: z.record(z.number()),
-    highlight: z.array(z.string()),
-    base: z
-      .enum([
-        'standing',
-        'supine',
-        'prone',
-        'quadruped',
-        'kneeling',
-        'seated',
-        'hanging',
-        'pushup',
-        'side-lying',
-        'half-kneeling',
-      ])
-      .optional(),
-    props: z
-      .array(
-        z.enum([
-          'wall',
-          'wall-left',
-          'step',
-          'chair',
-          'doorframe',
-          'towel',
-          'bar',
-          'pushup-bars',
-          'mat',
-          'band',
-        ]),
-      )
-      .optional(),
-    heldProps: z
-      .array(z.enum(['db-pair', 'db-right', 'db-left', 'db-overhead-both', 'db-hip', 'db-feet']))
-      .optional(),
-    arrows: z.array(poseArrowSchema).optional(),
-    phaseLabels: z.tuple([z.string(), z.string()]).optional(),
-    facing: z.enum(['right', 'left']).optional(),
-  }),
-  z.object({
-    mode: z.literal('foot-closeup'),
-    closeupKind: z.enum([
-      'short-foot',
-      'toe-piano',
-      'wall-eversion',
-      'band-eversion',
-      'band-inversion',
-      'ankle-circle',
-      'heel-raise',
-      'eccentric-step',
-      'heel-toe-walk',
-      'sock-raise',
-      'plantar-release',
-    ]),
-    highlight: z.array(
-      z.enum(['arch', 'lateral-ankle', 'medial-ankle', 'achilles', 'plantar', 'toes']),
-    ),
-    phaseLabels: z.tuple([z.string(), z.string()]).optional(),
-  }),
-]);
-
 const exerciseMediaSchema = z.object({
   src: z.string().min(1),
   layout: z.enum(['two-panel', 'single-closeup']),
@@ -113,7 +44,6 @@ const tierOverrideSchema = z.object({
   allowWeight: z.boolean().optional(),
   technique: z.enum(['1.5-rep', 'peak-hold-2s', 'bottom-pause-2s']).optional(),
   cues: z.tuple([z.string(), z.string(), z.string()]).optional(),
-  pose: poseDefSchema.optional(),
   media: exerciseMediaSchema.optional(),
   videoQuery: z.string().min(1).optional(),
 });
@@ -135,7 +65,6 @@ export const ExerciseDefSchema = z.object({
   tierOverrides: z.record(tierOverrideSchema).optional(),
   cues: z.tuple([z.string(), z.string(), z.string()]),
   targetTags: z.array(z.string()),
-  pose: poseDefSchema.optional(),
   media: exerciseMediaSchema.optional(),
 });
 
@@ -230,8 +159,8 @@ const rehabModuleSchema = unitSchema.extend({
   ),
 });
 
-export const PlansFileV3Schema = z.object({
-  schemaVersion: z.literal(3),
+export const PlansFileV4Schema = z.object({
+  schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
   templateVersion: z.string().min(1),
   cycle: unitSchema.extend({
     weeks: z.number().int().positive(),
@@ -260,8 +189,8 @@ export const PlansFileV3Schema = z.object({
   customExercises: z.record(ExerciseDefSchema.and(unitSchema)),
 });
 
-export const StateFileV3Schema = z.object({
-  schemaVersion: z.literal(3),
+export const StateFileV4Schema = z.object({
+  schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
   profile: unitSchema.extend({
     heightCm: z.number().positive().optional(),
     bodyWeightKg: z.number().positive().optional(),
@@ -401,8 +330,8 @@ const settlementSchema = syncRecordSchema.extend({
   ),
 });
 
-export const LogsMonthFileV3Schema = z.object({
-  schemaVersion: z.literal(3),
+export const LogsMonthFileV4Schema = z.object({
+  schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
   month: z.string().regex(/^\d{4}-\d{2}$/),
   workouts: z.array(workoutLogSchema),
   rehab: z.array(rehabLogSchema),
@@ -411,32 +340,74 @@ export const LogsMonthFileV3Schema = z.object({
   settlements: z.array(settlementSchema),
 });
 
+// ───────── 可扩展 Schema 迁移管线（供 v4 -> v5+ 平滑演进） ─────────
+type MigrationStep = (doc: Record<string, unknown>) => Record<string, unknown>;
+
+const PLANS_MIGRATIONS: Record<number, MigrationStep> = {};
+const STATE_MIGRATIONS: Record<number, MigrationStep> = {};
+const LOGS_MIGRATIONS: Record<number, MigrationStep> = {};
+
+function runMigrationChain(
+  raw: unknown,
+  label: string,
+  steps: Record<number, MigrationStep>,
+): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error(`${label} 必须是有效的 JSON 对象`);
+  }
+  let current: Record<string, unknown> = { ...(raw as Record<string, unknown>) };
+  const version = current.schemaVersion;
+  if (typeof version !== 'number' || !Number.isInteger(version)) {
+    throw new Error(`${label} 缺少有效的 schemaVersion 字段`);
+  }
+  if (version > CURRENT_SCHEMA_VERSION) {
+    throw new Error(
+      `${label} 的 schemaVersion (${version}) 高于当前应用支持的版本 (${CURRENT_SCHEMA_VERSION})，请先更新应用`,
+    );
+  }
+  let v = version;
+  while (v < CURRENT_SCHEMA_VERSION) {
+    const step = steps[v];
+    if (!step) {
+      throw new Error(
+        `${label} 的 schemaVersion (${v}) 已过时，当前仅支持 v${CURRENT_SCHEMA_VERSION}，请在设置页重新初始化`,
+      );
+    }
+    current = step(current);
+    v = typeof current.schemaVersion === 'number' ? current.schemaVersion : v + 1;
+  }
+  return current;
+}
+
 export function formatZodError(err: z.ZodError): string {
   return err.issues
     .map((i) => `${i.path.length ? i.path.join('.') : '<root>'}: ${i.message}`)
     .join('; ');
 }
 
-export function migratePlans(raw: unknown): PlansFileV3 {
-  const res = PlansFileV3Schema.safeParse(raw);
+export function migratePlans(raw: unknown): PlansFile {
+  const upgraded = runMigrationChain(raw, 'plans.json', PLANS_MIGRATIONS);
+  const res = PlansFileV4Schema.safeParse(upgraded);
   if (!res.success) {
     throw new Error(`plans.json 校验失败: ${formatZodError(res.error)}`);
   }
-  return res.data as unknown as PlansFileV3;
+  return res.data as unknown as PlansFile;
 }
 
-export function migrateState(raw: unknown): StateFileV3 {
-  const res = StateFileV3Schema.safeParse(raw);
+export function migrateState(raw: unknown): StateFile {
+  const upgraded = runMigrationChain(raw, 'state.json', STATE_MIGRATIONS);
+  const res = StateFileV4Schema.safeParse(upgraded);
   if (!res.success) {
     throw new Error(`state.json 校验失败: ${formatZodError(res.error)}`);
   }
-  return res.data as unknown as StateFileV3;
+  return res.data as unknown as StateFile;
 }
 
-export function migrateLogsMonth(raw: unknown): LogsMonthFileV3 {
-  const res = LogsMonthFileV3Schema.safeParse(raw);
+export function migrateLogsMonth(raw: unknown): LogsMonthFile {
+  const upgraded = runMigrationChain(raw, 'logs 月份文件', LOGS_MIGRATIONS);
+  const res = LogsMonthFileV4Schema.safeParse(upgraded);
   if (!res.success) {
     throw new Error(`logs 月份文件校验失败: ${formatZodError(res.error)}`);
   }
-  return res.data as unknown as LogsMonthFileV3;
+  return res.data as unknown as LogsMonthFile;
 }

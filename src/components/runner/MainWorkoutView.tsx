@@ -1,0 +1,807 @@
+import { useMemo, useState } from 'react';
+import {
+  Activity,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  History,
+  Info,
+  Minus,
+  Plus,
+  SkipForward,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { EXERCISE_MAP } from '../../catalog/exercises';
+import { stepDumbbellWeight } from '../../domain/compose';
+import { resolveExerciseMedia } from '../../domain/videoLinks';
+import type { AudioCuesApi } from '../../hooks/useAudioCues';
+import { useDriftFreeTimer } from '../../hooks/useDriftFreeTimer';
+import { useTempoMetronome } from '../../hooks/useTempoMetronome';
+import { useAppStore } from '../../stores/useAppStore';
+import { ExerciseVisual } from '../ExerciseVisual';
+import type {
+  DraftMainExercise,
+  DraftSetState,
+  ExerciseDef,
+  RestTimerState,
+  WorkoutLog,
+} from '../../types/models';
+import { formatClock } from './RunnerShell';
+
+const TECHNIQUE_LABEL: Record<string, string> = {
+  '1.5-rep': '1.5 次技术',
+  'peak-hold-2s': '顶峰停 2s',
+  'bottom-pause-2s': '底部停 2s',
+};
+
+const REP_UNIT_HINT: Record<DraftMainExercise['repUnit'], string> = {
+  total: '次',
+  alternating: '次（左右交替）',
+  'per-side': '次/每侧',
+};
+
+const LOAD_MODE_SUFFIX: Record<DraftMainExercise['loadMode'], string> = {
+  pair: 'kg/只',
+  single: 'kg',
+  bodyweight: 'kg',
+};
+
+function findLastSessionSummary(
+  workouts: WorkoutLog[],
+  exerciseId: string,
+): { date: string; summary: string } | null {
+  const sorted = workouts
+    .filter((w) => !w.deletedAt)
+    .sort((a, b) => (a.endedAt < b.endedAt ? 1 : -1));
+
+  for (const w of sorted) {
+    const ex = w.exercises.find((e) => e.exerciseId === exerciseId);
+    if (!ex) continue;
+    const doneSets = ex.sets.filter((s) => s.completed);
+    if (doneSets.length === 0) continue;
+    const weights = new Set(doneSets.map((s) => s.actualWeightKg ?? s.targetWeightKg ?? 0));
+    const repsStr = doneSets.map((s) => s.actualReps).join('/');
+    if (weights.size === 1) {
+      const kg = Array.from(weights)[0];
+      return {
+        date: w.date.slice(5),
+        summary: kg > 0 ? `${kg}kg × ${repsStr}` : `自重 × ${repsStr}`,
+      };
+    }
+    return {
+      date: w.date.slice(5),
+      summary: doneSets
+        .map((s) => `${s.actualWeightKg ? `${s.actualWeightKg}kg×` : ''}${s.actualReps}`)
+        .join(' · '),
+    };
+  }
+  return null;
+}
+
+/** 隔离节拍器时钟渲染，且组休期间自动暂停（彻底解决组休期间节拍器不停响） */
+function MetronomeBar({
+  enabled,
+  isResting,
+  tempo,
+  tempoStart,
+  audio,
+}: {
+  enabled: boolean;
+  isResting: boolean;
+  tempo: string;
+  tempoStart: 'eccentric' | 'concentric';
+  audio: AudioCuesApi;
+}) {
+  const active = enabled && !isResting;
+  const display = useTempoMetronome({
+    enabled: active,
+    tempo,
+    tempoStart,
+    playPrepBeat: audio.playPrepBeat,
+    playMetronomePhase: audio.playMetronomePhase,
+  });
+
+  if (!enabled) return null;
+
+  return (
+    <div
+      className={`flex items-center justify-between rounded-2xl border px-3.5 py-2 text-xs ${
+        isResting
+          ? 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+          : 'border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)]'
+      }`}
+    >
+      <div className="flex items-center gap-2 font-bold">
+        <Activity className={`h-4 w-4 ${!isResting ? 'animate-pulse' : ''}`} />
+        <span>
+          {isResting
+            ? '节拍器已随组休自动暂停'
+            : display.active
+              ? display.label
+              : `节拍 ${tempo}`}
+        </span>
+      </div>
+      <span className="font-mono text-[11px] opacity-80">{tempo}</span>
+    </div>
+  );
+}
+
+/** 隔离底部组休/主按钮 Dock：计时跳秒只重绘底部栏，永不遮挡上方内容 */
+export function MainWorkoutBottomDock({
+  exercise,
+  exerciseIdx,
+  totalExercises,
+  restTimer,
+  metronomeOn,
+  onToggleMetronome,
+  onCompleteNextSet,
+  onAdjustRest,
+  onSkipRest,
+  onRestDone,
+  onPrevExercise,
+  onNextExercise,
+  onGoStretch,
+}: {
+  exercise: DraftMainExercise | undefined;
+  exerciseIdx: number;
+  totalExercises: number;
+  restTimer: RestTimerState | undefined;
+  metronomeOn: boolean;
+  onToggleMetronome: () => void;
+  onCompleteNextSet: (setIdx: number) => void;
+  onAdjustRest: (deltaSec: number) => void;
+  onSkipRest: () => void;
+  onRestDone: () => void;
+  onPrevExercise: () => void;
+  onNextExercise: () => void;
+  onGoStretch: () => void;
+}) {
+  const timer = useDriftFreeTimer(restTimer?.endTimestamp, onRestDone);
+  const isResting = Boolean(restTimer && timer.running);
+
+  if (isResting && restTimer) {
+    const pct =
+      restTimer.totalSec > 0
+        ? Math.min(100, Math.max(0, ((restTimer.totalSec - timer.remainingSec) / restTimer.totalSec) * 100))
+        : 0;
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-baseline gap-2.5">
+            <span className="text-xs font-bold text-[var(--timer)]">组间休息</span>
+            <span className="tabular-nums text-3xl font-black text-[var(--text-primary)]">
+              {formatClock(timer.remainingSec)}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onAdjustRest(-15)}
+              className="tap-scale inline-flex h-11 items-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 text-xs font-extrabold"
+            >
+              -15s
+            </button>
+            <button
+              type="button"
+              onClick={() => onAdjustRest(15)}
+              className="tap-scale inline-flex h-11 items-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 text-xs font-extrabold"
+            >
+              +15s
+            </button>
+            <button
+              type="button"
+              onClick={onSkipRest}
+              className="tap-scale inline-flex h-11 items-center gap-1 rounded-2xl bg-[var(--timer)] px-4 text-xs font-black text-[var(--timer-fg)]"
+            >
+              <SkipForward className="h-3.5 w-3.5" />
+              <span>跳过</span>
+            </button>
+          </div>
+        </div>
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
+          <div
+            className="h-full rounded-full bg-[var(--timer)] transition-all duration-200"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const nextSetIdx = exercise ? exercise.sets.findIndex((s) => !s.completed) : -1;
+  const nextSet = nextSetIdx >= 0 && exercise ? exercise.sets[nextSetIdx] : null;
+  const hasPrev = exerciseIdx > 0;
+  const hasNext = exerciseIdx < totalExercises - 1;
+
+  return (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        disabled={!hasPrev}
+        onClick={onPrevExercise}
+        aria-label="上一动作"
+        className="tap-scale inline-flex h-13 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] disabled:opacity-30"
+      >
+        <ChevronLeft className="h-5 w-5" />
+      </button>
+
+      {nextSet && exercise ? (
+        <button
+          type="button"
+          onClick={() => onCompleteNextSet(nextSetIdx)}
+          className="tap-scale flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-sm font-black text-[var(--accent-fg)] shadow-lg"
+        >
+          <Check className="h-5 w-5 stroke-[3]" />
+          <span className="truncate">
+            完成第 {nextSetIdx + 1} 组
+            <span className="ml-1.5 font-mono text-xs opacity-85">
+              {nextSet.actualWeightKg !== undefined
+                ? `${nextSet.actualWeightKg}kg × ${nextSet.actualReps}`
+                : `${nextSet.actualReps} 次`}
+            </span>
+          </span>
+        </button>
+      ) : hasNext ? (
+        <button
+          type="button"
+          onClick={onNextExercise}
+          className="tap-scale flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-sm font-black text-[var(--accent-fg)] shadow-lg"
+        >
+          <span>下一动作</span>
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={onGoStretch}
+          className="tap-scale flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--timer)] px-4 text-sm font-black text-[var(--timer-fg)] shadow-lg"
+        >
+          <span>全部完成 · 进入拉伸</span>
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      )}
+
+      <button
+        type="button"
+        onClick={onToggleMetronome}
+        aria-label="切换节拍器"
+        className={`tap-scale inline-flex h-13 w-12 shrink-0 items-center justify-center rounded-2xl border ${
+          metronomeOn
+            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+            : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]'
+        }`}
+      >
+        <Activity className="h-5 w-5" />
+      </button>
+
+      <button
+        type="button"
+        disabled={!hasNext}
+        onClick={onNextExercise}
+        aria-label="下一动作"
+        className="tap-scale inline-flex h-13 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] disabled:opacity-30"
+      >
+        <ChevronRight className="h-5 w-5" />
+      </button>
+    </div>
+  );
+}
+
+/** 底部大触控调参抽屉：44px+ 步进器 + 器械档位直选 + 顺延剩余组 + 同步默认重量 */
+function SetQuickAdjustSheet({
+  exercise,
+  setIdx,
+  setItem,
+  dumbbellSteps,
+  onClose,
+  onApply,
+  onSyncDefaultWeight,
+}: {
+  exercise: DraftMainExercise;
+  setIdx: number;
+  setItem: DraftSetState;
+  dumbbellSteps: number[];
+  onClose: () => void;
+  onApply: (next: { weightKg?: number; reps: number; cascadeRemaining: boolean }) => void;
+  onSyncDefaultWeight: (weightKg: number) => Promise<void>;
+}) {
+  const [weightKg, setWeightKg] = useState<number | undefined>(setItem.actualWeightKg);
+  const [reps, setReps] = useState<number>(setItem.actualReps);
+  const [cascadeRemaining, setCascadeRemaining] = useState(true);
+  const [syncedNotice, setSyncedNotice] = useState(false);
+
+  const stepWeight = (dir: -1 | 1) => {
+    setWeightKg(stepDumbbellWeight(weightKg, dumbbellSteps, dir));
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="微调本组重量与次数"
+    >
+      <div
+        className="w-full max-w-md space-y-4 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-black">
+              第 {setIdx + 1} 组微调 · {exercise.displayName}
+            </h3>
+            <p className="text-xs text-[var(--text-secondary)]">
+              目标 {setItem.targetWeightKg !== undefined ? `${setItem.targetWeightKg} kg × ` : ''}
+              {exercise.toFailure ? `≥${setItem.targetReps}` : setItem.targetReps}{' '}
+              {REP_UNIT_HINT[exercise.repUnit]}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* 重量调节区 */}
+        <div className="space-y-2 rounded-2xl bg-[var(--bg-page)] p-3.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-[var(--text-secondary)]">
+              负重（{LOAD_MODE_SUFFIX[exercise.loadMode]}）
+            </span>
+            {weightKg !== undefined && (
+              <button
+                type="button"
+                onClick={() => setWeightKg(undefined)}
+                className="text-[11px] font-semibold text-[var(--text-secondary)] underline"
+              >
+                改回自重
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => stepWeight(-1)}
+              className="tap-scale inline-flex h-12 w-14 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)]"
+            >
+              <Minus className="h-5 w-5" />
+            </button>
+            <div className="tabular-nums flex-1 text-center text-2xl font-black">
+              {weightKg !== undefined ? `${weightKg} kg` : '自重'}
+            </div>
+            <button
+              type="button"
+              onClick={() => stepWeight(1)}
+              className="tap-scale inline-flex h-12 w-14 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)]"
+            >
+              <Plus className="h-5 w-5" />
+            </button>
+          </div>
+
+          {dumbbellSteps.length > 0 && (
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pt-1">
+              {dumbbellSteps.map((step) => (
+                <button
+                  key={step}
+                  type="button"
+                  onClick={() => setWeightKg(step)}
+                  className={`tap-scale shrink-0 rounded-xl px-3 py-1.5 font-mono text-xs font-bold ${
+                    weightKg === step
+                      ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                      : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
+                  }`}
+                >
+                  {step}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {weightKg !== undefined && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 text-xs">
+              <label className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+                <input
+                  type="checkbox"
+                  checked={cascadeRemaining}
+                  onChange={(e) => setCascadeRemaining(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--accent)]"
+                />
+                <span>同时顺延到后续未完成组</span>
+              </label>
+              <button
+                type="button"
+                onClick={async () => {
+                  await onSyncDefaultWeight(weightKg);
+                  setSyncedNotice(true);
+                }}
+                className="rounded-xl bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--accent)]"
+              >
+                {syncedNotice ? '✓ 已设为今后默认' : '设为今后默认重量'}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* 次数调节区 */}
+        <div className="space-y-2 rounded-2xl bg-[var(--bg-page)] p-3.5">
+          <div className="text-xs font-bold text-[var(--text-secondary)]">
+            实际次数（{REP_UNIT_HINT[exercise.repUnit]}）
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setReps((r) => Math.max(0, r - 2))}
+              className="tap-scale inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-black"
+            >
+              -2
+            </button>
+            <button
+              type="button"
+              onClick={() => setReps((r) => Math.max(0, r - 1))}
+              className="tap-scale inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]"
+            >
+              <Minus className="h-5 w-5" />
+            </button>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={200}
+              value={reps}
+              onChange={(e) => {
+                const n = Number.parseInt(e.target.value, 10);
+                setReps(Number.isFinite(n) && n >= 0 ? n : 0);
+              }}
+              className="tabular-nums h-12 w-full flex-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-center text-2xl font-black outline-none focus:border-[var(--accent)]"
+            />
+            <button
+              type="button"
+              onClick={() => setReps((r) => r + 1)}
+              className="tap-scale inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]"
+            >
+              <Plus className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setReps((r) => r + 2)}
+              className="tap-scale inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-black"
+            >
+              +2
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            onApply({ weightKg, reps, cascadeRemaining });
+            onClose();
+          }}
+          className="tap-scale min-h-[48px] w-full rounded-2xl bg-[var(--accent)] text-sm font-black text-[var(--accent-fg)]"
+        >
+          确认应用
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export interface MainWorkoutViewProps {
+  exercises: DraftMainExercise[];
+  activeIdx: number;
+  customExercises: Record<string, ExerciseDef>;
+  dumbbellSteps: number[];
+  restTimer: RestTimerState | undefined;
+  metronomeOn: boolean;
+  audio: AudioCuesApi;
+  onSelectExercise: (idx: number) => void;
+  onToggleSet: (exIdx: number, setIdx: number) => void;
+  onAdjustSet: (
+    exIdx: number,
+    setIdx: number,
+    patch: { weightKg?: number; reps: number; cascadeRemaining: boolean },
+  ) => void;
+  onAddSet: (exIdx: number) => void;
+  onRemoveSet: (exIdx: number, setIdx: number) => void;
+  onOpenGuide: (ex: ExerciseDef, draftEx: DraftMainExercise) => void;
+  onSyncDefaultWeight: (exerciseId: string, weightKg: number) => Promise<void>;
+}
+
+export function MainWorkoutView({
+  exercises,
+  activeIdx,
+  customExercises,
+  dumbbellSteps,
+  restTimer,
+  metronomeOn,
+  audio,
+  onSelectExercise,
+  onToggleSet,
+  onAdjustSet,
+  onAddSet,
+  onRemoveSet,
+  onOpenGuide,
+  onSyncDefaultWeight,
+}: MainWorkoutViewProps) {
+  const workouts = useAppStore((s) => s.workouts);
+  const [cuesOpen, setCuesOpen] = useState(false);
+  const [editingSetIdx, setEditingSetIdx] = useState<number | null>(null);
+
+  const safeIdx = Math.min(Math.max(0, activeIdx), Math.max(0, exercises.length - 1));
+  const current = exercises[safeIdx];
+  const exDef = current
+    ? EXERCISE_MAP[current.exerciseId] ?? customExercises[current.exerciseId]
+    : undefined;
+  const media = resolveExerciseMedia(exDef, current?.tier);
+
+  const lastRecord = useMemo(
+    () => (current ? findLastSessionSummary(workouts, current.exerciseId) : null),
+    [workouts, current],
+  );
+
+  const isResting = Boolean(restTimer && restTimer.endTimestamp > Date.now());
+  const nextPendingIdx = current ? current.sets.findIndex((s) => !s.completed) : -1;
+
+  if (!current) return null;
+
+  const firstTempo = current.sets[0]?.tempo ?? '2-0-1';
+
+  return (
+    <div className="space-y-3 pb-3">
+      {/* 紧凑横向动作进度条 */}
+      <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+        {exercises.map((ex, idx) => {
+          const done = ex.sets.filter((s) => s.completed).length;
+          const allDone = done === ex.sets.length && ex.sets.length > 0;
+          const isActive = idx === safeIdx;
+          return (
+            <button
+              key={`${ex.exerciseId}-${idx}`}
+              type="button"
+              onClick={() => {
+                setCuesOpen(false);
+                onSelectExercise(idx);
+              }}
+              className={`tap-scale inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+                isActive
+                  ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                  : allDone
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]'
+              }`}
+            >
+              {allDone && <Check className="h-3 w-3" />}
+              <span className="max-w-[110px] truncate">{ex.displayName}</span>
+              <span className="tabular-nums text-[10px] opacity-80">
+                {done}/{ex.sets.length}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 紧凑动作标题卡：点图打开完整图解，口诀按需展开不占首屏 */}
+      <div className="surface-card rounded-3xl p-3.5">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => exDef && onOpenGuide(exDef, current)}
+            aria-label="查看动作解剖图解"
+            className="tap-scale relative shrink-0"
+          >
+            <ExerciseVisual
+              media={media}
+              name={current.displayName}
+              kind={exDef?.kind}
+              variant="thumb"
+              className="h-16 w-20"
+            />
+            <span className="absolute right-1 bottom-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white">
+              <Info className="h-3 w-3" />
+            </span>
+          </button>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded-lg bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-[11px] font-black text-[var(--accent)]">
+                L{current.tier}
+              </span>
+              {current.deload && (
+                <span className="rounded-lg bg-[var(--timer-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--timer)]">
+                  减载
+                </span>
+              )}
+              <span className="rounded-lg bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--text-secondary)]">
+                {firstTempo}
+              </span>
+              {current.technique && (
+                <span className="rounded-lg bg-[var(--rehab-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--rehab)]">
+                  {TECHNIQUE_LABEL[current.technique] ?? current.technique}
+                </span>
+              )}
+            </div>
+            <h2 className="mt-1 truncate text-lg font-black tracking-tight">
+              {current.displayName}
+            </h2>
+            {lastRecord ? (
+              <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-[var(--text-secondary)]">
+                <History className="h-3 w-3 shrink-0 text-[var(--timer)]" />
+                <span className="truncate">
+                  上次（{lastRecord.date}）：{lastRecord.summary}
+                </span>
+              </p>
+            ) : (
+              <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                {current.repUnit === 'per-side'
+                  ? '单侧计数 · 做完两侧后点 1 次打勾'
+                  : current.repUnit === 'alternating'
+                    ? '左右交替总次数 · 做完后点 1 次打勾'
+                    : current.toFailure
+                      ? '力竭目标（下方次数为达标下限）'
+                      : '保持动作节奏与核心稳定'}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* 可折叠 3 条口诀 */}
+        <button
+          type="button"
+          onClick={() => setCuesOpen((v) => !v)}
+          className="mt-2.5 flex w-full items-center justify-between rounded-xl bg-[var(--bg-page)] px-3 py-1.5 text-[11px] font-bold text-[var(--text-secondary)]"
+        >
+          <span>动作要点与发力口诀</span>
+          <ChevronDown className={`h-3.5 w-3.5 transition-transform ${cuesOpen ? 'rotate-180' : ''}`} />
+        </button>
+        {cuesOpen && (
+          <ul className="mt-2 space-y-1 rounded-2xl bg-[var(--bg-page)] px-3 py-2.5 text-xs text-[var(--text-secondary)]">
+            {current.cues.map((cue, idx) => (
+              <li key={idx} className="flex gap-2 leading-relaxed">
+                <span className="font-mono font-bold text-[var(--accent)]">{idx + 1}.</span>
+                <span>{cue}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* 节拍器运行提示条（组休期间自动暂停） */}
+      <MetronomeBar
+        enabled={metronomeOn}
+        isResting={isResting}
+        tempo={firstTempo}
+        tempoStart={current.tempoStart}
+        audio={audio}
+      />
+
+      {/* 组次卡片列表：当前待做组自动高亮放大，点参数弹大触控微调板 */}
+      <div className="space-y-2">
+        {current.sets.map((s, idx) => {
+          const isFocus = idx === nextPendingIdx;
+          return (
+            <div
+              key={idx}
+              className={`rounded-3xl border p-3.5 transition-all ${
+                s.completed
+                  ? 'border-[var(--accent)]/30 bg-[var(--accent-soft)]/50'
+                  : isFocus
+                    ? 'border-[var(--accent)] bg-[var(--bg-card)] ring-1 ring-[var(--accent)]/50 shadow-lg'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-card)]/85'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                {/* 组号徽章 */}
+                <div
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl font-mono text-sm font-black ${
+                    s.completed
+                      ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                      : isFocus
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {s.completed ? <Check className="h-5 w-5 stroke-[3]" /> : idx + 1}
+                </div>
+
+                {/* 参数展示（点击弹出大触控微调抽屉） */}
+                <button
+                  type="button"
+                  onClick={() => setEditingSetIdx(idx)}
+                  className="tap-scale flex min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-[var(--bg-page)] px-3.5 py-2.5 text-left"
+                >
+                  <div className="min-w-0">
+                    <div className="tabular-nums flex items-baseline gap-1.5 text-base font-black text-[var(--text-primary)]">
+                      {s.actualWeightKg !== undefined ? (
+                        <>
+                          <span>{s.actualWeightKg}</span>
+                          <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                            {LOAD_MODE_SUFFIX[current.loadMode]}
+                          </span>
+                          <span className="text-[var(--text-muted)]">×</span>
+                        </>
+                      ) : (
+                        <span className="text-xs font-bold text-[var(--text-secondary)]">自重 ×</span>
+                      )}
+                      <span>
+                        {current.toFailure && !s.completed ? `≥${s.actualReps}` : s.actualReps}
+                      </span>
+                      <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                        {current.repUnit === 'per-side' ? '次/侧' : '次'}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+                      <span>休 {s.restSec}s</span>
+                      {isFocus && (
+                        <span className="font-bold text-[var(--accent)]">· 当前组 · 点此微调</span>
+                      )}
+                    </div>
+                  </div>
+                  <SlidersHorizontal className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                </button>
+
+                {/* 右侧大触控打勾 / 删除多余组 */}
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {!s.completed && current.sets.length > 1 && idx === current.sets.length - 1 && (
+                    <button
+                      type="button"
+                      onClick={() => onRemoveSet(safeIdx, idx)}
+                      aria-label="删除此组"
+                      className="tap-scale inline-flex h-11 w-9 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--danger)]"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onToggleSet(safeIdx, idx)}
+                    aria-label={s.completed ? `取消第 ${idx + 1} 组打勾` : `完成第 ${idx + 1} 组`}
+                    className={`tap-scale inline-flex h-12 w-12 items-center justify-center rounded-2xl border transition-colors ${
+                      s.completed
+                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
+                        : isFocus
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    <Check className="h-5 w-5 stroke-[2.5]" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+
+        {/* 临时加 1 组 */}
+        <button
+          type="button"
+          onClick={() => onAddSet(safeIdx)}
+          className="tap-scale flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[var(--border-strong)] text-xs font-bold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+        >
+          <Plus className="h-4 w-4" />
+          <span>临时加 1 组</span>
+        </button>
+      </div>
+
+      {/* 组参数大触控微调弹窗 */}
+      {editingSetIdx !== null && current.sets[editingSetIdx] && (
+        <SetQuickAdjustSheet
+          exercise={current}
+          setIdx={editingSetIdx}
+          setItem={current.sets[editingSetIdx]}
+          dumbbellSteps={dumbbellSteps}
+          onClose={() => setEditingSetIdx(null)}
+          onApply={(patch) => onAdjustSet(safeIdx, editingSetIdx, patch)}
+          onSyncDefaultWeight={(kg) => onSyncDefaultWeight(current.exerciseId, kg)}
+        />
+      )}
+    </div>
+  );
+}

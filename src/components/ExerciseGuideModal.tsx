@@ -14,10 +14,9 @@ import {
   parseVideoUrl,
   resolveActiveVideo,
   resolveExerciseMedia,
-  resolveExercisePose,
 } from '../domain/videoLinks';
 import { useAppStore } from '../stores/useAppStore';
-import { PoseFigure } from './PoseFigure';
+import { ExerciseVisual } from './ExerciseVisual';
 import type {
   ExerciseDef,
   ResistanceTier,
@@ -88,6 +87,7 @@ export function ExerciseGuideModal({
   const [startSecInput, setStartSecInput] = useState('');
   const [noteInput, setNoteInput] = useState('');
   const [savingVideo, setSavingVideo] = useState(false);
+  const [previewPhase, setPreviewPhase] = useState<'idle' | 'start' | 'peak'>('idle');
   const [formError, setFormError] = useState<string | null>(null);
 
   const isOnline = useOnlineStatus();
@@ -98,6 +98,7 @@ export function ExerciseGuideModal({
   useEffect(() => {
     setPreviewTier(tier);
     setActiveTab('diagram');
+    setPreviewPhase('idle');
     setShowBindForm(false);
     setFormError(null);
   }, [exercise?.id, tier]);
@@ -153,7 +154,6 @@ export function ExerciseGuideModal({
   const cues = isCustomTierToggle
     ? override?.cues ?? exercise.cues
     : cuesOverride ?? override?.cues ?? exercise.cues;
-  const pose = resolveExercisePose(exercise, activeTier);
   const media = resolveExerciseMedia(exercise, activeTier);
   const activeVideo = resolveActiveVideo(exercise, activeTier, exerciseVideos);
   const videoLinks = buildExerciseVideoLinks(exercise, activeTier);
@@ -316,18 +316,64 @@ export function ExerciseGuideModal({
         {/* Tab 1：离线秒开解剖图解 */}
         {activeTab === 'diagram' && (
           <>
-            <div className="mt-3">
-              <PoseFigure
-                pose={pose}
+            <div className="mt-3 space-y-2">
+              <ExerciseVisual
                 media={media}
+                name={title}
+                kind={exercise.kind}
                 targetTags={exercise.targetTags}
-                size="full"
-                tempo={tempo}
-                tempoStart={exercise.tempoStart}
-                technique={activeTier === 4 ? undefined : technique}
-                holdSecPerRep={exercise.holdSecPerRep}
-                interactive
+                variant="hero"
+                activePhase={previewPhase}
               />
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                {media?.layout === 'two-panel' && (
+                  <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-0.5">
+                    {(
+                      [
+                        { key: 'idle', label: '双格全景' },
+                        { key: 'start', label: media.phaseLabels?.[0] ?? '起始位' },
+                        { key: 'peak', label: media.phaseLabels?.[1] ?? '顶峰/底部' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => setPreviewPhase(opt.key)}
+                        className={`rounded-lg px-2.5 py-1 font-bold transition-colors ${
+                          previewPhase === opt.key
+                            ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                            : 'text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {(tempo || (activeTier !== 4 && technique) || exercise.holdSecPerRep) && (
+                  <div className="flex flex-wrap items-center gap-1.5 font-mono text-[var(--text-secondary)]">
+                    {tempo && (
+                      <span className="rounded-lg bg-[var(--bg-elevated)] px-2 py-0.5">
+                        节奏 {tempo}
+                      </span>
+                    )}
+                    {activeTier !== 4 && technique && (
+                      <span className="rounded-lg bg-[var(--rehab-soft)] px-2 py-0.5 font-bold text-[var(--rehab)]">
+                        {technique === '1.5-rep'
+                          ? '1.5 次技术'
+                          : technique === 'peak-hold-2s'
+                            ? '顶峰停 2s'
+                            : '底部停 2s'}
+                      </span>
+                    )}
+                    {exercise.holdSecPerRep && (
+                      <span className="rounded-lg bg-[var(--timer-soft)] px-2 py-0.5 font-bold text-[var(--timer)]">
+                        保持 {exercise.holdSecPerRep}s
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* 部位与规格标签 */}
@@ -477,7 +523,7 @@ export function ExerciseGuideModal({
                     type="button"
                     disabled={savingVideo}
                     onClick={() => void handleClearCustomVideo()}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-rose-400"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--danger)]"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>恢复默认</span>
@@ -538,7 +584,7 @@ export function ExerciseGuideModal({
                     </div>
                   </div>
 
-                  {formError && <p className="text-[11px] font-medium text-rose-400">{formError}</p>}
+                  {formError && <p className="text-[11px] font-medium text-[var(--danger)]">{formError}</p>}
 
                   <div className="flex justify-end gap-2">
                     <button

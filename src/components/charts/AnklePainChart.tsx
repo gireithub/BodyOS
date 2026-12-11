@@ -18,7 +18,7 @@ export function AnklePainChart({ buckets, points }: AnklePainChartProps) {
   const yForPain = (pain: number) => padT + chartH - (pain / 10) * chartH;
 
   return (
-    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+    <section className="surface-card rounded-3xl p-4">
       <div className="mb-2 flex items-baseline justify-between">
         <h2 className="font-bold">脚踝「步行负荷 vs 痛感」趋势（近 28 天）</h2>
         <span className="text-[11px] text-[var(--text-secondary)]">{points.length} 条晚间记录</span>
@@ -40,7 +40,7 @@ export function AnklePainChart({ buckets, points }: AnklePainChartProps) {
                   y1={yForPain(v)}
                   x2={width - 8}
                   y2={yForPain(v)}
-                  stroke={v === 3 ? '#f87171' : 'var(--border-subtle)'}
+                  stroke={v === 3 ? 'var(--danger)' : 'var(--border-subtle)'}
                   strokeDasharray={v === 3 ? '4 3' : undefined}
                   strokeWidth={1}
                   opacity={v === 3 ? 0.7 : 0.6}
@@ -69,7 +69,7 @@ export function AnklePainChart({ buckets, points }: AnklePainChartProps) {
                         width={barW}
                         height={Math.max(2, barH)}
                         rx={5}
-                        fill={val > 3 ? '#f87171' : 'var(--accent)'}
+                        fill={val > 3 ? 'var(--danger)' : 'var(--accent)'}
                         opacity={0.85}
                       />
                       <text

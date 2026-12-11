@@ -31,14 +31,14 @@ export function PwaBanners() {
   const versionTag = remoteVersion?.version ? ` v${remoteVersion.version}` : '';
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-2 px-4 pt-2">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-2 px-4 pt-2">
       {showIosBanner && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--rehab)]/35 bg-[var(--rehab-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--rehab)]">
           <span>建议点击分享 →「添加到主屏幕」，获得全屏常亮并防 Safari 7 天清理本地数据。</span>
           <button
             type="button"
             onClick={() => setDismissedIosHint(true)}
-            className="shrink-0 rounded-lg px-2 py-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="shrink-0 rounded-xl px-2.5 py-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             知道了
           </button>
@@ -46,7 +46,7 @@ export function PwaBanners() {
       )}
 
       {showUpdateBanner && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-2 text-xs">
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs font-semibold">
           <span>
             {hasActiveDraft
               ? `发现新版本${versionTag}（进行中草稿已本地保存，更新后可继续）`
@@ -57,7 +57,7 @@ export function PwaBanners() {
               type="button"
               disabled={updating}
               onClick={() => void applyUpdate()}
-              className="rounded-lg bg-[var(--accent)] px-2.5 py-1 font-semibold text-[var(--accent-fg)] disabled:opacity-60"
+              className="rounded-xl bg-[var(--accent)] px-3 py-1 font-black text-[var(--accent-fg)] disabled:opacity-60"
             >
               {updating ? '更新中…' : '更新'}
             </button>
@@ -65,7 +65,7 @@ export function PwaBanners() {
               type="button"
               disabled={updating}
               onClick={dismissBanner}
-              className="rounded-lg px-2 py-1 text-[var(--text-secondary)] disabled:opacity-50"
+              className="rounded-xl px-2.5 py-1 text-[var(--text-secondary)] disabled:opacity-50"
             >
               稍后
             </button>

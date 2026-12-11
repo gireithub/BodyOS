@@ -23,6 +23,7 @@ import {
   putStateUnit,
   replacePlansFromMerged,
   requestStoragePersistence,
+  resetAllLocalData,
   saveActiveSessionDraft,
   saveCycleSettlement,
   saveDailyCheckInSegment,
@@ -30,12 +31,14 @@ import {
   saveRehabLog,
   saveWorkoutLog,
   setLocalSetting,
+  softDeleteWorkoutLog,
   stampNextClock,
   tombstoneStateUnit,
 } from '../storage/db';
 import { addDays, toLocalDate } from '../sync/clock';
 import {
   GitHubSyncEngine,
+  type ConnectionTestResult,
   type GitHubSyncConfig,
   type SyncRunResult,
 } from '../sync/githubSync';
@@ -48,7 +51,7 @@ import type {
   EquipmentState,
   EveningCheckIn,
   ExerciseResistanceState,
-  PlansFileV3,
+  PlansFile,
   QueueEvent,
   RehabDraftPayload,
   RehabDraftStep,
@@ -59,16 +62,22 @@ import type {
   SessionRef,
   SessionTemplate,
   SettlementDecision,
-  StateFileV3,
+  StateFile,
   SyncFileMeta,
   WorkoutDraftPayload,
   WorkoutLog,
 } from '../types/models';
 
+export const ACUTE_DRAFT_SLOT = 'acute';
+
 const syncEngine = new GitHubSyncEngine(db);
-let debounceTimer: number | null = null;
+let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+
 const DISCARD_UNDO_MS = 5000;
 let discardUndoTimer: ReturnType<typeof setTimeout> | null = null;
+
+const ACTION_UNDO_MS = 6000;
+let actionUndoTimer: ReturnType<typeof setTimeout> | null = null;
 
 function clearDiscardUndoTimer(): void {
   if (discardUndoTimer !== null) {
@@ -77,10 +86,23 @@ function clearDiscardUndoTimer(): void {
   }
 }
 
+function clearActionUndoTimer(): void {
+  if (actionUndoTimer !== null) {
+    clearTimeout(actionUndoTimer);
+    actionUndoTimer = null;
+  }
+}
+
 export interface DiscardedDraftUndo {
   draft: ActiveSessionDraft;
   label: string;
   discardedAtMs: number;
+}
+
+export interface ActionUndoEntry {
+  id: number;
+  label: string;
+  undo: () => Promise<void>;
 }
 
 function formatDraftUndoLabel(draft: ActiveSessionDraft): string {
@@ -96,14 +118,17 @@ export type ThemeMode = 'dark' | 'light';
 
 interface AppStoreState {
   ready: boolean;
+  initError: string | null;
   deviceId: string;
   theme: ThemeMode;
   soundEnabled: boolean;
+  visualFlashEnabled: boolean;
+  stretchBreathAudio: boolean;
   onboardingDone: boolean;
   storagePersisted: boolean;
   storageSupported: boolean;
-  plans: PlansFileV3 | null;
-  state: StateFileV3 | null;
+  plans: PlansFile | null;
+  state: StateFile | null;
   workouts: WorkoutLog[];
   rehabLogs: RehabLog[];
   checkIns: DailyCheckInLog[];
@@ -112,8 +137,9 @@ interface AppStoreState {
   activeSessions: ActiveSessionDraft[];
   activeRehabSlot: string | null;
   discardedDraftUndo: DiscardedDraftUndo | null;
+  actionUndo: ActionUndoEntry | null;
 
-  // Phase 4: GitHub 同步状态
+  // GitHub 同步状态
   githubConfig: GitHubSyncConfig | null;
   syncFiles: SyncFileMeta[];
   syncing: boolean;
@@ -122,8 +148,11 @@ interface AppStoreState {
   syncError: string | null;
 
   init: () => Promise<void>;
+  reloadData: () => Promise<void>;
   setTheme: (theme: ThemeMode) => Promise<void>;
   setSoundEnabled: (enabled: boolean) => Promise<void>;
+  setVisualFlashEnabled: (enabled: boolean) => Promise<void>;
+  setStretchBreathAudio: (enabled: boolean) => Promise<void>;
   setMetronomeDefault: (enabled: boolean) => Promise<void>;
   completeOnboarding: (options?: {
     dumbbellStepsKg: number[];
@@ -132,9 +161,13 @@ interface AppStoreState {
     hasResistanceBand: boolean;
     affectedSide: 'right' | 'left';
   }) => Promise<void>;
-  reloadData: () => Promise<void>;
 
-  // Phase 2: 训练陪练、队列与计划/结算操作
+  // 通用撤销条（混合自动保存）
+  registerActionUndo: (label: string, undo: () => Promise<void>) => void;
+  performActionUndo: () => Promise<void>;
+  clearActionUndo: () => void;
+
+  // 训练陪练、队列与计划/结算操作
   startWorkout: (sessionRef: SessionRef, isAdHoc?: boolean) => Promise<void>;
   resumeWorkout: () => void;
   updateWorkoutDraft: (updater: (prev: WorkoutDraftPayload) => WorkoutDraftPayload) => Promise<void>;
@@ -146,6 +179,8 @@ interface AppStoreState {
     advancesQueue: boolean;
     note?: string;
   }) => Promise<void>;
+  updateWorkoutLog: (log: Omit<WorkoutLog, 'updatedAt' | 'updatedBy'>) => Promise<void>;
+  deleteWorkoutLog: (id: string) => Promise<void>;
   jumpToSession: (target: SessionRef) => Promise<void>;
   updateExerciseResistance: (
     exerciseId: string,
@@ -165,7 +200,7 @@ interface AppStoreState {
     decisions: SettlementDecision[],
   ) => Promise<void>;
 
-  // Phase 3: 康复、开车急救与两段式微日志
+  // 康复、开车急救与两段式微日志
   startRehab: (moduleId: string, mode: RehabMode) => Promise<void>;
   resumeRehab: (moduleId: string) => void;
   updateRehabDraft: (
@@ -177,7 +212,7 @@ interface AppStoreState {
     slot: string,
     opts: { assessment?: Record<string, boolean | number>; note?: string },
   ) => Promise<void>;
-  startAcuteDriving: () => void;
+  startAcuteDriving: () => Promise<void>;
   finishAcuteDriving: (completedItemIds: string[], note?: string) => Promise<void>;
   saveMorningCheckIn: (date: string, stiffness: 'better' | 'same' | 'worse') => Promise<void>;
   saveEveningCheckIn: (
@@ -193,18 +228,22 @@ interface AppStoreState {
   confirmRehabUpgrade: (moduleId: string, nextStage: number) => Promise<void>;
   snoozeRehabUpgrade: (moduleId: string, days?: number) => Promise<void>;
 
-  // Phase 4: 同步、JSON 计划编辑器、模板更新与器械修改
+  // 同步、计划编辑、器械与数据维护
   saveGitHubConfig: (config: GitHubSyncConfig) => Promise<void>;
+  testGitHubConnection: (config: GitHubSyncConfig) => Promise<ConnectionTestResult>;
   syncNow: () => Promise<SyncRunResult>;
   initRemoteRepo: () => Promise<SyncRunResult>;
+  forcePushRemote: () => Promise<SyncRunResult>;
+  forcePullRemote: () => Promise<SyncRunResult>;
   scheduleDebouncedSync: () => void;
   savePlansFromJson: (rawJson: string) => Promise<{ changedCount: number }>;
-  commitPlansUpdate: (updater: (prev: PlansFileV3) => PlansFileV3) => Promise<{ changedCount: number }>;
+  commitPlansUpdate: (updater: (prev: PlansFile) => PlansFile) => Promise<{ changedCount: number }>;
   resetPlansToDefault: () => Promise<void>;
   updateEquipment: (
     equipment: Omit<EquipmentState, 'updatedAt' | 'updatedBy' | 'deletedAt'>,
   ) => Promise<void>;
   retryStoragePersistence: () => Promise<{ supported: boolean; persisted: boolean }>;
+  resetLocalData: (options?: { keepGithubConfig?: boolean }) => Promise<void>;
 }
 
 function applyThemeToDom(theme: ThemeMode): void {
@@ -212,7 +251,7 @@ function applyThemeToDom(theme: ThemeMode): void {
     document.documentElement.setAttribute('data-theme', theme);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', theme === 'light' ? '#f4f4f5' : '#09090b');
+      meta.setAttribute('content', theme === 'light' ? '#f2f4f7' : '#050608');
     }
   }
 }
@@ -227,9 +266,12 @@ function makeRecordId(prefix: string): string {
 
 export const useAppStore = create<AppStoreState>((set, get) => ({
   ready: false,
+  initError: null,
   deviceId: '',
   theme: 'dark',
   soundEnabled: true,
+  visualFlashEnabled: true,
+  stretchBreathAudio: true,
   onboardingDone: true,
   storagePersisted: false,
   storageSupported: false,
@@ -243,6 +285,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   activeSessions: [],
   activeRehabSlot: null,
   discardedDraftUndo: null,
+  actionUndo: null,
   githubConfig: null,
   syncFiles: [],
   syncing: false,
@@ -251,38 +294,52 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   syncError: null,
 
   init: async () => {
-    await ensureSeeded(db);
-    await pruneExpiredDrafts(db);
-    const [
-      deviceId,
-      savedTheme,
-      savedSound,
-      savedGithub,
-      onboardingDone,
-      persistResult,
-    ] = await Promise.all([
-      getOrCreateDeviceId(db),
-      getLocalSetting<ThemeMode>(db, 'theme'),
-      getLocalSetting<boolean>(db, 'soundEnabled'),
-      getLocalSetting<GitHubSyncConfig>(db, 'githubConfig'),
-      getLocalSetting<boolean>(db, 'onboardingDone'),
-      requestStoragePersistence(),
-    ]);
+    set({ initError: null });
+    try {
+      await ensureSeeded(db);
+      await pruneExpiredDrafts(db);
+      const [
+        deviceId,
+        savedTheme,
+        savedSound,
+        savedFlash,
+        savedBreathAudio,
+        savedGithub,
+        onboardingDone,
+        persistResult,
+      ] = await Promise.all([
+        getOrCreateDeviceId(db),
+        getLocalSetting<ThemeMode>(db, 'theme'),
+        getLocalSetting<boolean>(db, 'soundEnabled'),
+        getLocalSetting<boolean>(db, 'visualFlashEnabled'),
+        getLocalSetting<boolean>(db, 'stretchBreathAudio'),
+        getLocalSetting<GitHubSyncConfig>(db, 'githubConfig'),
+        getLocalSetting<boolean>(db, 'onboardingDone'),
+        requestStoragePersistence(),
+      ]);
 
-    const theme: ThemeMode = savedTheme === 'light' ? 'light' : 'dark';
-    applyThemeToDom(theme);
+      const theme: ThemeMode = savedTheme === 'light' ? 'light' : 'dark';
+      applyThemeToDom(theme);
 
-    await get().reloadData();
-    set({
-      ready: true,
-      deviceId,
-      theme,
-      soundEnabled: savedSound ?? true,
-      githubConfig: savedGithub ?? null,
-      onboardingDone: Boolean(onboardingDone),
-      storagePersisted: persistResult.persisted,
-      storageSupported: persistResult.supported,
-    });
+      await get().reloadData();
+      set({
+        ready: true,
+        initError: null,
+        deviceId,
+        theme,
+        soundEnabled: savedSound ?? true,
+        visualFlashEnabled: savedFlash ?? true,
+        stretchBreathAudio: savedBreathAudio ?? true,
+        githubConfig: savedGithub ?? null,
+        onboardingDone: Boolean(onboardingDone),
+        storagePersisted: persistResult.persisted,
+        storageSupported: persistResult.supported,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '初始化本地数据库失败';
+      console.error('[BodyOS init failed]', err);
+      set({ ready: false, initError: msg });
+    }
   },
 
   reloadData: async () => {
@@ -307,6 +364,15 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       db.activeSessions.toArray(),
       db.syncFiles.toArray(),
     ]);
+    let maxSyncedAtMs = 0;
+    for (const f of syncFiles) {
+      if (f.lastSyncedAt) {
+        const parsed = Date.parse(f.lastSyncedAt);
+        if (Number.isFinite(parsed) && parsed > maxSyncedAtMs) {
+          maxSyncedAtMs = parsed;
+        }
+      }
+    }
     set({
       plans,
       state,
@@ -317,6 +383,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       settlements,
       activeSessions,
       syncFiles,
+      lastSyncAtMs: Math.max(get().lastSyncAtMs, maxSyncedAtMs),
     });
   },
 
@@ -331,13 +398,48 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     set({ soundEnabled: enabled });
   },
 
+  setVisualFlashEnabled: async (enabled) => {
+    await setLocalSetting(db, 'visualFlashEnabled', enabled);
+    set({ visualFlashEnabled: enabled });
+  },
+
+  setStretchBreathAudio: async (enabled) => {
+    await setLocalSetting(db, 'stretchBreathAudio', enabled);
+    set({ stretchBreathAudio: enabled });
+  },
+
   setMetronomeDefault: async (enabled) => {
     const current = get().state?.syncedPrefs;
     await putStateUnit(db, 'syncedPrefs', {
       metronomeDefault: enabled,
       weekStartsOn: current?.weekStartsOn ?? 1,
     });
-    await get().reloadData();
+    const [state, syncFiles] = await Promise.all([loadStateFile(db), db.syncFiles.toArray()]);
+    set({ state, syncFiles });
+    get().scheduleDebouncedSync();
+  },
+
+  registerActionUndo: (label, undo) => {
+    clearActionUndoTimer();
+    const entry: ActionUndoEntry = { id: Date.now(), label, undo };
+    set({ actionUndo: entry });
+    actionUndoTimer = setTimeout(() => {
+      actionUndoTimer = null;
+      set((s) => (s.actionUndo?.id === entry.id ? { actionUndo: null } : s));
+    }, ACTION_UNDO_MS);
+  },
+
+  performActionUndo: async () => {
+    const entry = get().actionUndo;
+    if (!entry) return;
+    clearActionUndoTimer();
+    set({ actionUndo: null });
+    await entry.undo();
+  },
+
+  clearActionUndo: () => {
+    clearActionUndoTimer();
+    set({ actionUndo: null });
   },
 
   completeOnboarding: async (options) => {
@@ -359,7 +461,8 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
           ...(currentAnkle.snoozedUntil ? { snoozedUntil: currentAnkle.snoozedUntil } : {}),
         });
       }
-      await get().reloadData();
+      const [state, syncFiles] = await Promise.all([loadStateFile(db), db.syncFiles.toArray()]);
+      set({ state, syncFiles });
     }
     await setLocalSetting(db, 'onboardingDone', true);
     set({ onboardingDone: true });
@@ -456,25 +559,58 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       advancesQueue,
       note,
     });
-    await saveWorkoutLog(db, log);
+    const saved = await saveWorkoutLog(db, log);
     await deleteActiveSessionDraft(db, WORKOUT_DRAFT_SLOT);
     if (get().discardedDraftUndo?.draft.slot === WORKOUT_DRAFT_SLOT) {
       clearDiscardUndoTimer();
       set({ discardedDraftUndo: null });
     }
-    await get().reloadData();
+    const [activeSessions, syncFiles] = await Promise.all([
+      db.activeSessions.toArray(),
+      db.syncFiles.toArray(),
+    ]);
+    set((s) => ({
+      workouts: [...s.workouts.filter((w) => w.id !== saved.id), saved],
+      activeSessions,
+      syncFiles,
+    }));
     navigateTo('today');
     void get().syncNow();
   },
 
+  updateWorkoutLog: async (log) => {
+    const saved = await saveWorkoutLog(db, log);
+    const syncFiles = await db.syncFiles.toArray();
+    set((s) => ({
+      workouts: [...s.workouts.filter((w) => w.id !== saved.id), saved],
+      syncFiles,
+    }));
+    get().scheduleDebouncedSync();
+  },
+
+  deleteWorkoutLog: async (id) => {
+    const deleted = await softDeleteWorkoutLog(db, id);
+    if (!deleted) return;
+    const syncFiles = await db.syncFiles.toArray();
+    set((s) => ({
+      workouts: s.workouts.map((w) => (w.id === id ? deleted : w)),
+      syncFiles,
+    }));
+    get().scheduleDebouncedSync();
+  },
+
   jumpToSession: async (target) => {
-    await saveQueueEvent(db, {
+    const saved = await saveQueueEvent(db, {
       id: makeRecordId('jump'),
       date: toLocalDate(),
       type: 'jump',
       target,
     });
-    await get().reloadData();
+    const syncFiles = await db.syncFiles.toArray();
+    set((s) => ({
+      queueEvents: [...s.queueEvents.filter((q) => q.id !== saved.id), saved],
+      syncFiles,
+    }));
     get().scheduleDebouncedSync();
   },
 
@@ -484,8 +620,20 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       repBonus: Math.max(0, patch.repBonus),
       ...(patch.weightKg !== undefined ? { weightKg: patch.weightKg } : {}),
     };
-    await putStateUnit(db, `exerciseResistance:${exerciseId}`, payload);
-    await get().reloadData();
+    const unit = await putStateUnit(db, `exerciseResistance:${exerciseId}`, payload);
+    const syncFiles = await db.syncFiles.toArray();
+    set((s) => ({
+      state: s.state
+        ? {
+            ...s.state,
+            exerciseResistance: {
+              ...s.state.exerciseResistance,
+              [exerciseId]: unit,
+            },
+          }
+        : s.state,
+      syncFiles,
+    }));
     get().scheduleDebouncedSync();
   },
 
@@ -497,35 +645,71 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       typeof payload.startSec === 'number' && Number.isFinite(payload.startSec) && payload.startSec >= 0
         ? Math.floor(payload.startSec)
         : undefined;
-    await putStateUnit(db, `exerciseVideos:${videoKey}`, {
+    const unit = await putStateUnit(db, `exerciseVideos:${videoKey}`, {
       url: cleanUrl,
       ...(startSec !== undefined ? { startSec } : {}),
       ...(cleanNote ? { note: cleanNote } : {}),
     });
-    await get().reloadData();
+    const syncFiles = await db.syncFiles.toArray();
+    set((s) => ({
+      state: s.state
+        ? {
+            ...s.state,
+            exerciseVideos: {
+              ...(s.state.exerciseVideos ?? {}),
+              [videoKey]: unit,
+            },
+          }
+        : s.state,
+      syncFiles,
+    }));
     get().scheduleDebouncedSync();
   },
 
   clearExerciseVideoOverride: async (videoKey) => {
     const existing = get().state?.exerciseVideos?.[videoKey];
     if (!existing || existing.deletedAt) return;
-    await tombstoneStateUnit(db, `exerciseVideos:${videoKey}`, {
+    const unit = await tombstoneStateUnit(db, `exerciseVideos:${videoKey}`, {
       url: existing.url,
       ...(existing.startSec !== undefined ? { startSec: existing.startSec } : {}),
       ...(existing.note ? { note: existing.note } : {}),
     });
-    await get().reloadData();
+    const syncFiles = await db.syncFiles.toArray();
+    set((s) => ({
+      state: s.state
+        ? {
+            ...s.state,
+            exerciseVideos: {
+              ...(s.state.exerciseVideos ?? {}),
+              [videoKey]: unit,
+            },
+          }
+        : s.state,
+      syncFiles,
+    }));
     get().scheduleDebouncedSync();
   },
 
   updateSessionTemplate: async (dayId, template) => {
-    await putPlanUnit(db, `sessions:${dayId}`, template);
-    await get().reloadData();
+    const unit = await putPlanUnit(db, `sessions:${dayId}`, template);
+    const syncFiles = await db.syncFiles.toArray();
+    set((s) => ({
+      plans: s.plans
+        ? {
+            ...s.plans,
+            sessions: {
+              ...s.plans.sessions,
+              [dayId]: unit,
+            },
+          }
+        : s.plans,
+      syncFiles,
+    }));
     get().scheduleDebouncedSync();
   },
 
   submitCycleSettlement: async (cycleNum, decisions) => {
-    await saveCycleSettlement(db, {
+    const saved = await saveCycleSettlement(db, {
       date: toLocalDate(),
       cycle: cycleNum,
       decisions,
@@ -543,7 +727,12 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         });
       }
     }
-    await get().reloadData();
+    const [state, syncFiles] = await Promise.all([loadStateFile(db), db.syncFiles.toArray()]);
+    set((s) => ({
+      state,
+      settlements: [...s.settlements.filter((x) => x.id !== saved.id), saved],
+      syncFiles,
+    }));
     navigateTo('today');
     void get().syncNow();
   },
@@ -588,7 +777,6 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
           ...(item.sideLabel ? { sideLabel: item.sideLabel } : {}),
           cues: ex.cues,
           targetTags: ex.targetTags,
-          ...(ex.pose ? { pose: ex.pose } : {}),
           completedSets: 0,
         };
       })
@@ -683,7 +871,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       .map((s) => s.itemId);
     const trimmed = (note ?? payload.note).trim();
 
-    await saveRehabLog(db, {
+    const saved = await saveRehabLog(db, {
       id: makeRecordId('rehab'),
       date: toLocalDate(),
       moduleId: payload.moduleId,
@@ -702,19 +890,74 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       clearDiscardUndoTimer();
       set({ discardedDraftUndo: null });
     }
-    await get().reloadData();
-    set({ activeRehabSlot: null });
+    const [activeSessions, syncFiles] = await Promise.all([
+      db.activeSessions.toArray(),
+      db.syncFiles.toArray(),
+    ]);
+    set((s) => ({
+      rehabLogs: [...s.rehabLogs.filter((r) => r.id !== saved.id), saved],
+      activeSessions,
+      activeRehabSlot: null,
+      syncFiles,
+    }));
     navigateTo('today');
     void get().syncNow();
   },
 
-  startAcuteDriving: () => {
+  startAcuteDriving: async () => {
+    const { plans, activeSessions } = get();
+    const existing = activeSessions.find((d) => d.slot === ACUTE_DRAFT_SLOT);
+    if (!existing && plans) {
+      const flow = plans.flows['acute-driving-back'];
+      const steps: RehabDraftStep[] = (flow?.items ?? [])
+        .map((item, idx) => {
+          const ex = EXERCISE_MAP[item.exerciseId] ?? plans.customExercises[item.exerciseId];
+          if (!ex) return null;
+          return {
+            itemId: `acute-${idx}-${item.exerciseId}`,
+            exerciseId: ex.id,
+            name: ex.name,
+            sets: item.sets ?? 1,
+            ...(item.reps !== undefined ? { reps: item.reps } : {}),
+            ...(item.durationSec !== undefined ? { durationSec: item.durationSec } : {}),
+            ...(ex.holdSecPerRep !== undefined ? { holdSecPerRep: ex.holdSecPerRep } : {}),
+            perSide: Boolean(ex.perSide),
+            cues: ex.cues,
+            targetTags: ex.targetTags,
+            completedSets: 0,
+          };
+        })
+        .filter((x): x is RehabDraftStep => x !== null);
+
+      const nowMs = Date.now();
+      const startedAt = new Date(nowMs).toISOString();
+      const expiresAt = new Date(nowMs + 2 * 60 * 60 * 1000).toISOString();
+      const payload: RehabDraftPayload = {
+        moduleId: 'core-back',
+        moduleName: '长途开车 5 分钟护腰急救',
+        mode: 'acute_relief',
+        startedAt,
+        steps,
+        activeStepIdx: 0,
+        note: '',
+      };
+      await saveActiveSessionDraft(db, {
+        slot: ACUTE_DRAFT_SLOT,
+        kind: 'acute',
+        startedAt,
+        updatedAt: startedAt,
+        expiresAt,
+        payload,
+      });
+      const updated = await db.activeSessions.toArray();
+      set({ activeSessions: updated });
+    }
     navigateTo('runner/acute');
   },
 
   finishAcuteDriving: async (completedItemIds, note) => {
     const trimmed = (note ?? '').trim();
-    await saveRehabLog(db, {
+    const saved = await saveRehabLog(db, {
       id: makeRecordId('acute'),
       date: toLocalDate(),
       moduleId: 'core-back',
@@ -722,20 +965,37 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       completedItemIds,
       ...(trimmed ? { note: trimmed } : {}),
     });
-    await get().reloadData();
+    await deleteActiveSessionDraft(db, ACUTE_DRAFT_SLOT);
+    const [activeSessions, syncFiles] = await Promise.all([
+      db.activeSessions.toArray(),
+      db.syncFiles.toArray(),
+    ]);
+    set((s) => ({
+      rehabLogs: [...s.rehabLogs.filter((r) => r.id !== saved.id), saved],
+      activeSessions,
+      syncFiles,
+    }));
     navigateTo('today');
     void get().syncNow();
   },
 
   saveMorningCheckIn: async (date, stiffness) => {
-    await saveDailyCheckInSegment(db, date, 'morning', { stiffness });
-    await get().reloadData();
+    const saved = await saveDailyCheckInSegment(db, date, 'morning', { stiffness });
+    const syncFiles = await db.syncFiles.toArray();
+    set((s) => ({
+      checkIns: [...s.checkIns.filter((c) => c.id !== saved.id), saved],
+      syncFiles,
+    }));
     void get().syncNow();
   },
 
   saveEveningCheckIn: async (date, evening) => {
-    await saveDailyCheckInSegment(db, date, 'evening', evening);
-    await get().reloadData();
+    const saved = await saveDailyCheckInSegment(db, date, 'evening', evening);
+    const syncFiles = await db.syncFiles.toArray();
+    set((s) => ({
+      checkIns: [...s.checkIns.filter((c) => c.id !== saved.id), saved],
+      syncFiles,
+    }));
     void get().syncNow();
   },
 
@@ -761,8 +1021,20 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         ? { snoozedUntil: rest.snoozedUntil ?? current.snoozedUntil }
         : {}),
     };
-    await putStateUnit(db, `rehabStates:${moduleId}`, nextPayload);
-    await get().reloadData();
+    const unit = await putStateUnit(db, `rehabStates:${moduleId}`, nextPayload);
+    const syncFiles = await db.syncFiles.toArray();
+    set((s) => ({
+      state: s.state
+        ? {
+            ...s.state,
+            rehabStates: {
+              ...s.state.rehabStates,
+              [moduleId]: unit,
+            },
+          }
+        : s.state,
+      syncFiles,
+    }));
     get().scheduleDebouncedSync();
   },
 
@@ -780,21 +1052,30 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     set({ githubConfig: config, syncError: null, syncStatus: 'idle' });
   },
 
+  testGitHubConnection: async (config) => syncEngine.testConnection(config),
+
   syncNow: async () => {
     const cfg = get().githubConfig;
     if (!cfg || !cfg.enabled) {
       return { ok: true, status: 'disabled', pulledPaths: [], pushedPaths: [] };
     }
     set({ syncing: true, syncError: null });
-    const res = await syncEngine.syncNow(cfg);
-    await get().reloadData();
-    set({
-      syncing: false,
-      lastSyncAtMs: res.ok ? Date.now() : get().lastSyncAtMs,
-      syncStatus: res.status,
-      syncError: res.error ?? null,
-    });
-    return res;
+    try {
+      const res = await syncEngine.syncNow(cfg);
+      await get().reloadData();
+      set({
+        lastSyncAtMs: res.ok ? Date.now() : get().lastSyncAtMs,
+        syncStatus: res.status,
+        syncError: res.error ?? null,
+      });
+      return res;
+    } catch (err) {
+      const error = err instanceof Error ? err.message : '同步过程中发生异常';
+      set({ syncStatus: 'error', syncError: error });
+      return { ok: false, status: 'error', pulledPaths: [], pushedPaths: [], error };
+    } finally {
+      set({ syncing: false });
+    }
   },
 
   initRemoteRepo: async () => {
@@ -803,23 +1084,78 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       return { ok: false, status: 'disabled', pulledPaths: [], pushedPaths: [], error: '未配置仓库' };
     }
     set({ syncing: true, syncError: null });
-    const res = await syncEngine.initializeRemoteRepo(cfg);
-    await get().reloadData();
-    set({
-      syncing: false,
-      lastSyncAtMs: res.ok ? Date.now() : get().lastSyncAtMs,
-      syncStatus: res.status,
-      syncError: res.error ?? null,
-    });
-    return res;
+    try {
+      const res = await syncEngine.initializeRemoteRepo(cfg);
+      await get().reloadData();
+      set({
+        lastSyncAtMs: res.ok ? Date.now() : get().lastSyncAtMs,
+        syncStatus: res.status,
+        syncError: res.error ?? null,
+      });
+      return res;
+    } catch (err) {
+      const error = err instanceof Error ? err.message : '初始化仓库异常';
+      set({ syncStatus: 'error', syncError: error });
+      return { ok: false, status: 'error', pulledPaths: [], pushedPaths: [], error };
+    } finally {
+      set({ syncing: false });
+    }
+  },
+
+  forcePushRemote: async () => {
+    const cfg = get().githubConfig;
+    if (!cfg) {
+      return { ok: false, status: 'disabled', pulledPaths: [], pushedPaths: [], error: '未配置仓库' };
+    }
+    set({ syncing: true, syncError: null });
+    try {
+      const res = await syncEngine.forcePushAll(cfg);
+      await get().reloadData();
+      set({
+        lastSyncAtMs: res.ok ? Date.now() : get().lastSyncAtMs,
+        syncStatus: res.status,
+        syncError: res.error ?? null,
+      });
+      return res;
+    } catch (err) {
+      const error = err instanceof Error ? err.message : '强制推送异常';
+      set({ syncStatus: 'error', syncError: error });
+      return { ok: false, status: 'error', pulledPaths: [], pushedPaths: [], error };
+    } finally {
+      set({ syncing: false });
+    }
+  },
+
+  forcePullRemote: async () => {
+    const cfg = get().githubConfig;
+    if (!cfg) {
+      return { ok: false, status: 'disabled', pulledPaths: [], pushedPaths: [], error: '未配置仓库' };
+    }
+    set({ syncing: true, syncError: null });
+    try {
+      const res = await syncEngine.forcePullAll(cfg);
+      await get().reloadData();
+      set({
+        lastSyncAtMs: res.ok ? Date.now() : get().lastSyncAtMs,
+        syncStatus: res.status,
+        syncError: res.error ?? null,
+      });
+      return res;
+    } catch (err) {
+      const error = err instanceof Error ? err.message : '强制拉取异常';
+      set({ syncStatus: 'error', syncError: error });
+      return { ok: false, status: 'error', pulledPaths: [], pushedPaths: [], error };
+    } finally {
+      set({ syncing: false });
+    }
   },
 
   scheduleDebouncedSync: () => {
     if (typeof window === 'undefined') return;
     if (debounceTimer !== null) {
-      window.clearTimeout(debounceTimer);
+      clearTimeout(debounceTimer);
     }
-    debounceTimer = window.setTimeout(() => {
+    debounceTimer = setTimeout(() => {
       debounceTimer = null;
       void get().syncNow();
     }, 3000);
@@ -837,11 +1173,11 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       updatedAt,
       updatedBy,
     );
-    let stateCreated = false;
     if (changedKeys.length > 0) {
       await replacePlansFromMerged(db, stamped);
       await markSyncFileDirty(db, 'plans.json');
       const existingRehabStates = get().state?.rehabStates ?? {};
+      let createdState = false;
       for (const mod of Object.values(stamped.rehabModules)) {
         if (mod.deletedAt) continue;
         if (!existingRehabStates[mod.id]) {
@@ -851,20 +1187,22 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
             useResistanceBand: false,
             ...(mod.sided ? { affectedSide: 'right' as const } : {}),
           });
-          stateCreated = true;
+          createdState = true;
         }
       }
-      await get().reloadData();
+      const [syncFiles, state] = await Promise.all([
+        db.syncFiles.toArray(),
+        createdState ? loadStateFile(db) : Promise.resolve(get().state),
+      ]);
+      set({ plans: stamped, state, syncFiles });
       get().scheduleDebouncedSync();
-    } else if (stateCreated) {
-      await get().reloadData();
     }
     return { changedCount: changedKeys.length };
   },
 
   savePlansFromJson: async (rawJson) => {
     const parsed = JSON.parse(rawJson) as unknown;
-    return get().commitPlansUpdate(() => parsed as PlansFileV3);
+    return get().commitPlansUpdate(() => parsed as PlansFile);
   },
 
   resetPlansToDefault: async () => {
@@ -875,13 +1213,18 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     const { plans: stamped } = diffAndStampPlans(prevPlans, defaults, updatedAt, updatedBy);
     await replacePlansFromMerged(db, stamped);
     await markSyncFileDirty(db, 'plans.json');
-    await get().reloadData();
+    const syncFiles = await db.syncFiles.toArray();
+    set({ plans: stamped, syncFiles });
     get().scheduleDebouncedSync();
   },
 
   updateEquipment: async (equipment) => {
-    await putStateUnit(db, 'equipment', equipment);
-    await get().reloadData();
+    const unit = await putStateUnit(db, 'equipment', equipment);
+    const syncFiles = await db.syncFiles.toArray();
+    set((s) => ({
+      state: s.state ? { ...s.state, equipment: unit } : s.state,
+      syncFiles,
+    }));
     get().scheduleDebouncedSync();
   },
 
@@ -892,5 +1235,24 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       storageSupported: res.supported,
     });
     return res;
+  },
+
+  resetLocalData: async (options) => {
+    await resetAllLocalData(db, options);
+    const [deviceId, savedGithub] = await Promise.all([
+      getOrCreateDeviceId(db),
+      getLocalSetting<GitHubSyncConfig>(db, 'githubConfig'),
+    ]);
+    await get().reloadData();
+    set({
+      deviceId,
+      githubConfig: savedGithub ?? null,
+      lastSyncAtMs: 0,
+      syncStatus: 'idle',
+      syncError: null,
+      activeRehabSlot: null,
+      discardedDraftUndo: null,
+      actionUndo: null,
+    });
   },
 }));

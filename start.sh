@@ -154,7 +154,7 @@ print_github_links() {
 }
 
 assert_no_private_files_tracked() {
-  local private_regex='(^|/)(\.env(\..*)?|\.pat|.*\.token|.*pat.*\.txt|.*token.*\.txt|bodyos-backup.*\.json|state\.json|plans\.json)$|^docs/DESIGN\.md$|^(logs|backups)/'
+  local private_regex='(^|/)(\.env(\..*)?|\.pat|.*\.token|.*pat.*\.txt|.*token.*\.txt|bodyos-backup.*\.json|bodyos-emergency.*\.json|state\.json|plans\.json)$|^docs/DESIGN\.md$|^(logs|backups)/'
   local tracked_hits staged_hits untracked_hits
   tracked_hits="$(git -c core.quotepath=false ls-files 2>/dev/null | grep -E "$private_regex" || true)"
   staged_hits="$(git -c core.quotepath=false diff --cached --name-only 2>/dev/null | grep -E "$private_regex" || true)"
@@ -379,7 +379,11 @@ sync_to_github() {
       fi
 
       echo "✍️  自动提交：${commit_msg}"
-      git commit -m "$commit_msg"
+      if [ "$bump_level" = "none" ]; then
+        SKIP_AUTO_BUMP=1 git commit -m "$commit_msg"
+      else
+        git commit -m "$commit_msg"
+      fi
     fi
   else
     if [ "$has_remote_branch" -eq 0 ]; then

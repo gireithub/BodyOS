@@ -4,7 +4,6 @@ import type {
   ExerciseDef,
   ExerciseMedia,
   ExerciseVideoOverride,
-  PoseDef,
   ResistanceTier,
   VideoProvider,
 } from '../types/models';
@@ -29,20 +28,6 @@ export interface ActiveExerciseVideo extends ParsedVideoSource {
   note?: string;
   channel?: string;
   title?: string;
-}
-
-/**
- * 解析当前动作在指定抗阻等级下应展示的姿态定义（优先使用等级变式专属姿态）。
- */
-export function resolveExercisePose(
-  exercise: ExerciseDef | undefined,
-  tier?: ResistanceTier,
-): PoseDef | undefined {
-  if (!exercise) return undefined;
-  if (tier && exercise.tierOverrides?.[tier]?.pose) {
-    return exercise.tierOverrides[tier]!.pose;
-  }
-  return exercise.pose;
 }
 
 /**

@@ -9,7 +9,7 @@ import {
 } from '../merge';
 import { canonicalizeJson } from '../serialize';
 import { migrateState } from '../schemas';
-import type { DailyCheckInLog, LogsMonthFileV3 } from '../../types/models';
+import type { DailyCheckInLog, LogsMonthFile } from '../../types/models';
 
 describe('sync/merge (CRDT properties & seed-epoch guard)', () => {
   it('epoch-zero fresh device seed NEVER overwrites existing device customized state/plans', () => {
@@ -68,8 +68,8 @@ describe('sync/merge (CRDT properties & seed-epoch guard)', () => {
   });
 
   it('satisfies commutativity, associativity, and idempotency for monthly log shards', () => {
-    const a: LogsMonthFileV3 = {
-      schemaVersion: 3,
+    const a: LogsMonthFile = {
+      schemaVersion: 4,
       month: '2026-12',
       workouts: [],
       rehab: [
@@ -88,7 +88,7 @@ describe('sync/merge (CRDT properties & seed-epoch guard)', () => {
       queueEvents: [],
       settlements: [],
     };
-    const b: LogsMonthFileV3 = {
+    const b: LogsMonthFile = {
       ...a,
       rehab: [
         {
@@ -99,7 +99,7 @@ describe('sync/merge (CRDT properties & seed-epoch guard)', () => {
         },
       ],
     };
-    const c: LogsMonthFileV3 = {
+    const c: LogsMonthFile = {
       ...a,
       rehab: [
         {

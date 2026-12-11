@@ -1,18 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Activity, Check, Moon, Sun } from 'lucide-react';
+import { useLocalToday } from '../hooks/useLocalToday';
 import { useAppStore } from '../stores/useAppStore';
-import { toLocalDate } from '../sync/clock';
 import type { EveningCheckIn } from '../types/models';
 
 export function CheckInCard() {
-  const { checkIns, saveMorningCheckIn, saveEveningCheckIn } = useAppStore();
-  const today = toLocalDate();
+  const checkIns = useAppStore((s) => s.checkIns);
+  const saveMorningCheckIn = useAppStore((s) => s.saveMorningCheckIn);
+  const saveEveningCheckIn = useAppStore((s) => s.saveEveningCheckIn);
+  const today = useLocalToday();
   const existing = checkIns.find((c) => !c.deletedAt && c.date === today);
 
   const defaultTab: 'morning' | 'evening' =
     new Date().getHours() < 12 ? 'morning' : 'evening';
   const [segment, setSegment] = useState<'morning' | 'evening'>(defaultTab);
   const [savedMsg, setSavedMsg] = useState('');
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 晚间表单状态
   const [anklePain, setAnklePain] = useState<number>(existing?.evening?.anklePain ?? 1);
@@ -46,12 +49,30 @@ export function CheckInCard() {
         existing.evening.bodyWeightKg !== undefined ? String(existing.evening.bodyWeightKg) : '',
       );
       setNote(existing.evening.note ?? '');
+    } else {
+      setAnklePain(1);
+      setSharpPain(false);
+      setWalkingLoad('medium');
+      setBackComfort('good');
+      setDrivingMinutes('');
+      setBodyWeightKg('');
+      setNote('');
     }
-  }, [existing?.evening?.updatedAt]);
+  }, [today, existing?.evening?.updatedAt]);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current !== null) clearTimeout(savedTimerRef.current);
+    };
+  }, []);
 
   const flashSaved = (msg: string) => {
     setSavedMsg(msg);
-    window.setTimeout(() => setSavedMsg(''), 1800);
+    if (savedTimerRef.current !== null) clearTimeout(savedTimerRef.current);
+    savedTimerRef.current = setTimeout(() => {
+      setSavedMsg('');
+      savedTimerRef.current = null;
+    }, 1800);
   };
 
   const handleMorning = async (stiffness: 'better' | 'same' | 'worse') => {
@@ -79,7 +100,7 @@ export function CheckInCard() {
   };
 
   return (
-    <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+    <section className="surface-card rounded-3xl p-4">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Activity className="h-5 w-5 text-[var(--accent)]" />
@@ -144,7 +165,7 @@ export function CheckInCard() {
                   className={`rounded-xl border py-3 text-xs font-bold transition-colors ${
                     active
                       ? opt.id === 'worse'
-                        ? 'border-red-500 bg-red-500/20 text-red-300'
+                        ? 'border-[var(--danger)] bg-[var(--danger-soft)] text-[var(--danger)]'
                         : 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
                       : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-secondary)]'
                   }`}
@@ -168,7 +189,7 @@ export function CheckInCard() {
                 onClick={() => setSharpPain((v) => !v)}
                 className={`rounded-lg border px-2.5 py-1 font-bold ${
                   sharpPain
-                    ? 'border-red-500 bg-red-500/20 text-red-300'
+                    ? 'border-[var(--danger)] bg-[var(--danger-soft)] text-[var(--danger)]'
                     : 'border-[var(--border-subtle)] text-[var(--text-secondary)]'
                 }`}
               >

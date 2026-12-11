@@ -1,6 +1,6 @@
 import type { ExerciseDef } from '../types/models';
 import { EXERCISE_MEDIA, L4_VARIANT_MEDIA } from './media';
-import { EXERCISE_POSES, EXERCISE_VIDEO_META, L4_VARIANT_POSES } from './poses';
+import { EXERCISE_VIDEO_META } from './videoMeta';
 
 const RAW_EXERCISES: ExerciseDef[] = [
   // ══════════════════════════════════════════════════
@@ -237,14 +237,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     },
     cues: ['四足跪立手腕在肩下、膝盖在髋下，脊柱保持中立', '缓慢同步伸展对侧手与腿，骨盆严禁左右倾斜翻滚', '呼气收回肘膝轻触，动作越慢核心抗旋效果越好'],
     targetTags: ['多裂肌', '深层核心', '臀大肌'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'quadruped',
-      start: { trunk: 0, shoulderR: 90, elbowR: 90, hipL: 90, kneeL: 90 },
-      end: { trunk: 0, shoulderR: -5, elbowR: -5, hipL: 185, kneeL: 185 },
-      highlight: ['core', 'lower-back', 'glutes'],
-    },
   },
   {
     id: 'dead-bug-cross-crunch',
@@ -260,14 +252,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     },
     cues: ['下腰全程轻贴地面绝不反弓，手轻扶耳侧不掰脖子', '匀速吐气仅让肩胛离地缓慢向对侧膝盖扭转', '严禁猛起借力，慢放回位始终保持腹横肌张力'],
     targetTags: ['腹直肌', '腹斜肌', '腰椎稳定'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'supine',
-      start: { trunk: 180, hipR: -35, kneeR: 20, shoulderR: 155, elbowR: 195 },
-      end: { trunk: 152, hipR: -75, kneeR: 15, shoulderR: 120, elbowR: 165 },
-      highlight: ['core'],
-    },
   },
   {
     id: 'bar-deficit-pushup',
@@ -557,15 +541,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     perSide: true,
     cues: ['小臂抵住门框，先后做水平与略高于肩两个角度', '身体缓慢前移并微向对侧转体，感受胸前温和拉长', '慢吐气放松，避免耸肩或腰椎反弓'],
     targetTags: ['胸大肌', '胸小肌'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'standing',
-      props: ['doorframe'],
-      start: { trunk: -90, shoulderR: -10, elbowR: -80 },
-      end: { trunk: -78, shoulderR: -25, elbowR: -90 },
-      highlight: ['chest', 'shoulders'],
-    },
   },
   {
     id: 'st-overhead-triceps',
@@ -576,14 +551,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     perSide: true,
     cues: ['一臂高举屈肘手放上背，另一手轻拉肘尖向内后方', '保持肋骨下沉不顶腰，感受大臂后侧充分拉长', '保持平稳深呼吸'],
     targetTags: ['肱三头肌长头'],
-    pose: {
-      mode: 'fullbody',
-      view: 'front',
-      base: 'standing',
-      start: { trunk: -90, shoulderR: -95, elbowR: 60 },
-      end: { trunk: -90, shoulderR: -105, elbowR: 75 },
-      highlight: ['arms'],
-    },
   },
   {
     id: 'st-cross-body-rear-delt',
@@ -594,14 +561,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     perSide: true,
     cues: ['一臂伸直横过胸前，另一手轻扣小臂向胸口拉近', '拉伸侧肩膀主动下沉远离耳朵', '感受肩后侧温和拉伸感'],
     targetTags: ['三角肌后束', '肩后囊'],
-    pose: {
-      mode: 'fullbody',
-      view: 'front',
-      base: 'standing',
-      start: { trunk: -90, shoulderR: 15, elbowR: 15 },
-      end: { trunk: -90, shoulderR: 165, elbowR: 165 },
-      highlight: ['shoulders', 'back'],
-    },
   },
   {
     id: 'st-child-pose',
@@ -611,14 +570,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'time',
     cues: ['跪坐臀部坐向脚跟，双手向前远伸胸口轻沉向地面', '可向左右侧移分别拉长单侧背阔肌', '鼻吸口呼放慢心率'],
     targetTags: ['胸椎', '背阔肌', '下背'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'kneeling',
-      start: { trunk: -20, shoulderR: 10, elbowR: 10, hipR: 145, kneeR: 25 },
-      end: { trunk: 12, shoulderR: 8, elbowR: 8, hipR: 155, kneeR: 20 },
-      highlight: ['back', 'lower-back'],
-    },
   },
   {
     id: 'st-lat-hang-door',
@@ -629,15 +580,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     perSide: true,
     cues: ['单手抓稳门框或单杠，臀部向后下方坐出并微向对侧顶髋', '感受腋下沿体侧至腰际的整条背阔肌拉长', '配合深长吐气逐步放松'],
     targetTags: ['背阔肌', '大圆肌'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'standing',
-      props: ['doorframe'],
-      start: { trunk: -65, shoulderR: -20, elbowR: -15 },
-      end: { trunk: -45, shoulderR: -12, elbowR: -10 },
-      highlight: ['back', 'shoulders'],
-    },
   },
   {
     id: 'st-wall-bicep-forearm',
@@ -648,15 +590,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     perSide: true,
     cues: ['手掌贴墙指尖向后，手臂伸直身体缓慢向对侧转动', '同时拉长肱二头肌与前臂屈肌群，缓解引体/弯举紧张', '力度温和以防肘前侧过度牵拉'],
     targetTags: ['肱二头肌', '前臂屈肌'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'standing',
-      props: ['wall'],
-      start: { trunk: -90, shoulderR: 5, elbowR: 5 },
-      end: { trunk: -85, shoulderR: 0, elbowR: 0 },
-      highlight: ['arms'],
-    },
   },
   {
     id: 'st-upper-back-hug',
@@ -666,14 +599,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'time',
     cues: ['坐姿双手抱膝或交叉互抱双肩，低头微微拱圆上背', '主动将两侧肩胛骨向两侧拉开', '放松菱形肌与三角肌后束'],
     targetTags: ['上背', '菱形肌', '后束'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'seated',
-      start: { trunk: -85, shoulderR: 35, elbowR: 60 },
-      end: { trunk: -65, shoulderR: 25, elbowR: 45 },
-      highlight: ['back', 'shoulders'],
-    },
   },
   {
     id: 'st-neck-upper-trap',
@@ -684,14 +609,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     perSide: true,
     cues: ['一侧肩膀主动下沉，头向对侧轻柔侧倾', '对侧手可极轻搭在头侧借重力辅助，绝不用力硬掰', '舒缓引体和久坐后的颈肩紧绷'],
     targetTags: ['上斜方肌', '肩胛提肌'],
-    pose: {
-      mode: 'fullbody',
-      view: 'front',
-      base: 'standing',
-      start: { trunk: -90, shoulderL: 85, shoulderR: 95 },
-      end: { trunk: -82, shoulderL: 85, shoulderR: 100 },
-      highlight: ['shoulders'],
-    },
   },
   {
     id: 'st-quad-hip-flexor',
@@ -702,15 +619,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     perSide: true,
     cues: ['半跪姿后膝垫软垫，先夹紧后侧臀部做骨盆后倾', '若柔韧度允许可轻扶墙抓起后脚踝同步拉长股四头肌', '全程保持下腰中立，释放久坐髋屈肌与大腿前侧紧张'],
     targetTags: ['股四头肌', '髂腰肌'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'kneeling',
-      props: ['wall'],
-      start: { trunk: -90, hipL: 15, kneeL: 90, hipR: 95, kneeR: 175 },
-      end: { trunk: -85, hipL: 5, kneeL: 85, hipR: 115, kneeR: 150 },
-      highlight: ['quads', 'hips'],
-    },
   },
   {
     id: 'st-figure-4-glute',
@@ -721,14 +629,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     perSide: true,
     cues: ['仰卧将一侧脚踝搭在另一侧膝盖上方呈 4 字', '双手抱住下方大腿后侧温和拉向胸口', '下背保持贴地，感受臀部深层舒展'],
     targetTags: ['梨状肌', '臀大肌', '臀中肌'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'supine',
-      start: { trunk: 180, hipR: -45, kneeR: 10 },
-      end: { trunk: 180, hipR: -75, kneeR: 25 },
-      highlight: ['glutes', 'hips'],
-    },
   },
   {
     id: 'st-gentle-hamstring',
@@ -739,14 +639,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     perSide: true,
     cues: ['仰卧单腿微屈膝抬起，双手托住大腿后侧温和拉近', '感受大腿后侧中段温和拉长即可，避免膝窝刺痛', '配合慢呼气释放后链张力'],
     targetTags: ['腘绳肌'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'supine',
-      start: { trunk: 180, hipR: -45, kneeR: -40 },
-      end: { trunk: 180, hipR: -80, kneeR: -75 },
-      highlight: ['hamstrings'],
-    },
   },
   {
     id: 'st-calf-gastroc-soleus',
@@ -757,15 +649,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     perSide: true,
     cues: ['前20秒后腿伸直脚跟踩死拉腓肠肌，后20秒微屈后膝拉比目鱼肌', '患侧脚踝重点保持脚尖朝正前方不外八', '减轻跟腱与足底筋膜牵拉张力'],
     targetTags: ['腓肠肌', '比目鱼肌', '跟腱'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'standing',
-      props: ['wall'],
-      start: { trunk: -72, shoulderR: -10, elbowR: -10, hipR: 120, kneeR: 120 },
-      end: { trunk: -65, shoulderR: -10, elbowR: -10, hipR: 128, kneeR: 112 },
-      highlight: ['calves', 'ankle'],
-    },
   },
   {
     id: 'st-plantar-release',
@@ -775,11 +658,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'time',
     cues: ['坐姿用大拇指沿足弓内侧至脚跟轻揉或踩网球慢滚', '痛感控制在酸爽可接受范围（≤3/10），切忌猛压痛点', '重点缓解久走与下肢训练后的足底代偿紧绷'],
     targetTags: ['足底筋膜', '足弓'],
-    pose: {
-      mode: 'foot-closeup',
-      closeupKind: 'plantar-release',
-      highlight: ['plantar', 'arch'],
-    },
   },
   {
     id: 'st-quick-arms',
@@ -804,11 +682,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     holdSecPerRep: 5,
     cues: ['脚掌平贴地面，主动将大脚趾球向脚跟方向收拢拱起足弓', '五个脚趾全程保持平贴舒展，严禁蜷趾抓地', '每次保持 5 秒后完全放松，感受足底深层微酸'],
     targetTags: ['足底固有肌', '足弓支撑'],
-    pose: {
-      mode: 'foot-closeup',
-      closeupKind: 'short-foot',
-      highlight: ['arch', 'plantar'],
-    },
   },
   {
     id: 'rehab-ankle-circles',
@@ -818,11 +691,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['坐姿小腿固定不动，仅用踝关节带动大脚趾慢速画最大圆或写字母', '全程控制速度不靠惯性甩动，遇到僵硬角度放慢过渡', '温和滑润关节腔、唤醒全向本体感觉'],
     targetTags: ['踝关节活动度', '本体感觉'],
-    pose: {
-      mode: 'foot-closeup',
-      closeupKind: 'ankle-circle',
-      highlight: ['lateral-ankle', 'medial-ankle'],
-    },
   },
   {
     id: 'rehab-wall-eversion',
@@ -833,11 +701,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     holdSecPerRep: 6,
     cues: ['坐姿或站姿将脚外缘顶住墙角/门框，膝盖固定不晃动', '用脚踝外侧腓骨肌做向外推墙的等长发力，保持 6 秒', '发力约 60%~70% 强度，外踝不出现锐痛'],
     targetTags: ['腓骨长短肌', '外踝稳定'],
-    pose: {
-      mode: 'foot-closeup',
-      closeupKind: 'wall-eversion',
-      highlight: ['lateral-ankle'],
-    },
   },
   {
     id: 'rehab-band-eversion',
@@ -847,11 +710,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['弹力带套住前脚掌，固定小腿不动，仅踝关节向外上方发力拉紧', '顶峰停顿 1 秒，慢放 3 秒对抗弹力带回拉', '精准强化抗内翻扭伤的腓骨肌群'],
     targetTags: ['腓骨长短肌', '外踝动态稳定'],
-    pose: {
-      mode: 'foot-closeup',
-      closeupKind: 'wall-eversion',
-      highlight: ['lateral-ankle'],
-    },
   },
   {
     id: 'rehab-band-inversion',
@@ -861,11 +719,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['弹力带从外侧提供阻力，仅脚踝向内侧缓慢发力拉动', '小腿与膝盖保持中立不跟着旋转', '强化胫骨后肌以分担足弓与内踝久走代偿'],
     targetTags: ['胫骨后肌', '内踝支撑'],
-    pose: {
-      mode: 'foot-closeup',
-      closeupKind: 'wall-eversion',
-      highlight: ['medial-ankle', 'arch'],
-    },
   },
   {
     id: 'rehab-slow-calf-raise',
@@ -875,11 +728,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['3 秒慢起、顶峰停 1 秒、3 秒慢落，重心压在大脚趾与二趾球', '严禁向小脚趾外翻倒脚，全程保持脚踝中立线', '直膝练腓肠肌、微屈膝练比目鱼肌与跟腱耐力'],
     targetTags: ['腓肠肌', '比目鱼肌', '跟腱'],
-    pose: {
-      mode: 'foot-closeup',
-      closeupKind: 'heel-raise',
-      highlight: ['achilles', 'arch'],
-    },
   },
   {
     id: 'rehab-sls-eyes-open',
@@ -889,15 +737,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'time',
     cues: ['硬地赤脚单脚站立，手虚扶墙面备保，微屈膝锁住足弓', '脚掌三点均匀压地，感受脚踝细微纠正晃动', '目光平视前方，保持骨盆水平不歪胯'],
     targetTags: ['静态平衡', '踝本体感觉'],
-    pose: {
-      mode: 'fullbody',
-      view: 'front',
-      base: 'standing',
-      props: ['wall'],
-      start: { trunk: -90, hipL: 45, kneeL: 120, hipR: 90, kneeR: 90 },
-      end: { trunk: -88, hipL: 42, kneeL: 118, hipR: 90, kneeR: 92 },
-      highlight: ['ankle', 'glutes'],
-    },
   },
   {
     id: 'rehab-toe-piano',
@@ -907,11 +746,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['先建立足弓短足支撑，交替单独抬起大脚趾与其余四趾', '抬趾时足弓不塌陷，动作慢而精准', '深度激活足底固有肌神经控制'],
     targetTags: ['足底固有肌', '神经控制'],
-    pose: {
-      mode: 'foot-closeup',
-      closeupKind: 'toe-piano',
-      highlight: ['toes', 'arch'],
-    },
   },
   {
     id: 'rehab-eccentric-step-raise',
@@ -921,11 +755,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['前脚掌踩台阶/厚书边缘，双脚一起提踵至最高点', '抬起健侧脚，仅靠患侧脚用 4 秒匀速慢落至低于水平面', '包含直膝与微屈膝两段，显著拉高跟腱与比目鱼肌离心耐力'],
     targetTags: ['比目鱼肌', '跟腱离心耐力'],
-    pose: {
-      mode: 'foot-closeup',
-      closeupKind: 'heel-raise',
-      highlight: ['achilles', 'lateral-ankle'],
-    },
   },
   {
     id: 'rehab-sebt-reach',
@@ -935,14 +764,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['患侧单脚站稳微屈膝，健侧脚尖依次向前、外后、内后 3 向轻点地', '支撑脚足弓稳抓地面，膝盖对准脚尖不内扣', '点地瞬间不转移重心，全靠患侧脚踝与臀中肌控制回位'],
     targetTags: ['多向动态稳定', '臀中肌', '外踝控制'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'standing',
-      start: { trunk: -90, hipR: 90, kneeR: 95, hipL: 85, kneeL: 95 },
-      end: { trunk: -75, hipR: 75, kneeR: 108, hipL: 135, kneeL: 135 },
-      highlight: ['ankle', 'glutes'],
-    },
   },
   {
     id: 'rehab-sls-headturn-closed',
@@ -952,15 +773,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'time',
     cues: ['硬地单脚站稳后缓慢左右转头，进阶可尝试闭眼', '手虚扶墙备保防跌倒，剥离视觉后迫使踝关节本体感受器主导', '保持足弓不塌、呼吸平稳'],
     targetTags: ['闭眼本体感觉', '平衡反射'],
-    pose: {
-      mode: 'fullbody',
-      view: 'front',
-      base: 'standing',
-      props: ['wall'],
-      start: { trunk: -90, hipL: 45, kneeL: 115, hipR: 90, kneeR: 90 },
-      end: { trunk: -90, hipL: 45, kneeL: 115, hipR: 90, kneeR: 92 },
-      highlight: ['ankle'],
-    },
   },
   {
     id: 'rehab-heel-toe-walk',
@@ -970,11 +782,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['先勾脚尖仅用脚跟慢走 20 步（唤醒胫骨前肌），再踮脚尖走 20 步', '步幅小而稳，脚踝全程保持中立不外撇', '提升日常长时间步行的前小腿与后小腿耐力平衡'],
     targetTags: ['胫骨前肌', '小腿耐力', '步行迁移'],
-    pose: {
-      mode: 'foot-closeup',
-      closeupKind: 'heel-raise',
-      highlight: ['achilles', 'arch'],
-    },
   },
   {
     id: 'rehab-towel-sls',
@@ -984,15 +791,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'time',
     cues: ['赤脚踩在折叠厚毛巾上模拟不平路面，保持 30~45 秒', '进阶可用轻哑铃在身前左右递手制造扰动', '训练突发不平路面时的外踝抗扭转反射'],
     targetTags: ['不稳定平面', '抗扭转反射'],
-    pose: {
-      mode: 'fullbody',
-      view: 'front',
-      base: 'standing',
-      props: ['towel'],
-      start: { trunk: -90, hipL: 45, kneeL: 115, hipR: 90, kneeR: 92 },
-      end: { trunk: -87, hipL: 45, kneeL: 115, hipR: 90, kneeR: 95 },
-      highlight: ['ankle'],
-    },
   },
   {
     id: 'rehab-weighted-bent-raise',
@@ -1002,11 +800,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['同侧手持哑铃、另一手轻扶墙，膝盖微屈约 20° 保持不变', '单脚匀速全幅提踵 15 次，重点打造比目鱼肌步行耐力上限', '落底不猛砸，维持足踝中立'],
     targetTags: ['比目鱼肌耐力', '跟腱'],
-    pose: {
-      mode: 'foot-closeup',
-      closeupKind: 'heel-raise',
-      highlight: ['achilles'],
-    },
   },
   {
     id: 'rehab-hop-and-stick',
@@ -1016,14 +809,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['单脚做 15~20 cm 小幅前向或侧向轻跳，落地瞬间屈膝吸震', '落地后立刻定住 2 秒不晃动、不二跳', '红灯期严禁执行；仅在阶段 3 无痛状态下进行'],
     targetTags: ['落地缓冲', '动态抗扭'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'standing',
-      start: { trunk: -85, hipR: 88, kneeR: 92 },
-      end: { trunk: -70, hipR: 62, kneeR: 112 },
-      highlight: ['ankle', 'quads'],
-    },
   },
   {
     id: 'rehab-sock-calf-raise',
@@ -1033,11 +818,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['双脚脚踝内侧轻夹一只卷袜或软球，全程不掉落完成慢速提踵', '强迫脚踝发力沿中立轨运行，纠正提踵外翻代偿', '上下控制平稳'],
     targetTags: ['中立位控制', '胫骨后肌'],
-    pose: {
-      mode: 'foot-closeup',
-      closeupKind: 'heel-raise',
-      highlight: ['medial-ankle', 'achilles'],
-    },
   },
   {
     id: 'acute-mckenzie-extension',
@@ -1048,14 +828,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     holdSecPerRep: 2,
     cues: ['双脚与肩同宽站立，双手掌根抵住腰骶后侧', '缓慢轻柔向后仰伸至温和牵拉感，顶峰停顿 2 秒后回正', '反向抵消长途开车久坐塌腰带来的椎间盘后侧压力'],
     targetTags: ['腰椎减压', '麦肯基伸展'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'standing',
-      start: { trunk: -90, shoulderR: 110, elbowR: 60 },
-      end: { trunk: -112, shoulderR: 115, elbowR: 65 },
-      highlight: ['lower-back'],
-    },
   },
   {
     id: 'acute-hip-flexor-stretch',
@@ -1070,14 +842,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
       '重心轻柔前移（可上举后腿同侧手臂微向对侧伸展），感受腹股沟前侧舒展',
     ],
     targetTags: ['髂腰肌', '髋屈肌', '腰椎减压'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'standing',
-      start: { trunk: -90, hipL: 62, kneeL: 92, hipR: 118, kneeR: 132 },
-      end: { trunk: -88, hipL: 52, kneeL: 94, hipR: 128, kneeR: 138 },
-      highlight: ['hips', 'lower-back'],
-    },
   },
   {
     id: 'acute-standing-cat-cow',
@@ -1091,14 +855,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
       '动作温和可控，逐节恢复腰椎与骨盆节律，放松竖脊肌',
     ],
     targetTags: ['腰椎节律', '骨盆活动', '站姿舒缓'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'standing',
-      start: { trunk: -35, shoulderR: 82, elbowR: 86, hipR: 62, kneeR: 112 },
-      end: { trunk: -52, shoulderR: 72, elbowR: 78, hipR: 64, kneeR: 112 },
-      highlight: ['lower-back', 'back'],
-    },
   },
   {
     id: 'acute-standing-figure-4',
@@ -1113,14 +869,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
       '保持背部平直轻柔屈髋向后坐，感受抬起侧臀部深层与梨状肌酸胀舒展',
     ],
     targetTags: ['梨状肌', '臀大肌', '久坐减压'],
-    pose: {
-      mode: 'fullbody',
-      view: 'front',
-      base: 'standing',
-      start: { trunk: -90, hipL: 92, kneeL: 92, hipR: 48, kneeR: 145 },
-      end: { trunk: -84, hipL: 92, kneeL: 96, hipR: 40, kneeR: 152 },
-      highlight: ['glutes', 'hips'],
-    },
   },
   {
     id: 'acute-supported-traction-breathing',
@@ -1134,15 +882,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
       '鼻吸 4 秒感受下背与侧肋扩张，口呼 6 秒沉肋放松竖脊肌与腰大肌',
     ],
     targetTags: ['腰椎牵引', '竖脊肌卸载', '副交感放松'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'standing',
-      props: ['wall'],
-      start: { trunk: -12, shoulderR: -4, elbowR: 0, hipR: 82, kneeR: 102 },
-      end: { trunk: -6, shoulderR: 0, elbowR: 2, hipR: 86, kneeR: 104 },
-      highlight: ['lower-back', 'back', 'core'],
-    },
   },
   {
     id: 'acute-cat-cow',
@@ -1152,14 +891,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['四足跪立，吸气沉腹抬头展胸，呼气拱背收腹低头', '动作幅度温和可控，逐节恢复腰椎与骨盆节律', '配合深慢呼吸放松竖脊肌'],
     targetTags: ['腰椎节律', '骨盆活动'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'quadruped',
-      start: { trunk: 10, shoulderR: 90, elbowR: 90, hipR: 90, kneeR: 90 },
-      end: { trunk: -14, shoulderR: 90, elbowR: 90, hipR: 90, kneeR: 90 },
-      highlight: ['lower-back', 'back'],
-    },
   },
   {
     id: 'acute-90-90-breathing',
@@ -1169,15 +900,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     measure: 'time',
     cues: ['仰卧将小腿搭在床沿或椅面上，髋膝均呈 90° 让下腰自然贴地', '鼻吸 4 秒让腹部与侧肋扩张，口呼 6 秒彻底沉肋放松', '快速卸载腰大肌与竖脊肌张力'],
     targetTags: ['腰大肌卸载', '副交感放松'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'supine',
-      props: ['chair'],
-      start: { trunk: 180, hipR: -85, kneeR: 0, hipL: -85, kneeL: 0 },
-      end: { trunk: 178, hipR: -85, kneeR: 0, hipL: -85, kneeL: 0 },
-      highlight: ['lower-back', 'core'],
-    },
   },
   {
     id: 'core-side-plank',
@@ -1188,14 +910,6 @@ const RAW_EXERCISES: ExerciseDef[] = [
     perSide: true,
     cues: ['手肘在肩正下方撑地，抬髋使头肩髋踝呈直线（可从屈膝版起步）', '下方侧腰与臀中肌主动发力托起，严禁塌腰耸肩', '强化腰方肌与腹斜肌侧向稳定，缓解长途开车腰两侧发酸'],
     targetTags: ['腰方肌', '腹斜肌', '臀中肌'],
-    pose: {
-      mode: 'fullbody',
-      view: 'front',
-      base: 'prone',
-      start: { trunk: 168, shoulderR: 90, elbowR: 160, hipR: 10, kneeR: 10 },
-      end: { trunk: 162, shoulderR: 90, elbowR: 160, hipR: 12, kneeR: 12 },
-      highlight: ['core', 'glutes'],
-    },
   },
   {
     id: 'core-glute-bridge',
@@ -1206,31 +920,20 @@ const RAW_EXERCISES: ExerciseDef[] = [
     holdSecPerRep: 2,
     cues: ['仰卧屈膝脚跟踩实，收肋骨轻贴下腰后发力顶髋', '顶峰用力夹臀停顿 2 秒，严禁过度顶高用下背反弓', '唤醒久坐失活的臀大肌，分担步行与硬拉时的腰椎负荷'],
     targetTags: ['臀大肌', '骨盆稳定'],
-    pose: {
-      mode: 'fullbody',
-      view: 'side',
-      base: 'supine',
-      start: { trunk: 180, hipR: -35, kneeR: 75, hipL: -35, kneeL: 75 },
-      end: { trunk: 155, hipR: -10, kneeR: 80, hipL: -10, kneeL: 80 },
-      highlight: ['glutes', 'hamstrings'],
-    },
   },
 ];
 
 export const EXERCISES: ExerciseDef[] = RAW_EXERCISES.map((ex) => {
   const meta = EXERCISE_VIDEO_META[ex.id];
-  const pose = EXERCISE_POSES[ex.id] ?? ex.pose;
   const media = EXERCISE_MEDIA[ex.id] ?? ex.media;
-  const l4Pose = L4_VARIANT_POSES[ex.id];
   const l4Media = L4_VARIANT_MEDIA[ex.id];
 
   let tierOverrides = ex.tierOverrides;
-  if (tierOverrides?.[4] && (l4Pose || l4Media || meta?.l4VideoQuery)) {
+  if (tierOverrides?.[4] && (l4Media || meta?.l4VideoQuery)) {
     tierOverrides = {
       ...tierOverrides,
       4: {
         ...tierOverrides[4],
-        ...(l4Pose ? { pose: l4Pose } : {}),
         ...(l4Media ? { media: l4Media } : {}),
         ...(meta?.l4VideoQuery ? { videoQuery: meta.l4VideoQuery } : {}),
       },
@@ -1241,7 +944,6 @@ export const EXERCISES: ExerciseDef[] = RAW_EXERCISES.map((ex) => {
     ...ex,
     ...(meta?.enName ? { enName: meta.enName } : {}),
     ...(meta?.videoQuery ? { videoQuery: meta.videoQuery } : {}),
-    ...(pose ? { pose } : {}),
     ...(media ? { media } : {}),
     ...(tierOverrides ? { tierOverrides } : {}),
   };

@@ -1,13 +1,21 @@
+import { useState } from 'react';
 import { EXERCISE_MAP } from '../../catalog/exercises';
 import { computeWorkoutVolume } from '../../domain/analytics';
-import type { StateFileV3, WorkoutLog } from '../../types/models';
+import type { ExerciseDef, StateFile, WorkoutLog } from '../../types/models';
 
 interface VolumeTrendChartProps {
   workouts: WorkoutLog[];
-  state: StateFileV3;
+  state: StateFile;
+  customExercises?: Record<string, ExerciseDef>;
 }
 
-export function VolumeTrendChart({ workouts, state }: VolumeTrendChartProps) {
+export function VolumeTrendChart({
+  workouts,
+  state,
+  customExercises = {},
+}: VolumeTrendChartProps) {
+  const [showAllTiers, setShowAllTiers] = useState(false);
+
   const recent = [...workouts]
     .filter((w) => !w.deletedAt)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
@@ -37,12 +45,17 @@ export function VolumeTrendChart({ workouts, state }: VolumeTrendChartProps) {
     })
     .join(' ');
 
-  const tierEntries = Object.entries(state.exerciseResistance).filter(
-    ([id]) => EXERCISE_MAP[id],
-  );
+  const tierEntries = Object.entries(state.exerciseResistance)
+    .map(([id, res]) => {
+      const ex = EXERCISE_MAP[id] ?? customExercises[id];
+      return ex ? { id, name: ex.name, res } : null;
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+
+  const visibleEntries = showAllTiers ? tierEntries : tierEntries.slice(0, 12);
 
   return (
-    <section className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+    <section className="surface-card space-y-3 rounded-3xl p-4">
       <div className="flex items-baseline justify-between">
         <h2 className="font-bold">主训容量趋势与当前抗阻等级</h2>
         <span className="text-[11px] text-[var(--text-secondary)]">近 {series.length} 次主训</span>
@@ -86,20 +99,31 @@ export function VolumeTrendChart({ workouts, state }: VolumeTrendChartProps) {
         </svg>
       )}
 
-      {/* 当前抗阻等级总览 */}
-      <div className="flex flex-wrap gap-1.5 border-t border-[var(--border-subtle)] pt-3">
-        {tierEntries.slice(0, 12).map(([id, res]) => (
-          <span
-            key={id}
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 text-[11px]"
+      {/* 当前抗阻等级总览（含自定义动作 + 可展开全部） */}
+      <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+        <div className="flex flex-wrap gap-1.5">
+          {visibleEntries.map(({ id, name, res }) => (
+            <span
+              key={id}
+              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 text-[11px]"
+            >
+              <span className="text-[var(--text-secondary)]">{name}</span>{' '}
+              <span className="font-bold text-[var(--accent)]">L{res.tier}</span>
+              {res.weightKg !== undefined && (
+                <span className="text-[var(--text-secondary)]">·{res.weightKg}kg</span>
+              )}
+            </span>
+          ))}
+        </div>
+        {tierEntries.length > 12 && (
+          <button
+            type="button"
+            onClick={() => setShowAllTiers((v) => !v)}
+            className="text-[11px] font-bold text-[var(--accent)]"
           >
-            <span className="text-[var(--text-secondary)]">{EXERCISE_MAP[id].name}</span>{' '}
-            <span className="font-bold text-[var(--accent)]">L{res.tier}</span>
-            {res.weightKg !== undefined && (
-              <span className="text-[var(--text-secondary)]">·{res.weightKg}kg</span>
-            )}
-          </span>
-        ))}
+            {showAllTiers ? '收起部分动作' : `展开全部 ${tierEntries.length} 项动作等级`}
+          </button>
+        )}
       </div>
     </section>
   );

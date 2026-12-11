@@ -8,7 +8,12 @@ import { useAppStore } from '../stores/useAppStore';
 import type { ResistanceTier, SettlementDecision } from '../types/models';
 
 export function SettlementPage() {
-  const { plans, state, workouts, queueEvents, settlements, submitCycleSettlement } = useAppStore();
+  const plans = useAppStore((s) => s.plans);
+  const state = useAppStore((s) => s.state);
+  const workouts = useAppStore((s) => s.workouts);
+  const queueEvents = useAppStore((s) => s.queueEvents);
+  const settlements = useAppStore((s) => s.settlements);
+  const submitCycleSettlement = useAppStore((s) => s.submitCycleSettlement);
 
   const queueState = useMemo(() => {
     if (!plans) return null;
@@ -26,10 +31,24 @@ export function SettlementPage() {
   }, [cycleNum, plans, state, workouts]);
 
   const [decisions, setDecisions] = useState<SettlementDecision[]>(initialDecisions);
+  const [initializedCycle, setInitializedCycle] = useState<number>(cycleNum);
 
+  // 后台同步刷新时保留用户已手动覆写的条目，仅在切换周期或未覆写条目上同步最新计算结果
   useEffect(() => {
-    setDecisions(initialDecisions);
-  }, [initialDecisions]);
+    if (initializedCycle !== cycleNum) {
+      setInitializedCycle(cycleNum);
+      setDecisions(initialDecisions);
+      return;
+    }
+    setDecisions((prev) => {
+      if (prev.length === 0) return initialDecisions;
+      const prevMap = new Map(prev.map((d) => [d.exerciseId, d]));
+      return initialDecisions.map((fresh) => {
+        const existing = prevMap.get(fresh.exerciseId);
+        return existing?.overridden ? existing : fresh;
+      });
+    });
+  }, [initialDecisions, cycleNum, initializedCycle]);
 
   if (!plans || !state) return null;
 
@@ -75,7 +94,7 @@ export function SettlementPage() {
       <div className="flex-1 overflow-y-auto overscroll-y-contain px-4 pt-2.5 pb-16">
         <div className="mx-auto max-w-2xl space-y-3">
           <p className="text-xs text-[var(--text-secondary)]">
-            以下推荐基于本周期非减载课次的重量与次数达标率（≥90%）及峰值周表现自动计算；可逐项手动覆写，确认后自动开启第{' '}
+            以下推荐基于本周期非减载课次的重量与次数达标率（≥{Math.round(plans.tierRules.passRate * 100)}%）及峰值周表现自动计算；可逐项手动覆写，确认后自动开启第{' '}
             {cycleNum + 1} 周期 W1·D1。
           </p>
 
@@ -93,7 +112,7 @@ export function SettlementPage() {
             return (
               <div
                 key={d.exerciseId}
-                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4"
+                className="surface-card rounded-3xl p-4"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -112,12 +131,12 @@ export function SettlementPage() {
                         {d.peakOk ? '峰值周达标' : '峰值周未达标'}
                       </span>
                       {d.manuallyAdjusted && (
-                        <span className="rounded bg-amber-500/15 px-2 py-0.5 text-amber-300">
+                        <span className="rounded bg-[var(--rehab-soft)] px-2 py-0.5 font-semibold text-[var(--rehab)]">
                           本周期已手动调整，默认维持
                         </span>
                       )}
                       {d.overridden && (
-                        <span className="rounded bg-sky-500/15 px-2 py-0.5 text-sky-300">
+                        <span className="rounded bg-[var(--timer-soft)] px-2 py-0.5 font-semibold text-[var(--timer)]">
                           已手动覆写
                         </span>
                       )}

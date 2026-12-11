@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { createDefaultState } from '../../catalog/defaultPlans';
+import { createDefaultPlans, createDefaultState } from '../../catalog/defaultPlans';
 import {
   BodyOSDB,
   ensureSeeded,
@@ -133,7 +133,12 @@ describe('sync/githubSync & backup', () => {
       if (method === 'GET' && url.includes('/contents/plans.json')) {
         const localPlans = await testDb.planUnits.toArray();
         expect(localPlans.length).toBeGreaterThan(0);
-        return jsonRes(404, {});
+        return jsonRes(200, {
+          path: 'plans.json',
+          sha: 'sha-plans-0',
+          content: utf8ToBase64(canonicalizeJson(createDefaultPlans())),
+          encoding: 'base64',
+        });
       }
       if (method === 'PUT') {
         const pathMatch = /\/contents\/(.+)$/.exec(url);
@@ -199,8 +204,100 @@ describe('sync/githubSync & backup', () => {
     const mergedB = await loadStateFile(dbB);
     expect(mergedB.exerciseResistance['weighted-pullup'].weightKg).toBe(7.5);
     expect(mergedB.exerciseResistance['db-lateral-raise'].weightKg).toBe(10);
+    const stateMetaB = await dbB.syncFiles.get('state.json');
+    expect(stateMetaB?.dirty).toBe(true);
 
     await dbA.delete();
     await dbB.delete();
+  });
+
+  it('preserves dirty flag and auto-resyncs when a local edit happens while PUT is in flight', async () => {
+    const testDb = new BodyOSDB(`BodyOS_inflight_${Math.random().toString(36).slice(2)}`);
+    await ensureSeeded(testDb);
+    await putStateUnit(
+      testDb,
+      'exerciseResistance:weighted-pullup',
+      { weightKg: 7.5, tier: 1, repBonus: 0 },
+      Date.parse('2026-12-09T10:00:00.000Z'),
+    );
+
+    let statePutCount = 0;
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (method === 'GET' && url.includes('/contents?')) {
+        return jsonRes(200, [
+          { name: 'state.json', path: 'state.json', sha: 'sha-state-init', type: 'file' },
+          { name: 'plans.json', path: 'plans.json', sha: 'sha-plans-init', type: 'file' },
+        ]);
+      }
+      if (method === 'GET' && url.includes('/contents/logs?')) {
+        return jsonRes(404, {});
+      }
+      if (method === 'GET' && url.includes('/contents/state.json')) {
+        return jsonRes(200, {
+          path: 'state.json',
+          sha: 'sha-state-init',
+          content: utf8ToBase64(canonicalizeJson(createDefaultState())),
+          encoding: 'base64',
+        });
+      }
+      if (method === 'GET' && url.includes('/contents/plans.json')) {
+        return jsonRes(200, {
+          path: 'plans.json',
+          sha: 'sha-plans-init',
+          content: utf8ToBase64(canonicalizeJson(createDefaultPlans())),
+          encoding: 'base64',
+        });
+      }
+      if (method === 'PUT' && url.includes('/contents/state.json')) {
+        statePutCount += 1;
+        if (statePutCount === 1) {
+          // 模拟首次 PUT 正在网络传输期间，用户立刻在本地改了第 2 个动作
+          await putStateUnit(
+            testDb,
+            'exerciseResistance:db-lateral-raise',
+            { weightKg: 10, tier: 2, repBonus: 0 },
+            Date.parse('2026-12-09T10:01:00.000Z'),
+          );
+        }
+        return jsonRes(200, { content: { sha: `sha-state-after-${statePutCount}` } });
+      }
+      return jsonRes(200, { content: { sha: 'sha-other' } });
+    };
+
+    const engine = new GitHubSyncEngine(testDb, mockFetch);
+    const res = await engine.syncNow(CONFIG);
+    expect(res.ok).toBe(true);
+    // 第一次 PUT 期间的新编辑不能被误清 dirty，必须自动补推第二次 PUT
+    expect(statePutCount).toBe(2);
+    const meta = await testDb.syncFiles.get('state.json');
+    expect(meta?.dirty).toBe(false);
+
+    await testDb.delete();
+  });
+
+  it('testConnection distinguishes connected, empty_repo, and auth_error', async () => {
+    const testDb = new BodyOSDB(`BodyOS_conn_${Math.random().toString(36).slice(2)}`);
+    await ensureSeeded(testDb);
+
+    const okEngine = new GitHubSyncEngine(testDb, async (input) => {
+      const url = String(input);
+      if (url.includes('/contents?')) return jsonRes(200, []);
+      return jsonRes(200, { default_branch: 'main' });
+    });
+    expect((await okEngine.testConnection(CONFIG)).status).toBe('connected');
+
+    const emptyEngine = new GitHubSyncEngine(testDb, async (input) => {
+      const url = String(input);
+      if (url.includes('/contents?')) return jsonRes(404, {});
+      return jsonRes(200, { default_branch: 'main' });
+    });
+    expect((await emptyEngine.testConnection(CONFIG)).status).toBe('empty_repo');
+
+    const authEngine = new GitHubSyncEngine(testDb, async () => jsonRes(401, {}));
+    expect((await authEngine.testConnection(CONFIG)).status).toBe('auth_error');
+
+    await testDb.delete();
   });
 });

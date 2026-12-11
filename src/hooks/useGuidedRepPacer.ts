@@ -7,7 +7,6 @@ export type PacerStatus = 'idle' | 'prep' | 'running' | 'paused' | 'switch-side'
 export type PacerSpeed = 0.75 | 1 | 1.25;
 
 interface UseGuidedRepPacerOptions {
-  /** 动作唯一键，切换动作时自动停止归零 */
   stepKey: string;
   targetReps: number;
   perSide: boolean;
@@ -26,6 +25,7 @@ export interface GuidedRepPacerState {
   targetReps: number;
   side: 1 | 2;
   phase: MetronomePhase | 'idle';
+  visualPhase: 'idle' | 'start' | 'peak';
   phaseLabel: string;
   phaseSecLeft: number;
   prepSecLeft: number;
@@ -39,6 +39,14 @@ export interface GuidedRepPacerState {
   setSpeed: (s: PacerSpeed) => void;
 }
 
+const PREP_SEC = 3;
+const SWITCH_SEC = 4;
+
+/**
+ * 绝对时间戳防漂移热身跟练计次器：
+ * - 切后台/低电量模式不漂移
+ * - 内置 3-2-1 预备、单侧 4 秒换边缓冲、偏慢/标准/偏快三档调速与暂停续接
+ */
 export function useGuidedRepPacer({
   stepKey,
   targetReps,
@@ -57,9 +65,9 @@ export function useGuidedRepPacer({
   const [phase, setPhase] = useState<MetronomePhase | 'idle'>('idle');
   const [phaseLabel, setPhaseLabel] = useState('');
   const [phaseSecLeft, setPhaseSecLeft] = useState(0);
-  const [prepSecLeft, setPrepSecLeft] = useState(3);
-  const [switchSecLeft, setSwitchSecLeft] = useState(4);
-  const [speed, setSpeed] = useState<PacerSpeed>(1);
+  const [prepSecLeft, setPrepSecLeft] = useState(PREP_SEC);
+  const [switchSecLeft, setSwitchSecLeft] = useState(SWITCH_SEC);
+  const [speed, setSpeedState] = useState<PacerSpeed>(1);
 
   const segments = useMemo(() => {
     const [ecc, pause, conc] = parseTempo(cadence.tempo);
@@ -80,18 +88,18 @@ export function useGuidedRepPacer({
       : [{ phase: 'eccentric' as const, duration: 2, label: cadence.phaseLabels.eccentric }];
   }, [cadence]);
 
-  // 内部可变运行态，保证 pause/resume 精准续接且不触发多余 effect 重建
-  const stateRef = useRef({
+  const ref = useRef({
     status: 'idle' as PacerStatus,
     currentRep: 0,
     side: 1 as 1 | 2,
     segIdx: 0,
-    segSecLeft: 0,
-    prepLeft: 3,
-    switchLeft: 4,
+    phaseEndMs: 0,
+    pausedRemainingMs: 0,
+    lastSpokenSec: -1,
+    speed: 1 as PacerSpeed,
   });
 
-  const callbacksRef = useRef({
+  const cbRef = useRef({
     onSetComplete,
     playPrepBeat,
     playMetronomePhase,
@@ -102,7 +110,7 @@ export function useGuidedRepPacer({
     targetReps,
     perSide,
   });
-  callbacksRef.current = {
+  cbRef.current = {
     onSetComplete,
     playPrepBeat,
     playMetronomePhase,
@@ -115,14 +123,15 @@ export function useGuidedRepPacer({
   };
 
   const stop = useCallback(() => {
-    stateRef.current = {
+    ref.current = {
       status: 'idle',
       currentRep: 0,
       side: 1,
       segIdx: 0,
-      segSecLeft: 0,
-      prepLeft: 3,
-      switchLeft: 4,
+      phaseEndMs: 0,
+      pausedRemainingMs: 0,
+      lastSpokenSec: -1,
+      speed: ref.current.speed,
     };
     setStatus('idle');
     setCurrentRep(0);
@@ -130,164 +139,175 @@ export function useGuidedRepPacer({
     setPhase('idle');
     setPhaseLabel('');
     setPhaseSecLeft(0);
-    setPrepSecLeft(3);
-    setSwitchSecLeft(4);
+    setPrepSecLeft(PREP_SEC);
+    setSwitchSecLeft(SWITCH_SEC);
   }, []);
 
-  // 切换动作时立刻停止并归零
   useEffect(() => {
     stop();
   }, [stepKey, stop]);
 
-  const enterRunningFirstSeg = useCallback(() => {
-    const first = callbacksRef.current.segments[0];
-    stateRef.current.status = 'running';
-    stateRef.current.segIdx = 0;
-    stateRef.current.segSecLeft = first.duration;
+  const enterSeg = useCallback((segIdx: number) => {
+    const seg = cbRef.current.segments[segIdx];
+    const durMs = Math.max(400, Math.round((seg.duration * 1000) / ref.current.speed));
+    ref.current.status = 'running';
+    ref.current.segIdx = segIdx;
+    ref.current.phaseEndMs = Date.now() + durMs;
     setStatus('running');
-    setPhase(first.phase);
-    setPhaseLabel(first.label);
-    setPhaseSecLeft(first.duration);
-    callbacksRef.current.playMetronomePhase(first.phase);
+    setPhase(seg.phase);
+    setPhaseLabel(seg.label);
+    setPhaseSecLeft(seg.duration);
+    cbRef.current.playMetronomePhase(seg.phase);
   }, []);
 
   const start = useCallback(() => {
-    stateRef.current = {
+    const now = Date.now();
+    ref.current = {
+      ...ref.current,
       status: 'prep',
       currentRep: 0,
       side: 1,
       segIdx: 0,
-      segSecLeft: 0,
-      prepLeft: 3,
-      switchLeft: 4,
+      phaseEndMs: now + PREP_SEC * 1000,
+      pausedRemainingMs: 0,
+      lastSpokenSec: PREP_SEC,
     };
     setStatus('prep');
     setCurrentRep(0);
     setSide(1);
     setPhase('idle');
     setPhaseLabel('准备姿势');
-    setPrepSecLeft(3);
-    callbacksRef.current.playPrepBeat(3);
+    setPrepSecLeft(PREP_SEC);
+    cbRef.current.playPrepBeat(PREP_SEC);
   }, []);
 
   const skipPrep = useCallback(() => {
-    if (stateRef.current.status === 'prep' || stateRef.current.status === 'switch-side') {
-      if (stateRef.current.status === 'switch-side') {
-        stateRef.current.side = 2;
-        stateRef.current.currentRep = 0;
-        setSide(2);
-        setCurrentRep(0);
-      }
-      enterRunningFirstSeg();
+    if (ref.current.status === 'prep') {
+      enterSeg(0);
+    } else if (ref.current.status === 'switch-side') {
+      ref.current.side = 2;
+      ref.current.currentRep = 0;
+      setSide(2);
+      setCurrentRep(0);
+      enterSeg(0);
     }
-  }, [enterRunningFirstSeg]);
+  }, [enterSeg]);
 
   const pause = useCallback(() => {
-    if (stateRef.current.status === 'running') {
-      stateRef.current.status = 'paused';
-      setStatus('paused');
-    }
+    if (ref.current.status !== 'running') return;
+    ref.current.pausedRemainingMs = Math.max(200, ref.current.phaseEndMs - Date.now());
+    ref.current.status = 'paused';
+    setStatus('paused');
   }, []);
 
   const resume = useCallback(() => {
-    if (stateRef.current.status === 'paused') {
-      stateRef.current.status = 'running';
-      setStatus('running');
+    if (ref.current.status !== 'paused') return;
+    ref.current.phaseEndMs = Date.now() + ref.current.pausedRemainingMs;
+    ref.current.status = 'running';
+    setStatus('running');
+  }, []);
+
+  const setSpeed = useCallback((next: PacerSpeed) => {
+    const prevSpeed = ref.current.speed;
+    if (prevSpeed !== next) {
+      const now = Date.now();
+      if (ref.current.status === 'running') {
+        const remMs = Math.max(100, ref.current.phaseEndMs - now);
+        ref.current.phaseEndMs = now + Math.max(200, Math.round((remMs * prevSpeed) / next));
+      } else if (ref.current.status === 'paused') {
+        ref.current.pausedRemainingMs = Math.max(
+          200,
+          Math.round((ref.current.pausedRemainingMs * prevSpeed) / next),
+        );
+      }
     }
+    ref.current.speed = next;
+    setSpeedState(next);
   }, []);
 
   useEffect(() => {
-    if (status !== 'prep' && status !== 'running' && status !== 'switch-side') {
-      return;
-    }
+    if (status !== 'prep' && status !== 'running' && status !== 'switch-side') return;
 
-    const tickMs = status === 'running' ? Math.round(1000 / speed) : 1000;
-    const timer = window.setInterval(() => {
-      const s = stateRef.current;
-      const cb = callbacksRef.current;
+    const tick = () => {
+      const now = Date.now();
+      const s = ref.current;
+      const cb = cbRef.current;
 
       if (s.status === 'prep') {
-        if (s.prepLeft > 1) {
-          s.prepLeft -= 1;
-          setPrepSecLeft(s.prepLeft);
-          cb.playPrepBeat(s.prepLeft);
-        } else {
-          enterRunningFirstSeg();
+        const rem = Math.max(0, Math.ceil((s.phaseEndMs - now) / 1000));
+        setPrepSecLeft(rem);
+        if (rem > 0 && rem < s.lastSpokenSec) {
+          s.lastSpokenSec = rem;
+          cb.playPrepBeat(rem);
+        } else if (rem <= 0) {
+          enterSeg(0);
         }
         return;
       }
 
       if (s.status === 'switch-side') {
-        if (s.switchLeft > 1) {
-          s.switchLeft -= 1;
-          setSwitchSecLeft(s.switchLeft);
-          cb.playPrepBeat(s.switchLeft);
-        } else {
+        const rem = Math.max(0, Math.ceil((s.phaseEndMs - now) / 1000));
+        setSwitchSecLeft(rem);
+        if (rem > 0 && rem <= 3 && rem < s.lastSpokenSec) {
+          s.lastSpokenSec = rem;
+          cb.playPrepBeat(rem);
+        } else if (rem <= 0) {
           s.side = 2;
           s.currentRep = 0;
           setSide(2);
           setCurrentRep(0);
-          enterRunningFirstSeg();
+          enterSeg(0);
         }
         return;
       }
 
-      if (s.status === 'running') {
-        if (s.segSecLeft > 1) {
-          s.segSecLeft -= 1;
-          setPhaseSecLeft(s.segSecLeft);
-          return;
-        }
+      if (s.status !== 'running') return;
 
+      const remMs = Math.max(0, s.phaseEndMs - now);
+      const secLeft = Math.max(1, Math.ceil((remMs * s.speed) / 1000));
+      setPhaseSecLeft(secLeft);
+
+      if (remMs <= 0) {
         const nextSegIdx = s.segIdx + 1;
         if (nextSegIdx < cb.segments.length) {
-          s.segIdx = nextSegIdx;
-          const seg = cb.segments[nextSegIdx];
-          s.segSecLeft = seg.duration;
-          setPhase(seg.phase);
-          setPhaseLabel(seg.label);
-          setPhaseSecLeft(seg.duration);
-          cb.playMetronomePhase(seg.phase);
+          enterSeg(nextSegIdx);
           return;
         }
 
-        // 完成 1 完整次
-        s.currentRep += 1;
-        setCurrentRep(s.currentRep);
+        const nextRep = s.currentRep + 1;
+        s.currentRep = nextRep;
+        setCurrentRep(nextRep);
 
-        if (s.currentRep >= cb.targetReps) {
+        if (nextRep >= cb.targetReps) {
           if (cb.perSide && s.side === 1) {
             s.status = 'switch-side';
-            s.switchLeft = 4;
+            s.phaseEndMs = now + SWITCH_SEC * 1000;
+            s.lastSpokenSec = SWITCH_SEC + 1;
             setStatus('switch-side');
-            setSwitchSecLeft(4);
+            setSwitchSecLeft(SWITCH_SEC);
             setPhase('idle');
-            setPhaseLabel('换另一侧准备');
+            setPhaseLabel('换另一侧');
             cb.playSwitchSide();
             return;
           }
-
-          // 本组全部完成
           cb.playRestDone();
           stop();
           cb.onSetComplete();
           return;
         }
 
-        // 进入下一次的第 1 个阶段
         cb.playRepTick?.();
-        const first = cb.segments[0];
-        s.segIdx = 0;
-        s.segSecLeft = first.duration;
-        setPhase(first.phase);
-        setPhaseLabel(first.label);
-        setPhaseSecLeft(first.duration);
-        cb.playMetronomePhase(first.phase);
+        enterSeg(0);
       }
-    }, tickMs);
+    };
 
-    return () => window.clearInterval(timer);
-  }, [status, speed, enterRunningFirstSeg, stop]);
+    tick();
+    const id = window.setInterval(tick, 100);
+    return () => window.clearInterval(id);
+  }, [status, enterSeg, stop]);
+
+  const visualPhase: 'idle' | 'start' | 'peak' =
+    status === 'running' ? (phase === 'pause' || phase === 'concentric' ? 'peak' : 'start') : status === 'prep' ? 'start' : 'idle';
 
   return {
     status,
@@ -295,6 +315,7 @@ export function useGuidedRepPacer({
     targetReps,
     side,
     phase,
+    visualPhase,
     phaseLabel,
     phaseSecLeft,
     prepSecLeft,

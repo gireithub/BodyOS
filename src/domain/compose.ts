@@ -158,3 +158,28 @@ export function getNextWeightStep(currentKg: number, stepsKg: number[]): number 
   const sorted = [...stepsKg].sort((a, b) => a - b);
   return sorted.find((s) => s > currentKg);
 }
+
+/**
+ * 统一的哑铃档位步进函数：
+ * - dir > 0：取严格大于 currentKg 的下一档（超出上限则停在上限）
+ * - dir < 0：取严格小于 currentKg 的上一档（超出上限时先回落至上限，低于下限则停在下限）
+ */
+export function stepDumbbellWeight(
+  currentKg: number | undefined,
+  stepsKg: number[],
+  dir: -1 | 1,
+): number {
+  const sorted =
+    stepsKg.length > 0 ? [...stepsKg].sort((a, b) => a - b) : [2.5, 5, 7.5, 10, 11];
+  if (currentKg === undefined || !Number.isFinite(currentKg)) {
+    return sorted[0];
+  }
+  if (dir > 0) {
+    const next = sorted.find((s) => s > currentKg);
+    return next ?? sorted[sorted.length - 1];
+  }
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    if (sorted[i] < currentKg) return sorted[i];
+  }
+  return sorted[0];
+}

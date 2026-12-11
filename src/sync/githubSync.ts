@@ -1,4 +1,7 @@
 import {
+  atomicMergeLogsMonth,
+  atomicMergePlans,
+  atomicMergeState,
   BodyOSDB,
   getLocalSetting,
   getOrCreateDeviceId,
@@ -19,7 +22,6 @@ import {
 } from './merge';
 import { migrateLogsMonth, migratePlans, migrateState } from './schemas';
 import { base64ToUtf8, canonicalizeJson, utf8ToBase64 } from './serialize';
-import type { LogsMonthFileV3, PlansFileV3, StateFileV3 } from '../types/models';
 
 export interface GitHubSyncConfig {
   owner: string;
@@ -35,6 +37,13 @@ export interface SyncRunResult {
   pulledPaths: string[];
   pushedPaths: string[];
   error?: string;
+}
+
+export interface ConnectionTestResult {
+  ok: boolean;
+  status: 'connected' | 'empty_repo' | 'auth_error' | 'repo_missing' | 'error';
+  message: string;
+  defaultBranch?: string;
 }
 
 interface GitHubDirItem {
@@ -88,13 +97,17 @@ function collectClockStrings(obj: unknown, out: string[] = []): string[] {
 }
 
 async function advanceObservedClock(database: BodyOSDB, payload: unknown): Promise<void> {
-  let maxSeen = await getLocalSetting<string>(database, 'maxSeenClock');
-  for (const iso of collectClockStrings(payload)) {
-    maxSeen = observeHlc(iso, maxSeen);
-  }
-  if (maxSeen) {
-    await setLocalSetting(database, 'maxSeenClock', maxSeen);
-  }
+  const clocks = collectClockStrings(payload);
+  if (clocks.length === 0) return;
+  await database.transaction('rw', database.localSettings, async () => {
+    let maxSeen = await getLocalSetting<string>(database, 'maxSeenClock');
+    for (const iso of clocks) {
+      maxSeen = observeHlc(iso, maxSeen);
+    }
+    if (maxSeen) {
+      await setLocalSetting(database, 'maxSeenClock', maxSeen);
+    }
+  });
 }
 
 export class GitHubSyncEngine {
@@ -107,6 +120,93 @@ export class GitHubSyncEngine {
   constructor(database: BodyOSDB, fetchImpl?: typeof fetch) {
     this.database = database;
     this.fetchImpl = fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
+  }
+
+  /**
+   * 统一互斥执行器：确保 syncNow / initializeRemoteRepo / forcePush / forcePull 永不并发竞态。
+   */
+  private async runExclusive(task: () => Promise<SyncRunResult>): Promise<SyncRunResult> {
+    if (this.activePromise) {
+      await this.activePromise.catch(() => undefined);
+    }
+    this.running = true;
+    const promise = task().finally(() => {
+      this.running = false;
+      this.activePromise = null;
+    });
+    this.activePromise = promise;
+    return promise;
+  }
+
+  /**
+   * 轻量连接测试（供设置页「测试连接并保存」一键校验）。
+   */
+  async testConnection(config: GitHubSyncConfig): Promise<ConnectionTestResult> {
+    const owner = config.owner.trim();
+    const repo = config.repo.trim();
+    const branch = config.branch.trim() || 'main';
+    const token = config.token.trim();
+
+    if (!owner || !repo || !token) {
+      return { ok: false, status: 'error', message: '请完整填写用户名、仓库名和 PAT' };
+    }
+
+    try {
+      const repoRes = await this.fetchJson(
+        `${API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
+        token,
+      );
+      if (repoRes.status === 401 || repoRes.status === 403) {
+        return {
+          ok: false,
+          status: 'auth_error',
+          message: 'PAT 无效、已过期或缺少该仓库 Contents 读写权限',
+        };
+      }
+      if (repoRes.status === 404) {
+        return {
+          ok: false,
+          status: 'repo_missing',
+          message: '未找到仓库或无访问权限，请确认用户名与私有仓名拼写',
+        };
+      }
+      if (!repoRes.ok) {
+        return { ok: false, status: 'error', message: `仓库检测失败（HTTP ${repoRes.status}）` };
+      }
+
+      const repoJson = (await repoRes.json()) as { default_branch?: string };
+      const contentsRes = await this.fetchJson(
+        `${API_BASE}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents?ref=${encodeURIComponent(branch)}`,
+        token,
+      );
+      if (contentsRes.status === 404) {
+        return {
+          ok: true,
+          status: 'empty_repo',
+          message: '连接成功！检测到仓库为空，可点击「一键初始化仓库」写入初始数据',
+          defaultBranch: repoJson.default_branch,
+        };
+      }
+      if (contentsRes.status === 200) {
+        return {
+          ok: true,
+          status: 'connected',
+          message: '连接测试通过，仓库读写正常',
+          defaultBranch: repoJson.default_branch,
+        };
+      }
+      return {
+        ok: false,
+        status: 'error',
+        message: `分支 ${branch} 探测失败（HTTP ${contentsRes.status}）`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        status: 'error',
+        message: err instanceof Error ? err.message : '网络不可达，请检查网络连接',
+      };
+    }
   }
 
   /**
@@ -129,8 +229,7 @@ export class GitHubSyncEngine {
       );
     }
 
-    this.running = true;
-    this.activePromise = (async () => {
+    return this.runExclusive(async () => {
       let lastResult: SyncRunResult = {
         ok: true,
         status: 'synced',
@@ -143,12 +242,7 @@ export class GitHubSyncEngine {
         if (!lastResult.ok) break;
       } while (this.pendingResync);
       return lastResult;
-    })().finally(() => {
-      this.running = false;
-      this.activePromise = null;
     });
-
-    return this.activePromise;
   }
 
   private async fetchJson(
@@ -175,8 +269,17 @@ export class GitHubSyncEngine {
     const baseContents = `${API_BASE}/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/contents`;
 
     try {
+      // 检查是否有此前拉取/校验失败的粘性错误文件：若有则跳过 ETag，强制全量探测以自愈
+      const existingSyncMetas = await this.database.syncFiles.toArray();
+      const hasRootStickyError = existingSyncMetas.some(
+        (m) => (m.path === 'state.json' || m.path === 'plans.json') && Boolean(m.lastError),
+      );
+      const hasLogsStickyError = existingSyncMetas.some(
+        (m) => m.path.startsWith('logs/') && Boolean(m.lastError),
+      );
+
       // 1. 探测根目录
-      const rootDirMeta = await this.database.syncDirs.get('');
+      const rootDirMeta = hasRootStickyError ? undefined : await this.database.syncDirs.get('');
       const rootRes = await this.fetchJson(
         `${baseContents}?ref=${encodeURIComponent(branch)}`,
         config.token,
@@ -194,7 +297,6 @@ export class GitHubSyncEngine {
       }
 
       if (rootRes.status === 404) {
-        // 区分「新建空仓」与「仓库/权限缺失」
         const repoRes = await this.fetchJson(
           `${API_BASE}/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}`,
           config.token,
@@ -238,7 +340,7 @@ export class GitHubSyncEngine {
       }
 
       // 2. 探测 logs/ 目录（404 视作尚无日志的正常空态）
-      const logsDirMeta = await this.database.syncDirs.get('logs');
+      const logsDirMeta = hasLogsStickyError ? undefined : await this.database.syncDirs.get('logs');
       const logsRes = await this.fetchJson(
         `${baseContents}/logs?ref=${encodeURIComponent(branch)}`,
         config.token,
@@ -273,12 +375,13 @@ export class GitHubSyncEngine {
         };
       }
 
-      // 3. 拉取 sha 变化的文件并 CRDT 合并
+      // 3. 拉取 sha 变化或带错误的文件并原子 CRDT 合并
       const remoteCanonicalByPath = new Map<string, string>();
+      const fileErrors: string[] = [];
 
       for (const [path, remoteSha] of remoteShas.entries()) {
         const localMeta = await this.database.syncFiles.get(path);
-        if (localMeta?.sha === remoteSha) continue;
+        if (localMeta?.sha === remoteSha && !localMeta.lastError) continue;
 
         const pullRes = await this.pullAndMergeFile(config, path);
         if (pullRes.authError) {
@@ -295,6 +398,8 @@ export class GitHubSyncEngine {
           if (pullRes.remoteCanonical) {
             remoteCanonicalByPath.set(path, pullRes.remoteCanonical);
           }
+        } else if (pullRes.error) {
+          fileErrors.push(pullRes.error);
         }
       }
 
@@ -305,7 +410,6 @@ export class GitHubSyncEngine {
         .map((m) => m.path)
         .sort();
 
-      // 若远端缺少 state.json 或 plans.json，也纳入推送
       if (rootRes.status === 200) {
         for (const required of ['state.json', 'plans.json']) {
           if (!remoteShas.has(required) && !dirtyPaths.includes(required)) {
@@ -332,7 +436,19 @@ export class GitHubSyncEngine {
         }
         if (pushRes.pushed) {
           pushedPaths.push(path);
+        } else if (pushRes.error) {
+          fileErrors.push(pushRes.error);
         }
+      }
+
+      if (fileErrors.length > 0) {
+        return {
+          ok: false,
+          status: 'error',
+          pulledPaths,
+          pushedPaths,
+          error: fileErrors.join('；'),
+        };
       }
 
       return { ok: true, status: 'synced', pulledPaths, pushedPaths };
@@ -364,6 +480,7 @@ export class GitHubSyncEngine {
   private async pullAndMergeFile(
     config: GitHubSyncConfig,
     path: string,
+    overwriteLocal = false,
   ): Promise<{ ok: boolean; authError?: boolean; error?: string; remoteCanonical?: string }> {
     const branch = config.branch || 'main';
     const url = `${API_BASE}/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/contents/${path}?ref=${encodeURIComponent(branch)}`;
@@ -378,45 +495,76 @@ export class GitHubSyncEngine {
 
     const body = (await res.json()) as GitHubFileResponse;
     const rawText = base64ToUtf8(body.content);
+    const syncedAt = new Date().toISOString();
 
     try {
       const parsed = JSON.parse(rawText) as unknown;
-      let mergedCanonical: string;
       let remoteCanonical: string;
 
       if (path === 'state.json') {
         const remote = migrateState(parsed);
         remoteCanonical = canonicalizeJson(remote);
         await advanceObservedClock(this.database, remote);
-        const local = await loadStateFile(this.database);
-        const merged: StateFileV3 = mergeStateFiles(local, remote);
-        await replaceStateFromMerged(this.database, merged);
-        mergedCanonical = canonicalizeJson(merged);
+        if (overwriteLocal) {
+          await replaceStateFromMerged(this.database, remote);
+          await this.database.syncFiles.put({
+            path,
+            sha: body.sha,
+            dirty: false,
+            localRevision: 0,
+            syncedRevision: 0,
+            lastSyncedAt: syncedAt,
+            lastError: undefined,
+          });
+        } else {
+          await atomicMergeState(this.database, remote, mergeStateFiles, {
+            sha: body.sha,
+            syncedAt,
+          });
+        }
       } else if (path === 'plans.json') {
         const remote = migratePlans(parsed);
         remoteCanonical = canonicalizeJson(remote);
         await advanceObservedClock(this.database, remote);
-        const local = await loadPlansFile(this.database);
-        const merged: PlansFileV3 = mergePlansFiles(local, remote);
-        await replacePlansFromMerged(this.database, merged);
-        mergedCanonical = canonicalizeJson(merged);
+        if (overwriteLocal) {
+          await replacePlansFromMerged(this.database, remote);
+          await this.database.syncFiles.put({
+            path,
+            sha: body.sha,
+            dirty: false,
+            localRevision: 0,
+            syncedRevision: 0,
+            lastSyncedAt: syncedAt,
+            lastError: undefined,
+          });
+        } else {
+          await atomicMergePlans(this.database, remote, mergePlansFiles, {
+            sha: body.sha,
+            syncedAt,
+          });
+        }
       } else {
         const remote = migrateLogsMonth(parsed);
         remoteCanonical = canonicalizeJson(remote);
         await advanceObservedClock(this.database, remote);
-        const local = await loadLogsMonthFile(this.database, remote.month);
-        const merged: LogsMonthFileV3 = mergeLogsMonthFiles(local, remote);
-        await replaceLogsMonthFromMerged(this.database, merged);
-        mergedCanonical = canonicalizeJson(merged);
+        if (overwriteLocal) {
+          await replaceLogsMonthFromMerged(this.database, remote);
+          await this.database.syncFiles.put({
+            path,
+            sha: body.sha,
+            dirty: false,
+            localRevision: 0,
+            syncedRevision: 0,
+            lastSyncedAt: syncedAt,
+            lastError: undefined,
+          });
+        } else {
+          await atomicMergeLogsMonth(this.database, remote, mergeLogsMonthFiles, {
+            sha: body.sha,
+            syncedAt,
+          });
+        }
       }
-
-      const identicalToRemote = mergedCanonical === remoteCanonical;
-      await this.database.syncFiles.put({
-        path,
-        sha: body.sha,
-        dirty: !identicalToRemote,
-        lastSyncedAt: new Date().toISOString(),
-      });
 
       return { ok: true, remoteCanonical };
     } catch (err) {
@@ -444,17 +592,26 @@ export class GitHubSyncEngine {
     let remoteCanonical = knownRemoteCanonical;
 
     for (let attempt = 1; attempt <= MAX_409_RETRIES; attempt++) {
+      // 在快照读取前先锁定当前 localRevision，防 PUT 期间产生的新编辑被误清 dirty
+      const localMetaBefore = await this.database.syncFiles.get(path);
+      const startRevision = localMetaBefore?.localRevision ?? 0;
       const localCanonical = await this.readLocalCanonical(path);
-      const localMeta = await this.database.syncFiles.get(path);
 
-      // 若与远端规范化字节完全一致，跳过空提交
       if (remoteCanonical && localCanonical === remoteCanonical) {
-        await this.database.syncFiles.put({
-          ...localMeta,
-          path,
-          dirty: false,
-          lastSyncedAt: new Date().toISOString(),
-          lastError: undefined,
+        await this.database.transaction('rw', this.database.syncFiles, async () => {
+          const latest = await this.database.syncFiles.get(path);
+          const latestRev = latest?.localRevision ?? 0;
+          const stillClean = latestRev === startRevision;
+          await this.database.syncFiles.put({
+            ...latest,
+            path,
+            dirty: !stillClean,
+            localRevision: latestRev,
+            syncedRevision: stillClean ? startRevision : latest?.syncedRevision,
+            lastSyncedAt: new Date().toISOString(),
+            lastError: undefined,
+          });
+          if (!stillClean) this.pendingResync = true;
         });
         return { pushed: false };
       }
@@ -466,18 +623,30 @@ export class GitHubSyncEngine {
           message: `sync(${path}): ${deviceId} · ${formatCommitTime()}`,
           content: utf8ToBase64(localCanonical),
           branch,
-          ...(localMeta?.sha ? { sha: localMeta.sha } : {}),
+          ...(localMetaBefore?.sha ? { sha: localMetaBefore.sha } : {}),
         }),
       });
 
       if (putRes.status === 200 || putRes.status === 201) {
         const resBody = (await putRes.json()) as { content?: { sha?: string } };
-        await this.database.syncFiles.put({
-          path,
-          sha: resBody.content?.sha ?? localMeta?.sha,
-          dirty: false,
-          lastSyncedAt: new Date().toISOString(),
-          lastError: undefined,
+        const newSha = resBody.content?.sha ?? localMetaBefore?.sha;
+        await this.database.transaction('rw', this.database.syncFiles, async () => {
+          const latest = await this.database.syncFiles.get(path);
+          const latestRev = latest?.localRevision ?? 0;
+          const hadInFlightEdit = latestRev > startRevision;
+          await this.database.syncFiles.put({
+            ...latest,
+            path,
+            sha: newSha,
+            dirty: hadInFlightEdit,
+            localRevision: latestRev,
+            syncedRevision: startRevision,
+            lastSyncedAt: new Date().toISOString(),
+            lastError: undefined,
+          });
+          if (hadInFlightEdit) {
+            this.pendingResync = true;
+          }
         });
         return { pushed: true };
       }
@@ -487,78 +656,227 @@ export class GitHubSyncEngine {
       }
 
       if (putRes.status === 409) {
-        // 拉取最新版本合并后重试（<= 3 次）
         const pull = await this.pullAndMergeFile(config, path);
         if (pull.authError) {
           return { pushed: false, authError: true, error: pull.error };
+        }
+        if (!pull.ok) {
+          return { pushed: false, error: pull.error };
         }
         remoteCanonical = pull.remoteCanonical;
         continue;
       }
 
       const errMsg = `推送 ${path} 失败（HTTP ${putRes.status}）`;
-      await this.database.syncFiles.put({
-        ...localMeta,
-        path,
-        dirty: true,
-        lastError: errMsg,
+      await this.database.transaction('rw', this.database.syncFiles, async () => {
+        const latest = await this.database.syncFiles.get(path);
+        await this.database.syncFiles.put({
+          ...latest,
+          path,
+          dirty: true,
+          lastError: errMsg,
+        });
       });
       return { pushed: false, error: errMsg };
     }
 
-    const existing = await this.database.syncFiles.get(path);
-    await this.database.syncFiles.put({
-      ...existing,
-      path,
-      dirty: true,
-      lastError: `推送 ${path} 多次 409 冲突，保留待下次重试`,
+    await this.database.transaction('rw', this.database.syncFiles, async () => {
+      const latest = await this.database.syncFiles.get(path);
+      await this.database.syncFiles.put({
+        ...latest,
+        path,
+        dirty: true,
+        lastError: `推送 ${path} 多次 409 冲突，保留待下次重试`,
+      });
     });
     return { pushed: false, error: '409 冲突重试耗尽' };
   }
 
   /**
-   * 首次初始化新建空仓库：按顺序创建 state.json、plans.json 以及已有月度日志。
+   * 首次初始化新建空仓库（纳入 Single-Flight 互斥锁，防与 syncNow 竞态）。
    */
   async initializeRemoteRepo(config: GitHubSyncConfig): Promise<SyncRunResult> {
-    const months = await listLocalLogMonths(this.database);
-    const paths = ['state.json', 'plans.json', ...months.map((m) => `logs/${m}.json`)];
-    const pushedPaths: string[] = [];
+    return this.runExclusive(async () => {
+      const months = await listLocalLogMonths(this.database);
+      const paths = ['state.json', 'plans.json', ...months.map((m) => `logs/${m}.json`)];
+      const pushedPaths: string[] = [];
 
-    try {
-      for (const path of paths) {
-        const existing = await this.database.syncFiles.get(path);
-        await this.database.syncFiles.put({ ...existing, path, dirty: true });
-        const res = await this.pushFileWithRetry(config, path);
-        if (res.authError) {
-          return {
-            ok: false,
-            status: 'auth_error',
-            pulledPaths: [],
-            pushedPaths,
-            error: res.error,
-          };
+      try {
+        for (const path of paths) {
+          const existing = await this.database.syncFiles.get(path);
+          await this.database.syncFiles.put({
+            ...existing,
+            path,
+            dirty: true,
+            localRevision: (existing?.localRevision ?? 0) + 1,
+          });
+          const res = await this.pushFileWithRetry(config, path);
+          if (res.authError) {
+            return {
+              ok: false,
+              status: 'auth_error',
+              pulledPaths: [],
+              pushedPaths,
+              error: res.error,
+            };
+          }
+          if (res.error) {
+            return {
+              ok: false,
+              status: 'error',
+              pulledPaths: [],
+              pushedPaths,
+              error: res.error,
+            };
+          }
+          if (res.pushed) pushedPaths.push(path);
         }
-        if (res.error) {
-          return {
-            ok: false,
-            status: 'error',
-            pulledPaths: [],
-            pushedPaths,
-            error: res.error,
-          };
-        }
-        if (res.pushed) pushedPaths.push(path);
+
+        return { ok: true, status: 'synced', pulledPaths: [], pushedPaths };
+      } catch (err) {
+        return {
+          ok: false,
+          status: 'error',
+          pulledPaths: [],
+          pushedPaths,
+          error: err instanceof Error ? err.message : '初始化仓库失败',
+        };
       }
+    });
+  }
 
-      return { ok: true, status: 'synced', pulledPaths: [], pushedPaths };
-    } catch (err) {
-      return {
-        ok: false,
-        status: 'error',
-        pulledPaths: [],
-        pushedPaths,
-        error: err instanceof Error ? err.message : '初始化仓库失败',
-      };
-    }
+  /**
+   * 排障工具：强制推送本地所有文件覆盖远端（先探最新 sha 再推送）。
+   */
+  async forcePushAll(config: GitHubSyncConfig): Promise<SyncRunResult> {
+    return this.runExclusive(async () => {
+      const branch = config.branch || 'main';
+      const baseContents = `${API_BASE}/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/contents`;
+      const pushedPaths: string[] = [];
+
+      try {
+        const remoteShas = new Map<string, string>();
+        const rootRes = await this.fetchJson(
+          `${baseContents}?ref=${encodeURIComponent(branch)}`,
+          config.token,
+        );
+        if (rootRes.status === 401 || rootRes.status === 403) {
+          return { ok: false, status: 'auth_error', pulledPaths: [], pushedPaths, error: 'PAT 鉴权失败' };
+        }
+        if (rootRes.status === 200) {
+          for (const item of (await rootRes.json()) as GitHubDirItem[]) {
+            if (item.type === 'file') remoteShas.set(item.path, item.sha);
+          }
+        }
+        const logsRes = await this.fetchJson(
+          `${baseContents}/logs?ref=${encodeURIComponent(branch)}`,
+          config.token,
+        );
+        if (logsRes.status === 200) {
+          for (const item of (await logsRes.json()) as GitHubDirItem[]) {
+            if (item.type === 'file') remoteShas.set(item.path, item.sha);
+          }
+        }
+
+        const months = await listLocalLogMonths(this.database);
+        const paths = ['state.json', 'plans.json', ...months.map((m) => `logs/${m}.json`)];
+
+        for (const path of paths) {
+          const existing = await this.database.syncFiles.get(path);
+          await this.database.syncFiles.put({
+            ...existing,
+            path,
+            sha: remoteShas.get(path) ?? existing?.sha,
+            dirty: true,
+            localRevision: (existing?.localRevision ?? 0) + 1,
+          });
+          const res = await this.pushFileWithRetry(config, path);
+          if (res.authError) {
+            return { ok: false, status: 'auth_error', pulledPaths: [], pushedPaths, error: res.error };
+          }
+          if (res.error) {
+            return { ok: false, status: 'error', pulledPaths: [], pushedPaths, error: res.error };
+          }
+          if (res.pushed) pushedPaths.push(path);
+        }
+
+        return { ok: true, status: 'synced', pulledPaths: [], pushedPaths };
+      } catch (err) {
+        return {
+          ok: false,
+          status: 'error',
+          pulledPaths: [],
+          pushedPaths,
+          error: err instanceof Error ? err.message : '强制推送失败',
+        };
+      }
+    });
+  }
+
+  /**
+   * 排障工具：强制以远端为准全量拉取覆盖本地。
+   */
+  async forcePullAll(config: GitHubSyncConfig): Promise<SyncRunResult> {
+    return this.runExclusive(async () => {
+      const branch = config.branch || 'main';
+      const baseContents = `${API_BASE}/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/contents`;
+      const pulledPaths: string[] = [];
+
+      try {
+        await this.database.syncDirs.clear();
+        const remotePaths: string[] = [];
+
+        const rootRes = await this.fetchJson(
+          `${baseContents}?ref=${encodeURIComponent(branch)}`,
+          config.token,
+        );
+        if (rootRes.status === 401 || rootRes.status === 403) {
+          return { ok: false, status: 'auth_error', pulledPaths, pushedPaths: [], error: 'PAT 鉴权失败' };
+        }
+        if (rootRes.status === 404) {
+          return { ok: false, status: 'empty_repo', pulledPaths, pushedPaths: [], error: '远端仓库为空' };
+        }
+        if (rootRes.status === 200) {
+          for (const item of (await rootRes.json()) as GitHubDirItem[]) {
+            if (item.type === 'file' && (item.path === 'state.json' || item.path === 'plans.json')) {
+              remotePaths.push(item.path);
+            }
+          }
+        }
+
+        const logsRes = await this.fetchJson(
+          `${baseContents}/logs?ref=${encodeURIComponent(branch)}`,
+          config.token,
+        );
+        if (logsRes.status === 200) {
+          for (const item of (await logsRes.json()) as GitHubDirItem[]) {
+            if (item.type === 'file' && /^logs\/\d{4}-\d{2}\.json$/.test(item.path)) {
+              remotePaths.push(item.path);
+            }
+          }
+        }
+
+        for (const path of remotePaths) {
+          const pullRes = await this.pullAndMergeFile(config, path, true);
+          if (pullRes.authError) {
+            return { ok: false, status: 'auth_error', pulledPaths, pushedPaths: [], error: pullRes.error };
+          }
+          if (!pullRes.ok) {
+            return { ok: false, status: 'error', pulledPaths, pushedPaths: [], error: pullRes.error };
+          }
+          pulledPaths.push(path);
+        }
+
+        return { ok: true, status: 'synced', pulledPaths, pushedPaths: [] };
+      } catch (err) {
+        return {
+          ok: false,
+          status: 'error',
+          pulledPaths,
+          pushedPaths: [],
+          error: err instanceof Error ? err.message : '强制拉取失败',
+        };
+      }
+    });
   }
 }

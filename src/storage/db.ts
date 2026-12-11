@@ -1,20 +1,23 @@
 import Dexie, { type Table } from 'dexie';
 import { createDefaultPlans, createDefaultState, TEMPLATE_VERSION } from '../catalog/defaultPlans';
 import { generateDeviceId, isSeedUnit, nextHlc, toMonthKey } from '../sync/clock';
-import type {
-  ActiveSessionDraft,
-  CycleSettlement,
-  DailyCheckInLog,
-  LocalSettingRow,
-  LogsMonthFileV3,
-  PlansFileV3,
-  QueueEvent,
-  RehabLog,
-  StateFileV3,
-  SyncDirMeta,
-  SyncFileMeta,
-  Unit,
-  WorkoutLog,
+import { compareTemplateVersion } from '../sync/merge';
+import { canonicalizeJson } from '../sync/serialize';
+import {
+  CURRENT_SCHEMA_VERSION,
+  type ActiveSessionDraft,
+  type CycleSettlement,
+  type DailyCheckInLog,
+  type LocalSettingRow,
+  type LogsMonthFile,
+  type PlansFile,
+  type QueueEvent,
+  type RehabLog,
+  type StateFile,
+  type SyncDirMeta,
+  type SyncFileMeta,
+  type Unit,
+  type WorkoutLog,
 } from '../types/models';
 
 export interface UnitRow {
@@ -55,7 +58,7 @@ export class BodyOSDB extends Dexie {
   localSettings!: Table<LocalSettingRow, string>;
   activeSessions!: Table<ActiveSessionDraft, string>;
 
-  constructor(name = 'BodyOSDB') {
+  constructor(name = 'BodyOSDB_v4') {
     super(name);
     this.version(1).stores({
       workouts: 'id, date, month, updatedAt',
@@ -75,7 +78,7 @@ export class BodyOSDB extends Dexie {
 
 export const db = new BodyOSDB();
 
-export function flattenStateToUnits(state: StateFileV3): UnitRow[] {
+export function flattenStateToUnits(state: StateFile): UnitRow[] {
   const rows: UnitRow[] = [
     { key: 'profile', value: state.profile as unknown as Unit & Record<string, unknown> },
     { key: 'equipment', value: state.equipment as unknown as Unit & Record<string, unknown> },
@@ -102,7 +105,7 @@ export function flattenStateToUnits(state: StateFileV3): UnitRow[] {
   return rows;
 }
 
-export function flattenPlansToUnits(plans: PlansFileV3): UnitRow[] {
+export function flattenPlansToUnits(plans: PlansFile): UnitRow[] {
   const rows: UnitRow[] = [
     { key: 'cycle', value: plans.cycle as unknown as Unit & Record<string, unknown> },
     { key: 'tierRules', value: plans.tierRules as unknown as Unit & Record<string, unknown> },
@@ -159,6 +162,56 @@ export async function getOrCreateDeviceId(database: BodyOSDB = db): Promise<stri
 }
 
 /**
+ * 必须在已包含 localSettings 的 Dexie rw 事务内调用，保证并发写入时 HLC 严格单调递增。
+ */
+async function stampNextClockInTx(
+  database: BodyOSDB,
+  nowMs?: number,
+): Promise<{ updatedAt: string; updatedBy: string }> {
+  const [deviceRow, maxSeenRow] = await Promise.all([
+    database.localSettings.get('deviceId'),
+    database.localSettings.get('maxSeenClock'),
+  ]);
+  let deviceId = deviceRow?.value as string | undefined;
+  if (!deviceId) {
+    deviceId = generateDeviceId();
+    await database.localSettings.put({ key: 'deviceId', value: deviceId });
+  }
+  const maxSeen = maxSeenRow?.value as string | undefined;
+  const updatedAt = nextHlc(nowMs, maxSeen);
+  await database.localSettings.put({ key: 'maxSeenClock', value: updatedAt });
+  return { updatedAt, updatedBy: deviceId };
+}
+
+export async function stampNextClock(
+  database: BodyOSDB = db,
+  nowMs?: number,
+): Promise<{ updatedAt: string; updatedBy: string }> {
+  return database.transaction('rw', database.localSettings, async () =>
+    stampNextClockInTx(database, nowMs),
+  );
+}
+
+/**
+ * 标记文件为 dirty 并原子递增 localRevision，用于防止 PUT in-flight 期间的新编辑被误清 dirty。
+ */
+export async function markSyncFileDirty(
+  database: BodyOSDB,
+  path: string,
+): Promise<SyncFileMeta> {
+  const existing = await database.syncFiles.get(path);
+  const nextRev = (existing?.localRevision ?? 0) + 1;
+  const nextMeta: SyncFileMeta = {
+    ...existing,
+    path,
+    dirty: true,
+    localRevision: nextRev,
+  };
+  await database.syncFiles.put(nextMeta);
+  return nextMeta;
+}
+
+/**
  * 首次初始化：写入零纪元种子单元（1970-01-01T00:00:00.000Z / seed），
  * 绝不推进 maxSeenClock，也绝不标记 syncFiles dirty，防止新设备绑定时覆盖云端数据。
  */
@@ -202,18 +255,17 @@ export async function ensureSeeded(database: BodyOSDB = db): Promise<void> {
       await database.planUnits.bulkPut(toRefresh);
     }
     const storedVersion = await getLocalSetting<string>(database, 'templateVersion');
-    if (!storedVersion || storedVersion < TEMPLATE_VERSION) {
+    if (!storedVersion || compareTemplateVersion(storedVersion, TEMPLATE_VERSION) < 0) {
       await setLocalSetting(database, 'templateVersion', TEMPLATE_VERSION);
     }
   }
 }
 
-export async function loadStateFile(database: BodyOSDB = db): Promise<StateFileV3> {
-  const rows = await database.stateUnits.toArray();
+function hydrateStateFromRows(rows: UnitRow[]): StateFile {
   const base = createDefaultState();
-  const exerciseResistance: StateFileV3['exerciseResistance'] = { ...base.exerciseResistance };
-  const rehabStates: StateFileV3['rehabStates'] = { ...base.rehabStates };
-  const exerciseVideos: NonNullable<StateFileV3['exerciseVideos']> = {
+  const exerciseResistance: StateFile['exerciseResistance'] = { ...base.exerciseResistance };
+  const rehabStates: StateFile['rehabStates'] = { ...base.rehabStates };
+  const exerciseVideos: NonNullable<StateFile['exerciseVideos']> = {
     ...(base.exerciseVideos ?? {}),
   };
   let profile = base.profile;
@@ -222,27 +274,27 @@ export async function loadStateFile(database: BodyOSDB = db): Promise<StateFileV
 
   for (const row of rows) {
     if (row.key === 'profile') {
-      profile = row.value as unknown as StateFileV3['profile'];
+      profile = row.value as unknown as StateFile['profile'];
     } else if (row.key === 'equipment') {
-      equipment = row.value as unknown as StateFileV3['equipment'];
+      equipment = row.value as unknown as StateFile['equipment'];
     } else if (row.key === 'syncedPrefs') {
-      syncedPrefs = row.value as unknown as StateFileV3['syncedPrefs'];
+      syncedPrefs = row.value as unknown as StateFile['syncedPrefs'];
     } else if (row.key.startsWith('exerciseResistance:')) {
       const id = row.key.slice('exerciseResistance:'.length);
-      exerciseResistance[id] = row.value as unknown as StateFileV3['exerciseResistance'][string];
+      exerciseResistance[id] = row.value as unknown as StateFile['exerciseResistance'][string];
     } else if (row.key.startsWith('rehabStates:')) {
       const id = row.key.slice('rehabStates:'.length);
-      rehabStates[id] = row.value as unknown as StateFileV3['rehabStates'][string];
+      rehabStates[id] = row.value as unknown as StateFile['rehabStates'][string];
     } else if (row.key.startsWith('exerciseVideos:')) {
       const id = row.key.slice('exerciseVideos:'.length);
       exerciseVideos[id] = row.value as unknown as NonNullable<
-        StateFileV3['exerciseVideos']
+        StateFile['exerciseVideos']
       >[string];
     }
   }
 
   return {
-    schemaVersion: 3,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     profile,
     equipment,
     exerciseResistance,
@@ -252,41 +304,42 @@ export async function loadStateFile(database: BodyOSDB = db): Promise<StateFileV
   };
 }
 
-export async function loadPlansFile(database: BodyOSDB = db): Promise<PlansFileV3> {
-  const rows = await database.planUnits.toArray();
-  const base = createDefaultPlans();
-  const templateVersion =
-    (await getLocalSetting<string>(database, 'templateVersion')) ?? base.templateVersion;
+export async function loadStateFile(database: BodyOSDB = db): Promise<StateFile> {
+  const rows = await database.stateUnits.toArray();
+  return hydrateStateFromRows(rows);
+}
 
-  const sessions: PlansFileV3['sessions'] = {};
-  const flows: PlansFileV3['flows'] = {};
-  const rehabModules: PlansFileV3['rehabModules'] = {};
-  const customExercises: PlansFileV3['customExercises'] = {};
+function hydratePlansFromRows(rows: UnitRow[], templateVersion: string): PlansFile {
+  const base = createDefaultPlans();
+  const sessions: PlansFile['sessions'] = {};
+  const flows: PlansFile['flows'] = {};
+  const rehabModules: PlansFile['rehabModules'] = {};
+  const customExercises: PlansFile['customExercises'] = {};
   let cycle = base.cycle;
   let tierRules = base.tierRules;
 
   for (const row of rows) {
     if (row.key === 'cycle') {
-      cycle = row.value as unknown as PlansFileV3['cycle'];
+      cycle = row.value as unknown as PlansFile['cycle'];
     } else if (row.key === 'tierRules') {
-      tierRules = row.value as unknown as PlansFileV3['tierRules'];
+      tierRules = row.value as unknown as PlansFile['tierRules'];
     } else if (row.key.startsWith('sessions:')) {
       const id = row.key.slice('sessions:'.length);
-      sessions[id] = row.value as unknown as PlansFileV3['sessions'][string];
+      sessions[id] = row.value as unknown as PlansFile['sessions'][string];
     } else if (row.key.startsWith('flows:')) {
       const id = row.key.slice('flows:'.length);
-      flows[id] = row.value as unknown as PlansFileV3['flows'][string];
+      flows[id] = row.value as unknown as PlansFile['flows'][string];
     } else if (row.key.startsWith('rehabModules:')) {
       const id = row.key.slice('rehabModules:'.length);
-      rehabModules[id] = row.value as unknown as PlansFileV3['rehabModules'][string];
+      rehabModules[id] = row.value as unknown as PlansFile['rehabModules'][string];
     } else if (row.key.startsWith('customExercises:')) {
       const id = row.key.slice('customExercises:'.length);
-      customExercises[id] = row.value as unknown as PlansFileV3['customExercises'][string];
+      customExercises[id] = row.value as unknown as PlansFile['customExercises'][string];
     }
   }
 
   return {
-    schemaVersion: 3,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     templateVersion,
     cycle,
     sessions: Object.keys(sessions).length > 0 ? sessions : base.sessions,
@@ -297,29 +350,12 @@ export async function loadPlansFile(database: BodyOSDB = db): Promise<PlansFileV
   };
 }
 
-export async function stampNextClock(
-  database: BodyOSDB = db,
-  nowMs?: number,
-): Promise<{ updatedAt: string; updatedBy: string }> {
-  const [deviceId, maxSeen] = await Promise.all([
-    getOrCreateDeviceId(database),
-    getLocalSetting<string>(database, 'maxSeenClock'),
+export async function loadPlansFile(database: BodyOSDB = db): Promise<PlansFile> {
+  const [rows, storedVer] = await Promise.all([
+    database.planUnits.toArray(),
+    getLocalSetting<string>(database, 'templateVersion'),
   ]);
-  const updatedAt = nextHlc(nowMs, maxSeen);
-  await setLocalSetting(database, 'maxSeenClock', updatedAt);
-  return { updatedAt, updatedBy: deviceId };
-}
-
-export async function markSyncFileDirty(
-  database: BodyOSDB,
-  path: string,
-): Promise<void> {
-  const existing = await database.syncFiles.get(path);
-  await database.syncFiles.put({
-    ...existing,
-    path,
-    dirty: true,
-  });
+  return hydratePlansFromRows(rows, storedVer ?? TEMPLATE_VERSION);
 }
 
 export async function putStateUnit<T extends object>(
@@ -328,16 +364,22 @@ export async function putStateUnit<T extends object>(
   payload: T,
   nowMs?: number,
 ): Promise<T & Unit> {
-  const { updatedAt, updatedBy } = await stampNextClock(database, nowMs);
-  const unit: T & Unit = { ...payload, updatedAt, updatedBy };
-  await database.transaction('rw', database.stateUnits, database.syncFiles, async () => {
-    await database.stateUnits.put({
-      key,
-      value: unit as unknown as Unit & Record<string, unknown>,
-    });
-    await markSyncFileDirty(database, 'state.json');
-  });
-  return unit;
+  return database.transaction(
+    'rw',
+    database.localSettings,
+    database.stateUnits,
+    database.syncFiles,
+    async () => {
+      const { updatedAt, updatedBy } = await stampNextClockInTx(database, nowMs);
+      const unit: T & Unit = { ...payload, updatedAt, updatedBy };
+      await database.stateUnits.put({
+        key,
+        value: unit as unknown as Unit & Record<string, unknown>,
+      });
+      await markSyncFileDirty(database, 'state.json');
+      return unit;
+    },
+  );
 }
 
 export async function tombstoneStateUnit<T extends object>(
@@ -346,16 +388,22 @@ export async function tombstoneStateUnit<T extends object>(
   payload: T,
   nowMs?: number,
 ): Promise<T & Unit> {
-  const { updatedAt, updatedBy } = await stampNextClock(database, nowMs);
-  const unit: T & Unit = { ...payload, updatedAt, updatedBy, deletedAt: updatedAt };
-  await database.transaction('rw', database.stateUnits, database.syncFiles, async () => {
-    await database.stateUnits.put({
-      key,
-      value: unit as unknown as Unit & Record<string, unknown>,
-    });
-    await markSyncFileDirty(database, 'state.json');
-  });
-  return unit;
+  return database.transaction(
+    'rw',
+    database.localSettings,
+    database.stateUnits,
+    database.syncFiles,
+    async () => {
+      const { updatedAt, updatedBy } = await stampNextClockInTx(database, nowMs);
+      const unit: T & Unit = { ...payload, updatedAt, updatedBy, deletedAt: updatedAt };
+      await database.stateUnits.put({
+        key,
+        value: unit as unknown as Unit & Record<string, unknown>,
+      });
+      await markSyncFileDirty(database, 'state.json');
+      return unit;
+    },
+  );
 }
 
 export async function putPlanUnit<T extends object>(
@@ -364,16 +412,22 @@ export async function putPlanUnit<T extends object>(
   payload: T,
   nowMs?: number,
 ): Promise<T & Unit> {
-  const { updatedAt, updatedBy } = await stampNextClock(database, nowMs);
-  const unit: T & Unit = { ...payload, updatedAt, updatedBy };
-  await database.transaction('rw', database.planUnits, database.syncFiles, async () => {
-    await database.planUnits.put({
-      key,
-      value: unit as unknown as Unit & Record<string, unknown>,
-    });
-    await markSyncFileDirty(database, 'plans.json');
-  });
-  return unit;
+  return database.transaction(
+    'rw',
+    database.localSettings,
+    database.planUnits,
+    database.syncFiles,
+    async () => {
+      const { updatedAt, updatedBy } = await stampNextClockInTx(database, nowMs);
+      const unit: T & Unit = { ...payload, updatedAt, updatedBy };
+      await database.planUnits.put({
+        key,
+        value: unit as unknown as Unit & Record<string, unknown>,
+      });
+      await markSyncFileDirty(database, 'plans.json');
+      return unit;
+    },
+  );
 }
 
 export async function saveWorkoutLog(
@@ -381,14 +435,47 @@ export async function saveWorkoutLog(
   log: Omit<WorkoutLog, 'updatedAt' | 'updatedBy'>,
   nowMs?: number,
 ): Promise<StoredWorkout> {
-  const { updatedAt, updatedBy } = await stampNextClock(database, nowMs);
   const month = toMonthKey(log.date);
-  const record: StoredWorkout = { ...log, month, updatedAt, updatedBy };
-  await database.transaction('rw', database.workouts, database.syncFiles, async () => {
-    await database.workouts.put(record);
-    await markSyncFileDirty(database, `logs/${month}.json`);
-  });
-  return record;
+  return database.transaction(
+    'rw',
+    database.localSettings,
+    database.workouts,
+    database.syncFiles,
+    async () => {
+      const { updatedAt, updatedBy } = await stampNextClockInTx(database, nowMs);
+      const record: StoredWorkout = { ...log, month, updatedAt, updatedBy };
+      await database.workouts.put(record);
+      await markSyncFileDirty(database, `logs/${month}.json`);
+      return record;
+    },
+  );
+}
+
+export async function softDeleteWorkoutLog(
+  database: BodyOSDB,
+  id: string,
+  nowMs?: number,
+): Promise<StoredWorkout | null> {
+  return database.transaction(
+    'rw',
+    database.localSettings,
+    database.workouts,
+    database.syncFiles,
+    async () => {
+      const existing = await database.workouts.get(id);
+      if (!existing) return null;
+      const { updatedAt, updatedBy } = await stampNextClockInTx(database, nowMs);
+      const next: StoredWorkout = {
+        ...existing,
+        updatedAt,
+        updatedBy,
+        deletedAt: updatedAt,
+      };
+      await database.workouts.put(next);
+      await markSyncFileDirty(database, `logs/${existing.month}.json`);
+      return next;
+    },
+  );
 }
 
 export async function saveQueueEvent(
@@ -396,14 +483,20 @@ export async function saveQueueEvent(
   event: Omit<QueueEvent, 'updatedAt' | 'updatedBy'>,
   nowMs?: number,
 ): Promise<StoredQueueEvent> {
-  const { updatedAt, updatedBy } = await stampNextClock(database, nowMs);
   const month = toMonthKey(event.date);
-  const record: StoredQueueEvent = { ...event, month, updatedAt, updatedBy };
-  await database.transaction('rw', database.queueEvents, database.syncFiles, async () => {
-    await database.queueEvents.put(record);
-    await markSyncFileDirty(database, `logs/${month}.json`);
-  });
-  return record;
+  return database.transaction(
+    'rw',
+    database.localSettings,
+    database.queueEvents,
+    database.syncFiles,
+    async () => {
+      const { updatedAt, updatedBy } = await stampNextClockInTx(database, nowMs);
+      const record: StoredQueueEvent = { ...event, month, updatedAt, updatedBy };
+      await database.queueEvents.put(record);
+      await markSyncFileDirty(database, `logs/${month}.json`);
+      return record;
+    },
+  );
 }
 
 export async function saveCycleSettlement(
@@ -411,15 +504,21 @@ export async function saveCycleSettlement(
   settlement: Omit<CycleSettlement, 'id' | 'updatedAt' | 'updatedBy'>,
   nowMs?: number,
 ): Promise<StoredSettlement> {
-  const { updatedAt, updatedBy } = await stampNextClock(database, nowMs);
   const month = toMonthKey(settlement.date);
   const id = `settlement-cycle-${settlement.cycle}`;
-  const record: StoredSettlement = { ...settlement, id, month, updatedAt, updatedBy };
-  await database.transaction('rw', database.settlements, database.syncFiles, async () => {
-    await database.settlements.put(record);
-    await markSyncFileDirty(database, `logs/${month}.json`);
-  });
-  return record;
+  return database.transaction(
+    'rw',
+    database.localSettings,
+    database.settlements,
+    database.syncFiles,
+    async () => {
+      const { updatedAt, updatedBy } = await stampNextClockInTx(database, nowMs);
+      const record: StoredSettlement = { ...settlement, id, month, updatedAt, updatedBy };
+      await database.settlements.put(record);
+      await markSyncFileDirty(database, `logs/${month}.json`);
+      return record;
+    },
+  );
 }
 
 export async function saveRehabLog(
@@ -427,14 +526,20 @@ export async function saveRehabLog(
   log: Omit<RehabLog, 'updatedAt' | 'updatedBy'>,
   nowMs?: number,
 ): Promise<StoredRehabLog> {
-  const { updatedAt, updatedBy } = await stampNextClock(database, nowMs);
   const month = toMonthKey(log.date);
-  const record: StoredRehabLog = { ...log, month, updatedAt, updatedBy };
-  await database.transaction('rw', database.rehabLogs, database.syncFiles, async () => {
-    await database.rehabLogs.put(record);
-    await markSyncFileDirty(database, `logs/${month}.json`);
-  });
-  return record;
+  return database.transaction(
+    'rw',
+    database.localSettings,
+    database.rehabLogs,
+    database.syncFiles,
+    async () => {
+      const { updatedAt, updatedBy } = await stampNextClockInTx(database, nowMs);
+      const record: StoredRehabLog = { ...log, month, updatedAt, updatedBy };
+      await database.rehabLogs.put(record);
+      await markSyncFileDirty(database, `logs/${month}.json`);
+      return record;
+    },
+  );
 }
 
 export async function saveDailyCheckInSegment(
@@ -446,41 +551,45 @@ export async function saveDailyCheckInSegment(
     | Omit<NonNullable<DailyCheckInLog['evening']>, 'updatedAt' | 'updatedBy'>,
   nowMs?: number,
 ): Promise<StoredCheckIn> {
-  const { updatedAt, updatedBy } = await stampNextClock(database, nowMs);
   const id = `checkin-${date}`;
   const month = toMonthKey(date);
-  const existing = await database.checkIns.get(id);
-
-  const nextRecord: StoredCheckIn = {
-    id,
-    date,
-    month,
-    updatedAt,
-    updatedBy,
-    ...(existing?.morning ? { morning: existing.morning } : {}),
-    ...(existing?.evening ? { evening: existing.evening } : {}),
-    ...(segment === 'morning'
-      ? {
-          morning: {
-            ...(data as Omit<NonNullable<DailyCheckInLog['morning']>, 'updatedAt' | 'updatedBy'>),
-            updatedAt,
-            updatedBy,
-          },
-        }
-      : {
-          evening: {
-            ...(data as Omit<NonNullable<DailyCheckInLog['evening']>, 'updatedAt' | 'updatedBy'>),
-            updatedAt,
-            updatedBy,
-          },
-        }),
-  };
-
-  await database.transaction('rw', database.checkIns, database.syncFiles, async () => {
-    await database.checkIns.put(nextRecord);
-    await markSyncFileDirty(database, `logs/${month}.json`);
-  });
-  return nextRecord;
+  return database.transaction(
+    'rw',
+    database.localSettings,
+    database.checkIns,
+    database.syncFiles,
+    async () => {
+      const { updatedAt, updatedBy } = await stampNextClockInTx(database, nowMs);
+      const existing = await database.checkIns.get(id);
+      const nextRecord: StoredCheckIn = {
+        id,
+        date,
+        month,
+        updatedAt,
+        updatedBy,
+        ...(existing?.morning ? { morning: existing.morning } : {}),
+        ...(existing?.evening ? { evening: existing.evening } : {}),
+        ...(segment === 'morning'
+          ? {
+              morning: {
+                ...(data as Omit<NonNullable<DailyCheckInLog['morning']>, 'updatedAt' | 'updatedBy'>),
+                updatedAt,
+                updatedBy,
+              },
+            }
+          : {
+              evening: {
+                ...(data as Omit<NonNullable<DailyCheckInLog['evening']>, 'updatedAt' | 'updatedBy'>),
+                updatedAt,
+                updatedBy,
+              },
+            }),
+      };
+      await database.checkIns.put(nextRecord);
+      await markSyncFileDirty(database, `logs/${month}.json`);
+      return nextRecord;
+    },
+  );
 }
 
 export async function saveActiveSessionDraft(
@@ -518,7 +627,7 @@ export async function pruneExpiredDrafts(
 export async function loadLogsMonthFile(
   database: BodyOSDB,
   month: string,
-): Promise<LogsMonthFileV3> {
+): Promise<LogsMonthFile> {
   const [workouts, rehab, checkIns, queueEvents, settlements] = await Promise.all([
     database.workouts.where('month').equals(month).toArray(),
     database.rehabLogs.where('month').equals(month).toArray(),
@@ -531,7 +640,7 @@ export async function loadLogsMonthFile(
     arr.map(({ month: _m, ...rest }) => rest);
 
   return {
-    schemaVersion: 3,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     month,
     workouts: stripMonth(workouts),
     rehab: stripMonth(rehab),
@@ -558,7 +667,7 @@ export async function listLocalLogMonths(database: BodyOSDB): Promise<string[]> 
 
 export async function replaceStateFromMerged(
   database: BodyOSDB,
-  state: StateFileV3,
+  state: StateFile,
 ): Promise<void> {
   const rows = flattenStateToUnits(state);
   await database.transaction('rw', database.stateUnits, async () => {
@@ -569,19 +678,19 @@ export async function replaceStateFromMerged(
 
 export async function replacePlansFromMerged(
   database: BodyOSDB,
-  plans: PlansFileV3,
+  plans: PlansFile,
 ): Promise<void> {
   const rows = flattenPlansToUnits(plans);
   await database.transaction('rw', database.planUnits, database.localSettings, async () => {
     await database.planUnits.clear();
     await database.planUnits.bulkPut(rows);
-    await setLocalSetting(database, 'templateVersion', plans.templateVersion);
+    await database.localSettings.put({ key: 'templateVersion', value: plans.templateVersion });
   });
 }
 
 export async function replaceLogsMonthFromMerged(
   database: BodyOSDB,
-  file: LogsMonthFileV3,
+  file: LogsMonthFile,
 ): Promise<void> {
   const m = file.month;
   await database.transaction(
@@ -607,6 +716,205 @@ export async function replaceLogsMonthFromMerged(
   );
 }
 
+/**
+ * 原子 Pull-Merge-Commit（state.json）：在单个 Dexie rw 事务内读取最新本地状态、CRDT 合并并写回，
+ * 杜绝异步网络拉取期间并发本地写入被 clear+bulkPut 覆盖。
+ */
+export async function atomicMergeState(
+  database: BodyOSDB,
+  remote: StateFile,
+  mergeFn: (local: StateFile, remote: StateFile) => StateFile,
+  metaUpdate?: { sha?: string; syncedAt?: string },
+): Promise<{ merged: StateFile; identicalToRemote: boolean }> {
+  const remoteCanonical = canonicalizeJson(remote);
+  return database.transaction('rw', database.stateUnits, database.syncFiles, async () => {
+    const local = hydrateStateFromRows(await database.stateUnits.toArray());
+    const merged = mergeFn(local, remote);
+    const mergedCanonical = canonicalizeJson(merged);
+    const identicalToRemote = mergedCanonical === remoteCanonical;
+
+    await database.stateUnits.clear();
+    await database.stateUnits.bulkPut(flattenStateToUnits(merged));
+
+    if (metaUpdate) {
+      const prev = await database.syncFiles.get('state.json');
+      const rev = prev?.localRevision ?? 0;
+      await database.syncFiles.put({
+        ...prev,
+        path: 'state.json',
+        sha: metaUpdate.sha ?? prev?.sha,
+        dirty: !identicalToRemote,
+        localRevision: rev,
+        syncedRevision: identicalToRemote ? rev : prev?.syncedRevision,
+        lastSyncedAt: metaUpdate.syncedAt ?? new Date().toISOString(),
+        lastError: undefined,
+      });
+    }
+    return { merged, identicalToRemote };
+  });
+}
+
+export async function atomicMergePlans(
+  database: BodyOSDB,
+  remote: PlansFile,
+  mergeFn: (local: PlansFile, remote: PlansFile) => PlansFile,
+  metaUpdate?: { sha?: string; syncedAt?: string },
+): Promise<{ merged: PlansFile; identicalToRemote: boolean }> {
+  const remoteCanonical = canonicalizeJson(remote);
+  return database.transaction(
+    'rw',
+    database.planUnits,
+    database.localSettings,
+    database.syncFiles,
+    async () => {
+      const [rows, verRow] = await Promise.all([
+        database.planUnits.toArray(),
+        database.localSettings.get('templateVersion'),
+      ]);
+      const local = hydratePlansFromRows(rows, (verRow?.value as string) ?? TEMPLATE_VERSION);
+      const merged = mergeFn(local, remote);
+      const mergedCanonical = canonicalizeJson(merged);
+      const identicalToRemote = mergedCanonical === remoteCanonical;
+
+      await database.planUnits.clear();
+      await database.planUnits.bulkPut(flattenPlansToUnits(merged));
+      await database.localSettings.put({ key: 'templateVersion', value: merged.templateVersion });
+
+      if (metaUpdate) {
+        const prev = await database.syncFiles.get('plans.json');
+        const rev = prev?.localRevision ?? 0;
+        await database.syncFiles.put({
+          ...prev,
+          path: 'plans.json',
+          sha: metaUpdate.sha ?? prev?.sha,
+          dirty: !identicalToRemote,
+          localRevision: rev,
+          syncedRevision: identicalToRemote ? rev : prev?.syncedRevision,
+          lastSyncedAt: metaUpdate.syncedAt ?? new Date().toISOString(),
+          lastError: undefined,
+        });
+      }
+      return { merged, identicalToRemote };
+    },
+  );
+}
+
+export async function atomicMergeLogsMonth(
+  database: BodyOSDB,
+  remote: LogsMonthFile,
+  mergeFn: (local: LogsMonthFile, remote: LogsMonthFile) => LogsMonthFile,
+  metaUpdate?: { sha?: string; syncedAt?: string },
+): Promise<{ merged: LogsMonthFile; identicalToRemote: boolean }> {
+  const m = remote.month;
+  const path = `logs/${m}.json`;
+  const remoteCanonical = canonicalizeJson(remote);
+  return database.transaction(
+    'rw',
+    [
+      database.workouts,
+      database.rehabLogs,
+      database.checkIns,
+      database.queueEvents,
+      database.settlements,
+      database.syncFiles,
+    ],
+    async () => {
+      const local = await loadLogsMonthFile(database, m);
+      const merged = mergeFn(local, remote);
+      const mergedCanonical = canonicalizeJson(merged);
+      const identicalToRemote = mergedCanonical === remoteCanonical;
+
+      if (merged.workouts.length > 0) {
+        await database.workouts.bulkPut(merged.workouts.map((x) => ({ ...x, month: m })));
+      }
+      if (merged.rehab.length > 0) {
+        await database.rehabLogs.bulkPut(merged.rehab.map((x) => ({ ...x, month: m })));
+      }
+      if (merged.checkIns.length > 0) {
+        await database.checkIns.bulkPut(merged.checkIns.map((x) => ({ ...x, month: m })));
+      }
+      if (merged.queueEvents.length > 0) {
+        await database.queueEvents.bulkPut(merged.queueEvents.map((x) => ({ ...x, month: m })));
+      }
+      if (merged.settlements.length > 0) {
+        await database.settlements.bulkPut(merged.settlements.map((x) => ({ ...x, month: m })));
+      }
+
+      if (metaUpdate) {
+        const prev = await database.syncFiles.get(path);
+        const rev = prev?.localRevision ?? 0;
+        await database.syncFiles.put({
+          ...prev,
+          path,
+          sha: metaUpdate.sha ?? prev?.sha,
+          dirty: !identicalToRemote,
+          localRevision: rev,
+          syncedRevision: identicalToRemote ? rev : prev?.syncedRevision,
+          lastSyncedAt: metaUpdate.syncedAt ?? new Date().toISOString(),
+          lastError: undefined,
+        });
+      }
+      return { merged, identicalToRemote };
+    },
+  );
+}
+
+/**
+ * 清空本地数据并重新以干净 Schema v4 默认种子初始化（默认保留本机主题、声音偏好与可选 GitHub 绑定）。
+ */
+export async function resetAllLocalData(
+  database: BodyOSDB = db,
+  options?: { keepGithubConfig?: boolean },
+): Promise<void> {
+  const keepGithub = options?.keepGithubConfig ?? true;
+  const savedGithub = keepGithub ? await getLocalSetting(database, 'githubConfig') : undefined;
+  const savedTheme = await getLocalSetting(database, 'theme');
+  const savedSound = await getLocalSetting(database, 'soundEnabled');
+  const savedFlash = await getLocalSetting(database, 'visualFlashEnabled');
+  const savedBreath = await getLocalSetting(database, 'stretchBreathAudio');
+
+  await database.transaction(
+    'rw',
+    [
+      database.workouts,
+      database.rehabLogs,
+      database.checkIns,
+      database.queueEvents,
+      database.settlements,
+      database.stateUnits,
+      database.planUnits,
+      database.syncFiles,
+      database.syncDirs,
+      database.localSettings,
+      database.activeSessions,
+    ],
+    async () => {
+      await Promise.all([
+        database.workouts.clear(),
+        database.rehabLogs.clear(),
+        database.checkIns.clear(),
+        database.queueEvents.clear(),
+        database.settlements.clear(),
+        database.stateUnits.clear(),
+        database.planUnits.clear(),
+        database.syncFiles.clear(),
+        database.syncDirs.clear(),
+        database.localSettings.clear(),
+        database.activeSessions.clear(),
+      ]);
+    },
+  );
+
+  await ensureSeeded(database);
+  if (savedGithub !== undefined) await setLocalSetting(database, 'githubConfig', savedGithub);
+  if (savedTheme !== undefined) await setLocalSetting(database, 'theme', savedTheme);
+  if (savedSound !== undefined) await setLocalSetting(database, 'soundEnabled', savedSound);
+  if (savedFlash !== undefined) await setLocalSetting(database, 'visualFlashEnabled', savedFlash);
+  if (savedBreath !== undefined) await setLocalSetting(database, 'stretchBreathAudio', savedBreath);
+  await setLocalSetting(database, 'onboardingDone', true);
+}
+
+// ───────── 存储持久化与 Cache Storage 精确统计 ─────────
 export async function requestStoragePersistence(): Promise<{
   supported: boolean;
   persisted: boolean;
@@ -621,21 +929,6 @@ export async function requestStoragePersistence(): Promise<{
     return { supported: true, persisted: granted };
   } catch {
     return { supported: true, persisted: false };
-  }
-}
-
-export async function getStorageEstimate(): Promise<{
-  usageBytes?: number;
-  quotaBytes?: number;
-}> {
-  if (typeof navigator === 'undefined' || !navigator.storage?.estimate) {
-    return {};
-  }
-  try {
-    const est = await navigator.storage.estimate();
-    return { usageBytes: est.usage, quotaBytes: est.quota };
-  } catch {
-    return {};
   }
 }
 
@@ -687,10 +980,6 @@ function resolveCacheStorage(cacheStorage?: CacheStorage): CacheStorage | undefi
   return undefined;
 }
 
-/**
- * 直接遍历 Cache Storage 精确统计「动作图库缓存」与「应用核心离线壳」占用，
- * 不依赖 navigator.storage.estimate()，避免 iOS WebKit SQLite WAL/配额对齐导致的统计漂移。
- */
 export async function getOfflineCacheBreakdown(
   cacheStorage?: CacheStorage,
 ): Promise<OfflineCacheBreakdown> {
@@ -727,10 +1016,6 @@ export async function getOfflineCacheBreakdown(
   }
 }
 
-/**
- * 仅清理动作图库缓存（包含按需缓存桶及旧版预缓存中残留的 /exercises/*.jpg），
- * 严禁触碰 IndexedDB 个人数据，也不注销 Service Worker 或重载页面。
- */
 export async function clearExerciseImageCache(
   cacheStorage?: CacheStorage,
 ): Promise<{ deletedEntries: number }> {
@@ -763,28 +1048,6 @@ export async function clearExerciseImageCache(
   return { deletedEntries };
 }
 
-export async function getOfflineCacheEntryCount(): Promise<number | undefined> {
-  if (typeof window === 'undefined' || !('caches' in window)) {
-    return undefined;
-  }
-  try {
-    const names = await window.caches.keys();
-    let total = 0;
-    for (const name of names) {
-      const cache = await window.caches.open(name);
-      const keys = await cache.keys();
-      total += keys.length;
-    }
-    return total;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * 清理 PWA 离线资源缓存（Cache Storage）并注销 Service Worker，
- * 严禁触碰 IndexedDB 中的训练/康复/同步配置数据。
- */
 export async function clearOfflineResourceCaches(): Promise<number> {
   let deletedBuckets = 0;
   if (typeof window !== 'undefined' && 'caches' in window) {
@@ -799,7 +1062,7 @@ export async function clearOfflineResourceCaches(): Promise<number> {
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     try {
       const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map((reg) => reg.unregister()));
+      await Promise.all(regs.map((r) => r.unregister()));
     } catch {
       // ignore sw unregister errors
     }

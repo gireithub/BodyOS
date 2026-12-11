@@ -120,7 +120,7 @@ describe('planEditor domain helpers', () => {
     );
     expect(stampedFlowDel.flows['warmup-custom'].deletedAt).toBe('2026-12-09T18:31:00.000Z');
 
-    // 2. Custom exercise reference guard + pose/media preservation
+    // 2. Custom exercise reference guard + media preservation
     plans = upsertCustomExerciseInPlans(plans, {
       id: 'custom-arnold',
       name: '阿诺德推举',
@@ -132,10 +132,10 @@ describe('planEditor domain helpers', () => {
       maxTier: 3,
       cues: ['核心收紧', '旋转推起', '慢放控制'],
       targetTags: ['肩前束', '肩中束'],
-      pose: {
-        mode: 'foot-closeup',
-        closeupKind: 'short-foot',
-        highlight: ['arch'],
+      media: {
+        src: 'exercises/anatomy/kneeling-db-ohp.jpg',
+        layout: 'two-panel',
+        source: 'anatomy-illustrated',
       },
       tierOverrides: {
         2: {
@@ -167,7 +167,7 @@ describe('planEditor domain helpers', () => {
         },
       },
     });
-    expect(plans.customExercises['custom-arnold'].pose).toBeDefined();
+    expect(plans.customExercises['custom-arnold'].media).toBeDefined();
     expect(plans.customExercises['custom-arnold'].tierOverrides?.[2]?.media).toBeDefined();
 
     // Attach to D1 -> deletion must be blocked

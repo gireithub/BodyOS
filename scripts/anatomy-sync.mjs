@@ -7,7 +7,7 @@
  * 2. 使用 macOS 内置 sips 校验分辨率（>=640x360）与 16:9 比例（1.55~1.95），压缩为 960px 宽轻量 JPEG；
  * 3. 输出至 public/exercises/anatomy/<key>.jpg，并将已导入原图移至 assets/anatomy-inbox/_imported/；
  * 4. 根据磁盘实有文件 + ANATOMY_REUSE_MAP 自动重写 src/catalog/media.ts（零手改、零死链）；
- * 5. 自动刷新 docs/ANATOMY_PROMPTS.md（含进度统计与全部 77 条可复制 Prompt）和本地审图画廊 scripts/anatomy-review.html。
+ * 5. 自动刷新 docs/ANATOMY_PROMPTS.md（含进度统计与全部可复制 Prompt）和本地审图画廊 scripts/anatomy-review.html。
  */
 
 import { execFileSync } from 'node:child_process';
@@ -241,7 +241,7 @@ function anatomy(
 
 /**
  * 定制暗黑扁平矢量解剖分步图解映射（exercises/anatomy/*.jpg）。
- * 尚未入库的动作自动回退至精准矢量 PoseFigure，保证零破图。
+ * 尚未入库的动作自动回退至极简占位图标与动作口诀，保证零破图。
  */
 export const EXERCISE_MEDIA: Record<string, ExerciseMedia> = {
 ${baseLines.join('\n')}
@@ -268,7 +268,7 @@ function generatePromptsMarkdown(presentKeys) {
     '',
     '> 本文件由 `npm run anatomy:sync` 根据 [anatomy-specs.mjs](../scripts/anatomy-specs.mjs) 自动生成。',
     '',
-    `当前进度：**${presentKeys.size} / ${totalUnique}** 张独立图已入库（覆盖 **${coveredSlots} / ${totalSlots}** 个动作位，含 5 项精确动作复用）。`,
+    `当前进度：**${presentKeys.size} / ${totalUnique}** 张独立图已入库（覆盖 **${coveredSlots} / ${totalSlots}** 个动作位，含 ${reuseEntries.length} 项精确动作复用）。`,
     '',
     '## 一、Antigravity 一键续跑指令（直接复制发送）',
     '',
@@ -360,7 +360,7 @@ function generatePromptsMarkdown(presentKeys) {
   lines.push(
     '---',
     '',
-    '## 五、5 项精确复用映射（自动同步，无需单独生图）',
+    `## 五、${reuseEntries.length} 项精确复用映射（自动同步，无需单独生图）`,
     '',
     '| 动作位 | 复用目标图 | 当前状态 | 复用原因 |',
     '| :--- | :--- | :---: | :--- |',

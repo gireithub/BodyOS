@@ -2,7 +2,7 @@
 
 > 本文件由 `npm run anatomy:sync` 根据 [anatomy-specs.mjs](../scripts/anatomy-specs.mjs) 自动生成。
 
-当前进度：**21 / 77** 张独立图已入库（覆盖 **25 / 82** 个动作位，含 5 项精确动作复用）。
+当前进度：**77 / 77** 张独立图已入库（覆盖 **82 / 82** 个动作位，含 5 项精确动作复用）。
 
 ## 一、Antigravity 一键续跑指令（直接复制发送）
 
@@ -59,10 +59,10 @@ STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #0909
 
 | 批次 | 已入库 / 总独立图 | 说明 |
 | :--- | :---: | :--- |
-| Batch 1 · 主训力量与 L4 变式 | **21 / 28** | 28 双格 · 0 单格特写 |
-| Batch 2 · 脚踝康复、护腰核心与开车急救 | **0 / 21** | 15 双格 · 6 单格特写 |
-| Batch 3 · 动态热身 | **0 / 14** | 14 双格 · 0 单格特写 |
-| Batch 4 · 静态拉伸 | **0 / 14** | 2 双格 · 12 单格特写 |
+| Batch 1 · 主训力量与 L4 变式 | **28 / 28** | 28 双格 · 0 单格特写 |
+| Batch 2 · 脚踝康复、护腰核心与开车急救 | **21 / 21** | 15 双格 · 6 单格特写 |
+| Batch 3 · 动态热身 | **14 / 14** | 14 双格 · 0 单格特写 |
+| Batch 4 · 静态拉伸 | **14 / 14** | 2 双格 · 12 单格特写 |
 
 ---
 
@@ -706,7 +706,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `floor-db-skullcrusher.jpg` · 地板仰卧哑铃臂屈伸
+### ✅ 已入库 `floor-db-skullcrusher.jpg` · 地板仰卧哑铃臂屈伸
 
 - **动作 ID**：`floor-db-skullcrusher` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/floor-db-skullcrusher.png`（或 `.jpg`）
@@ -736,7 +736,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `decline-deficit-pushup--L4.jpg` · 伪俄挺下斜深度俯卧撑（L4）
+### ✅ 已入库 `decline-deficit-pushup--L4.jpg` · 伪俄挺下斜深度俯卧撑（L4）
 
 - **动作 ID**：`decline-deficit-pushup`（L4 进阶变式） ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/decline-deficit-pushup--L4.png`（或 `.jpg`）
@@ -766,7 +766,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `kneeling-db-ohp--L4.jpg` · 单臂严格跪姿推举（L4）
+### ✅ 已入库 `kneeling-db-ohp--L4.jpg` · 单臂严格跪姿推举（L4）
 
 - **动作 ID**：`kneeling-db-ohp`（L4 进阶变式） ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/kneeling-db-ohp--L4.png`（或 `.jpg`）
@@ -797,7 +797,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `bulgarian-split-squat--L4.jpg` · 赤字保加利亚分腿蹲（L4）
+### ✅ 已入库 `bulgarian-split-squat--L4.jpg` · 赤字保加利亚分腿蹲（L4）
 
 - **动作 ID**：`bulgarian-split-squat`（L4 进阶变式） ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/bulgarian-split-squat--L4.png`（或 `.jpg`）
@@ -828,7 +828,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `b-stance-rdl--L4.jpg` · 悬空单腿哑铃硬拉（L4）
+### ✅ 已入库 `b-stance-rdl--L4.jpg` · 悬空单腿哑铃硬拉（L4）
 
 - **动作 ID**：`b-stance-rdl`（L4 进阶变式） ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/b-stance-rdl--L4.png`（或 `.jpg`）
@@ -859,7 +859,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `bar-deficit-pushup--L4.jpg` · 伪俄挺支架深度俯卧撑（L4）
+### ✅ 已入库 `bar-deficit-pushup--L4.jpg` · 伪俄挺支架深度俯卧撑（L4）
 
 - **动作 ID**：`bar-deficit-pushup`（L4 进阶变式） ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/bar-deficit-pushup--L4.png`（或 `.jpg`）
@@ -889,7 +889,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `db-reverse-lunge--L4.jpg` · 前脚垫高赤字后撤箭步蹲（L4）
+### ✅ 已入库 `db-reverse-lunge--L4.jpg` · 前脚垫高赤字后撤箭步蹲（L4）
 
 - **动作 ID**：`db-reverse-lunge`（L4 进阶变式） ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/db-reverse-lunge--L4.png`（或 `.jpg`）
@@ -924,7 +924,7 @@ BIOMECHANICS & COMPOSITION:
 
 ## Batch 2 · 脚踝康复、护腰核心与开车急救
 
-### ⬜ 待生成 `rehab-short-foot.jpg` · 短足训练（Short Foot）
+### ✅ 已入库 `rehab-short-foot.jpg` · 短足训练（Short Foot）
 
 - **动作 ID**：`rehab-short-foot` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-short-foot.png`（或 `.jpg`）
@@ -955,7 +955,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `rehab-ankle-circles.jpg` · 可控脚踝字母表 / 慢速画圈
+### ✅ 已入库 `rehab-ankle-circles.jpg` · 可控脚踝字母表 / 慢速画圈
 
 - **动作 ID**：`rehab-ankle-circles` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-ankle-circles.png`（或 `.jpg`）
@@ -986,7 +986,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `rehab-wall-eversion.jpg` · 墙角静态抗阻外翻
+### ✅ 已入库 `rehab-wall-eversion.jpg` · 墙角静态抗阻外翻
 
 - **动作 ID**：`rehab-wall-eversion` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-wall-eversion.png`（或 `.jpg`）
@@ -1016,7 +1016,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `rehab-band-eversion.jpg` · 弹力带抗阻外翻
+### ✅ 已入库 `rehab-band-eversion.jpg` · 弹力带抗阻外翻
 
 - **动作 ID**：`rehab-band-eversion` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-band-eversion.png`（或 `.jpg`）
@@ -1047,7 +1047,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `rehab-band-inversion.jpg` · 弹力带抗阻内翻
+### ✅ 已入库 `rehab-band-inversion.jpg` · 弹力带抗阻内翻
 
 - **动作 ID**：`rehab-band-inversion` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-band-inversion.png`（或 `.jpg`）
@@ -1078,7 +1078,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `rehab-slow-calf-raise.jpg` · 直膝 + 微屈膝双脚慢速提踵
+### ✅ 已入库 `rehab-slow-calf-raise.jpg` · 直膝 + 微屈膝双脚慢速提踵
 
 - **动作 ID**：`rehab-slow-calf-raise` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/rehab-slow-calf-raise.png`（或 `.jpg`）
@@ -1108,7 +1108,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `rehab-sls-eyes-open.jpg` · 睁眼单脚站立（硬地）
+### ✅ 已入库 `rehab-sls-eyes-open.jpg` · 睁眼单脚站立（硬地）
 
 - **动作 ID**：`rehab-sls-eyes-open` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-sls-eyes-open.png`（或 `.jpg`）
@@ -1138,7 +1138,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `rehab-toe-piano.jpg` · 站姿单脚短足 + 脚趾钢琴
+### ✅ 已入库 `rehab-toe-piano.jpg` · 站姿单脚短足 + 脚趾钢琴
 
 - **动作 ID**：`rehab-toe-piano` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-toe-piano.png`（或 `.jpg`）
@@ -1169,7 +1169,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `rehab-eccentric-step-raise.jpg` · 台阶单脚离心提踵（含屈膝版）
+### ✅ 已入库 `rehab-eccentric-step-raise.jpg` · 台阶单脚离心提踵（含屈膝版）
 
 - **动作 ID**：`rehab-eccentric-step-raise` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-eccentric-step-raise.png`（或 `.jpg`）
@@ -1200,7 +1200,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `rehab-sebt-reach.jpg` · 星形单脚伸展触地（SEBT）
+### ✅ 已入库 `rehab-sebt-reach.jpg` · 星形单脚伸展触地（SEBT）
 
 - **动作 ID**：`rehab-sebt-reach` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-sebt-reach.png`（或 `.jpg`）
@@ -1231,7 +1231,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `rehab-sls-headturn-closed.jpg` · 睁眼转头 / 闭眼单脚站立
+### ✅ 已入库 `rehab-sls-headturn-closed.jpg` · 睁眼转头 / 闭眼单脚站立
 
 - **动作 ID**：`rehab-sls-headturn-closed` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-sls-headturn-closed.png`（或 `.jpg`）
@@ -1261,7 +1261,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `rehab-heel-toe-walk.jpg` · 脚跟走 + 脚尖走
+### ✅ 已入库 `rehab-heel-toe-walk.jpg` · 脚跟走 + 脚尖走
 
 - **动作 ID**：`rehab-heel-toe-walk` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/rehab-heel-toe-walk.png`（或 `.jpg`）
@@ -1291,7 +1291,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `rehab-towel-sls.jpg` · 折叠厚毛巾单脚站立
+### ✅ 已入库 `rehab-towel-sls.jpg` · 折叠厚毛巾单脚站立
 
 - **动作 ID**：`rehab-towel-sls` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-towel-sls.png`（或 `.jpg`）
@@ -1321,7 +1321,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `rehab-weighted-bent-raise.jpg` · 单脚微屈膝负重提踵
+### ✅ 已入库 `rehab-weighted-bent-raise.jpg` · 单脚微屈膝负重提踵
 
 - **动作 ID**：`rehab-weighted-bent-raise` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-weighted-bent-raise.png`（或 `.jpg`）
@@ -1352,7 +1352,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `rehab-hop-and-stick.jpg` · 单脚小幅轻落稳停（Hop & Stick）
+### ✅ 已入库 `rehab-hop-and-stick.jpg` · 单脚小幅轻落稳停（Hop & Stick）
 
 - **动作 ID**：`rehab-hop-and-stick` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-hop-and-stick.png`（或 `.jpg`）
@@ -1383,7 +1383,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `rehab-sock-calf-raise.jpg` · 夹卷袜 / 小球提踵
+### ✅ 已入库 `rehab-sock-calf-raise.jpg` · 夹卷袜 / 小球提踵
 
 - **动作 ID**：`rehab-sock-calf-raise` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/rehab-sock-calf-raise.png`（或 `.jpg`）
@@ -1413,7 +1413,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `acute-mckenzie-extension.jpg` · 站立扶腰后仰（麦肯基伸展）
+### ✅ 已入库 `acute-mckenzie-extension.jpg` · 站立扶腰后仰（麦肯基伸展）
 
 - **动作 ID**：`acute-mckenzie-extension` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/acute-mckenzie-extension.png`（或 `.jpg`）
@@ -1443,7 +1443,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `acute-cat-cow.jpg` · 猫牛式脊柱节段活动
+### ✅ 已入库 `acute-cat-cow.jpg` · 猫牛式脊柱节段活动
 
 - **动作 ID**：`acute-cat-cow` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/acute-cat-cow.png`（或 `.jpg`）
@@ -1473,7 +1473,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `acute-90-90-breathing.jpg` · 仰卧 90-90 减压呼吸
+### ✅ 已入库 `acute-90-90-breathing.jpg` · 仰卧 90-90 减压呼吸
 
 - **动作 ID**：`acute-90-90-breathing` ｜ **版式**：16:9 单格特写
 - **收件箱命名**：`assets/anatomy-inbox/acute-90-90-breathing.png`（或 `.jpg`）
@@ -1502,7 +1502,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `core-side-plank.jpg` · 侧桥（Side Plank）
+### ✅ 已入库 `core-side-plank.jpg` · 侧桥（Side Plank）
 
 - **动作 ID**：`core-side-plank` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/core-side-plank.png`（或 `.jpg`）
@@ -1532,7 +1532,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `core-glute-bridge.jpg` · 臀桥（顶峰停 2 秒）
+### ✅ 已入库 `core-glute-bridge.jpg` · 臀桥（顶峰停 2 秒）
 
 - **动作 ID**：`core-glute-bridge` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/core-glute-bridge.png`（或 `.jpg`）
@@ -1566,7 +1566,7 @@ BIOMECHANICS & COMPOSITION:
 
 ## Batch 3 · 动态热身
 
-### ⬜ 待生成 `wu-open-book.jpg` · 胸椎开合书本式
+### ✅ 已入库 `wu-open-book.jpg` · 胸椎开合书本式
 
 - **动作 ID**：`wu-open-book` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/wu-open-book.png`（或 `.jpg`）
@@ -1597,7 +1597,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `wu-wrist-scapula.jpg` · 腕关节活动 + 肩胛前伸后缩
+### ✅ 已入库 `wu-wrist-scapula.jpg` · 腕关节活动 + 肩胛前伸后缩
 
 - **动作 ID**：`wu-wrist-scapula` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/wu-wrist-scapula.png`（或 `.jpg`）
@@ -1627,7 +1627,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `wu-wall-slides-ext-rot.jpg` · 靠墙天使 + 站姿肩外旋
+### ✅ 已入库 `wu-wall-slides-ext-rot.jpg` · 靠墙天使 + 站姿肩外旋
 
 - **动作 ID**：`wu-wall-slides-ext-rot` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/wu-wall-slides-ext-rot.png`（或 `.jpg`）
@@ -1657,7 +1657,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `wu-pushup-control.jpg` · 徒手标准俯卧撑热身组
+### ✅ 已入库 `wu-pushup-control.jpg` · 徒手标准俯卧撑热身组
 
 - **动作 ID**：`wu-pushup-control` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/wu-pushup-control.png`（或 `.jpg`）
@@ -1687,7 +1687,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `wu-cat-cow-twist.jpg` · 猫牛式 + 胸椎微旋
+### ✅ 已入库 `wu-cat-cow-twist.jpg` · 猫牛式 + 胸椎微旋
 
 - **动作 ID**：`wu-cat-cow-twist` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/wu-cat-cow-twist.png`（或 `.jpg`）
@@ -1717,7 +1717,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `wu-deadhang-scap-pullup.jpg` · 单杠死挂 + 肩胛下沉
+### ✅ 已入库 `wu-deadhang-scap-pullup.jpg` · 单杠死挂 + 肩胛下沉
 
 - **动作 ID**：`wu-deadhang-scap-pullup` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/wu-deadhang-scap-pullup.png`（或 `.jpg`）
@@ -1747,7 +1747,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `wu-prone-wy.jpg` · 徒手俯身 W-Y 夹背激活
+### ✅ 已入库 `wu-prone-wy.jpg` · 徒手俯身 W-Y 夹背激活
 
 - **动作 ID**：`wu-prone-wy` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/wu-prone-wy.png`（或 `.jpg`）
@@ -1777,7 +1777,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `wu-ankle-knee-to-wall.jpg` · 靠墙膝触墙背屈摆动
+### ✅ 已入库 `wu-ankle-knee-to-wall.jpg` · 靠墙膝触墙背屈摆动
 
 - **动作 ID**：`wu-ankle-knee-to-wall` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/wu-ankle-knee-to-wall.png`（或 `.jpg`）
@@ -1808,7 +1808,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `wu-ankle-shortfoot-raise.jpg` · 站姿短足激活 + 慢速提踵
+### ✅ 已入库 `wu-ankle-shortfoot-raise.jpg` · 站姿短足激活 + 慢速提踵
 
 - **动作 ID**：`wu-ankle-shortfoot-raise` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/wu-ankle-shortfoot-raise.png`（或 `.jpg`）
@@ -1838,7 +1838,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `wu-hip-90-90.jpg` · 90-90 髋关节内外旋切换
+### ✅ 已入库 `wu-hip-90-90.jpg` · 90-90 髋关节内外旋切换
 
 - **动作 ID**：`wu-hip-90-90` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/wu-hip-90-90.png`（或 `.jpg`）
@@ -1868,7 +1868,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `wu-worlds-greatest.jpg` · 世界最伟大拉伸
+### ✅ 已入库 `wu-worlds-greatest.jpg` · 世界最伟大拉伸
 
 - **动作 ID**：`wu-worlds-greatest` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/wu-worlds-greatest.png`（或 `.jpg`）
@@ -1899,7 +1899,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `wu-bw-bulgarian-hinge.jpg` · 徒手保加利亚找站距 + 髋铰链
+### ✅ 已入库 `wu-bw-bulgarian-hinge.jpg` · 徒手保加利亚找站距 + 髋铰链
 
 - **动作 ID**：`wu-bw-bulgarian-hinge` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/wu-bw-bulgarian-hinge.png`（或 `.jpg`）
@@ -1930,7 +1930,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `wu-single-glute-lunge.jpg` · 单腿臀桥激活 + 徒手后撤箭步蹲
+### ✅ 已入库 `wu-single-glute-lunge.jpg` · 单腿臀桥激活 + 徒手后撤箭步蹲
 
 - **动作 ID**：`wu-single-glute-lunge` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/wu-single-glute-lunge.png`（或 `.jpg`）
@@ -1961,7 +1961,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `wu-shoulder-circles.jpg` · 站姿绕肩 + 肩外旋预热
+### ✅ 已入库 `wu-shoulder-circles.jpg` · 站姿绕肩 + 肩外旋预热
 
 - **动作 ID**：`wu-shoulder-circles` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/wu-shoulder-circles.png`（或 `.jpg`）
@@ -1995,7 +1995,7 @@ BIOMECHANICS & COMPOSITION:
 
 ## Batch 4 · 静态拉伸
 
-### ⬜ 待生成 `st-doorway-pec.jpg` · 门框胸大肌 / 胸小肌拉伸
+### ✅ 已入库 `st-doorway-pec.jpg` · 门框胸大肌 / 胸小肌拉伸
 
 - **动作 ID**：`st-doorway-pec` ｜ **版式**：16:9 单格特写
 - **收件箱命名**：`assets/anatomy-inbox/st-doorway-pec.png`（或 `.jpg`）
@@ -2024,7 +2024,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `st-overhead-triceps.jpg` · 过头肱三头肌拉伸
+### ✅ 已入库 `st-overhead-triceps.jpg` · 过头肱三头肌拉伸
 
 - **动作 ID**：`st-overhead-triceps` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/st-overhead-triceps.png`（或 `.jpg`）
@@ -2054,7 +2054,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `st-cross-body-rear-delt.jpg` · 交叉臂三角肌后束拉伸
+### ✅ 已入库 `st-cross-body-rear-delt.jpg` · 交叉臂三角肌后束拉伸
 
 - **动作 ID**：`st-cross-body-rear-delt` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/st-cross-body-rear-delt.png`（或 `.jpg`）
@@ -2084,7 +2084,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `st-child-pose.jpg` · 婴儿式胸椎放松
+### ✅ 已入库 `st-child-pose.jpg` · 婴儿式胸椎放松
 
 - **动作 ID**：`st-child-pose` ｜ **版式**：16:9 单格特写
 - **收件箱命名**：`assets/anatomy-inbox/st-child-pose.png`（或 `.jpg`）
@@ -2113,7 +2113,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `st-lat-hang-door.jpg` · 单手抓杠 / 门框背阔肌拉伸
+### ✅ 已入库 `st-lat-hang-door.jpg` · 单手抓杠 / 门框背阔肌拉伸
 
 - **动作 ID**：`st-lat-hang-door` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/st-lat-hang-door.png`（或 `.jpg`）
@@ -2143,7 +2143,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `st-wall-bicep-forearm.jpg` · 扶墙肱二头肌与前臂拉伸
+### ✅ 已入库 `st-wall-bicep-forearm.jpg` · 扶墙肱二头肌与前臂拉伸
 
 - **动作 ID**：`st-wall-bicep-forearm` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/st-wall-bicep-forearm.png`（或 `.jpg`）
@@ -2173,7 +2173,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `st-upper-back-hug.jpg` · 抱膝团身上背 / 后束拉伸
+### ✅ 已入库 `st-upper-back-hug.jpg` · 抱膝团身上背 / 后束拉伸
 
 - **动作 ID**：`st-upper-back-hug` ｜ **版式**：16:9 单格特写
 - **收件箱命名**：`assets/anatomy-inbox/st-upper-back-hug.png`（或 `.jpg`）
@@ -2202,7 +2202,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `st-neck-upper-trap.jpg` · 颈侧上斜方放松
+### ✅ 已入库 `st-neck-upper-trap.jpg` · 颈侧上斜方放松
 
 - **动作 ID**：`st-neck-upper-trap` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/st-neck-upper-trap.png`（或 `.jpg`）
@@ -2232,7 +2232,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `st-quad-hip-flexor.jpg` · 半跪股四头肌 + 髂腰肌复合拉伸
+### ✅ 已入库 `st-quad-hip-flexor.jpg` · 半跪股四头肌 + 髂腰肌复合拉伸
 
 - **动作 ID**：`st-quad-hip-flexor` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/st-quad-hip-flexor.png`（或 `.jpg`）
@@ -2262,7 +2262,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `st-figure-4-glute.jpg` · 仰卧 4 字梨状肌 / 臀肌拉伸
+### ✅ 已入库 `st-figure-4-glute.jpg` · 仰卧 4 字梨状肌 / 臀肌拉伸
 
 - **动作 ID**：`st-figure-4-glute` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/st-figure-4-glute.png`（或 `.jpg`）
@@ -2292,7 +2292,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `st-gentle-hamstring.jpg` · 温和腘绳肌拉伸
+### ✅ 已入库 `st-gentle-hamstring.jpg` · 温和腘绳肌拉伸
 
 - **动作 ID**：`st-gentle-hamstring` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/st-gentle-hamstring.png`（或 `.jpg`）
@@ -2322,7 +2322,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `st-calf-gastroc-soleus.jpg` · 靠墙直膝 + 屈膝小腿拉伸
+### ✅ 已入库 `st-calf-gastroc-soleus.jpg` · 靠墙直膝 + 屈膝小腿拉伸
 
 - **动作 ID**：`st-calf-gastroc-soleus` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/st-calf-gastroc-soleus.png`（或 `.jpg`）
@@ -2353,7 +2353,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `st-plantar-release.jpg` · 手揉 / 轻滚足底筋膜
+### ✅ 已入库 `st-plantar-release.jpg` · 手揉 / 轻滚足底筋膜
 
 - **动作 ID**：`st-plantar-release` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/st-plantar-release.png`（或 `.jpg`）
@@ -2383,7 +2383,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成 `st-quick-arms.jpg` · 过头三头 + 扶墙二头快速放松
+### ✅ 已入库 `st-quick-arms.jpg` · 过头三头 + 扶墙二头快速放松
 
 - **动作 ID**：`st-quick-arms` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/st-quick-arms.png`（或 `.jpg`）
@@ -2423,5 +2423,5 @@ BIOMECHANICS & COMPOSITION:
 | `wu-kneeling-ohp-light` | `kneeling-db-ohp.jpg` | ✅ 已生效 | 与跪姿严格哑铃推举动作轨迹完全一致（50% 轻重量热身） |
 | `wu-easy-pullup` | `pullup-bw.jpg` | ✅ 已生效 | 与自重正手引体向上姿势完全一致（热身组） |
 | `wu-one-arm-row-light` | `one-arm-supported-row.jpg` | ✅ 已生效 | 与单臂哑铃支撑划船姿势完全一致（轻重量热身） |
-| `acute-hip-flexor-stretch` | `st-quad-hip-flexor.jpg` | ⏳ 待目标图入库 | 与半跪股四头肌 + 髂腰肌复合拉伸姿势一致 |
+| `acute-hip-flexor-stretch` | `st-quad-hip-flexor.jpg` | ✅ 已生效 | 与半跪股四头肌 + 髂腰肌复合拉伸姿势一致 |
 | `pullup-bw--L4` | `weighted-pullup.jpg` | ✅ 已生效 | D4 正手引体 L4 进阶即负重正手引体向上 |

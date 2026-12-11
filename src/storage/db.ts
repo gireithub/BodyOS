@@ -189,6 +189,22 @@ export async function ensureSeeded(database: BodyOSDB = db): Promise<void> {
     const defaultPlans = createDefaultPlans();
     await database.planUnits.bulkPut(flattenPlansToUnits(defaultPlans));
     await setLocalSetting(database, 'templateVersion', TEMPLATE_VERSION);
+  } else {
+    const existingRows = await database.planUnits.toArray();
+    const existingMap = new Map(existingRows.map((row) => [row.key, row]));
+    const defaultPlans = createDefaultPlans();
+    const defaultUnits = flattenPlansToUnits(defaultPlans);
+    const toRefresh = defaultUnits.filter((unit) => {
+      const existing = existingMap.get(unit.key);
+      return !existing || isSeedUnit(existing.value);
+    });
+    if (toRefresh.length > 0) {
+      await database.planUnits.bulkPut(toRefresh);
+    }
+    const storedVersion = await getLocalSetting<string>(database, 'templateVersion');
+    if (!storedVersion || storedVersion < TEMPLATE_VERSION) {
+      await setLocalSetting(database, 'templateVersion', TEMPLATE_VERSION);
+    }
   }
 }
 

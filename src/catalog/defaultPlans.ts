@@ -5,7 +5,7 @@ import type {
   StateFileV3,
 } from '../types/models';
 
-export const TEMPLATE_VERSION = '2026.12.v5';
+export const TEMPLATE_VERSION = '2026.12.v6';
 
 function p(
   sets: number,
@@ -444,9 +444,10 @@ export function createDefaultPlans(): PlansFileV3 {
         kind: 'acute',
         items: [
           { exerciseId: 'acute-mckenzie-extension', sets: 1, reps: 10 },
-          { exerciseId: 'acute-hip-flexor-stretch', durationSec: 35 },
-          { exerciseId: 'acute-cat-cow', sets: 1, reps: 10 },
-          { exerciseId: 'acute-90-90-breathing', durationSec: 75 },
+          { exerciseId: 'acute-hip-flexor-stretch', durationSec: 30 },
+          { exerciseId: 'acute-standing-cat-cow', sets: 1, reps: 10 },
+          { exerciseId: 'acute-standing-figure-4', durationSec: 30 },
+          { exerciseId: 'acute-supported-traction-breathing', durationSec: 60 },
         ],
       }),
     },

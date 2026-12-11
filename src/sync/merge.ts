@@ -1,4 +1,4 @@
-import { compareClock } from './clock';
+import { compareClock, isSeedUnit } from './clock';
 import { canonicalizeJson } from './serialize';
 import type {
   DailyCheckInLog,
@@ -97,18 +97,57 @@ export function mergeStateFiles(a: StateFileV3, b: StateFileV3): StateFileV3 {
   };
 }
 
+function mergePlanUnit<T extends Unit>(
+  a: T | undefined,
+  b: T | undefined,
+  aTemplateVersion: string,
+  bTemplateVersion: string,
+): T | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  if (isSeedUnit(a) && isSeedUnit(b) && aTemplateVersion !== bTemplateVersion) {
+    return aTemplateVersion > bTemplateVersion ? a : b;
+  }
+  return mergeUnit(a, b);
+}
+
+function mergePlanUnitMap<T extends Unit>(
+  a: Record<string, T>,
+  b: Record<string, T>,
+  aTemplateVersion: string,
+  bTemplateVersion: string,
+): Record<string, T> {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  const out: Record<string, T> = {};
+  for (const key of Array.from(keys).sort()) {
+    const merged = mergePlanUnit(a[key], b[key], aTemplateVersion, bTemplateVersion);
+    if (merged) out[key] = merged;
+  }
+  return out;
+}
+
 export function mergePlansFiles(a: PlansFileV3, b: PlansFileV3): PlansFileV3 {
   const templateVersion =
     a.templateVersion >= b.templateVersion ? a.templateVersion : b.templateVersion;
   return {
     schemaVersion: 3,
     templateVersion,
-    cycle: mergeUnit(a.cycle, b.cycle)!,
-    sessions: mergeUnitMap(a.sessions, b.sessions),
-    flows: mergeUnitMap(a.flows, b.flows),
-    rehabModules: mergeUnitMap(a.rehabModules, b.rehabModules),
-    tierRules: mergeUnit(a.tierRules, b.tierRules)!,
-    customExercises: mergeUnitMap(a.customExercises, b.customExercises),
+    cycle: mergePlanUnit(a.cycle, b.cycle, a.templateVersion, b.templateVersion)!,
+    sessions: mergePlanUnitMap(a.sessions, b.sessions, a.templateVersion, b.templateVersion),
+    flows: mergePlanUnitMap(a.flows, b.flows, a.templateVersion, b.templateVersion),
+    rehabModules: mergePlanUnitMap(
+      a.rehabModules,
+      b.rehabModules,
+      a.templateVersion,
+      b.templateVersion,
+    ),
+    tierRules: mergePlanUnit(a.tierRules, b.tierRules, a.templateVersion, b.templateVersion)!,
+    customExercises: mergePlanUnitMap(
+      a.customExercises,
+      b.customExercises,
+      a.templateVersion,
+      b.templateVersion,
+    ),
   };
 }
 

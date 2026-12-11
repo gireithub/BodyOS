@@ -1,10 +1,10 @@
 /**
- * BodyOS 定制暗黑扁平矢量解剖分步图解 · 全量 77 张独立图 + 5 项精确复用真相源。
+ * BodyOS 定制暗黑扁平矢量解剖分步图解 · 全量 81 张独立图 + 4 项精确复用真相源。
  *
- * 覆盖全部 75 个基础动作 + 7 个 L4 独立变式（共 82 个动作位，零错配）：
- * - 59 张 16:9 左右双格动态图解（two-panel）
- * - 18 张 16:9 单格居中静态拉伸/等长保持特写（single-closeup）
- * - 5 项姿势完全一致的轻重量热身/重复拉伸/L4 精确复用
+ * 覆盖全部 78 个基础动作 + 7 个 L4 独立变式（共 85 个动作位，零错配）：
+ * - 60 张 16:9 左右双格动态图解（two-panel）
+ * - 21 张 16:9 单格居中静态拉伸/等长保持特写（single-closeup）
+ * - 4 项姿势完全一致的轻重量热身/L4 精确复用
  */
 
 export const STYLE_REFERENCE_ASSETS = [
@@ -29,13 +29,13 @@ export const UNILATERAL_HIGHLIGHT_RULE =
 
 export const BATCH_META = {
   1: { title: 'Batch 1 · 主训力量与 L4 变式', count: 28 },
-  2: { title: 'Batch 2 · 脚踝康复、护腰核心与开车急救', count: 21 },
+  2: { title: 'Batch 2 · 脚踝康复、护腰核心与开车急救', count: 25 },
   3: { title: 'Batch 3 · 动态热身', count: 14 },
   4: { title: 'Batch 4 · 静态拉伸', count: 14 },
 };
 
 /**
- * 5 项姿势完全一致的精确复用映射（零错配、不重复画图）。
+ * 4 项姿势完全一致的精确复用映射（零错配、不重复画图）。
  */
 export const ANATOMY_REUSE_MAP = {
   'wu-kneeling-ohp-light': {
@@ -56,11 +56,6 @@ export const ANATOMY_REUSE_MAP = {
     phaseLabels: ['支撑下放', '贴髋拉起'],
     reason: '与单臂哑铃支撑划船姿势完全一致（轻重量热身）',
   },
-  'acute-hip-flexor-stretch': {
-    exerciseId: 'acute-hip-flexor-stretch',
-    targetKey: 'st-quad-hip-flexor',
-    reason: '与半跪股四头肌 + 髂腰肌复合拉伸姿势一致',
-  },
   'pullup-bw--L4': {
     exerciseId: 'pullup-bw',
     isL4: true,
@@ -71,7 +66,7 @@ export const ANATOMY_REUSE_MAP = {
 };
 
 /**
- * 全部 77 张独立图解规格（59 张 two-panel + 18 张 single-closeup）。
+ * 全部 81 张独立图解规格（60 张 two-panel + 21 张 single-closeup）。
  */
 export const ANATOMY_SPECS = [
   // ════════════════════════════════════════════════════════════════
@@ -958,6 +953,75 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'lumbar spinal extension decompression zone and gently lengthening hip flexors/abdominals',
     secondaryMuscles: 'glutes and upright leg support',
     arrow: 'a crisp electric lime green dashed curved backward arc arrow behind the upper torso',
+  },
+  {
+    key: 'acute-hip-flexor-stretch',
+    exerciseId: 'acute-hip-flexor-stretch',
+    batch: 2,
+    zhName: '站姿弓步髂腰肌拉伸',
+    enName: 'Standing High-Lunge Hip Flexor Stretch',
+    layout: 'single-closeup',
+    thumbFocus: 'center',
+    unilateral: true,
+    camera: 'pure side profile view',
+    equipment: 'standing on flat floor, no yoga mat, no equipment',
+    pose:
+      'Athlete standing in a tall split high-lunge stance (NOT kneeling — back knee clearly hovering above the floor): front right foot flat ahead with right knee bent ~90 degrees, stretching back left leg extended behind with left heel lifted onto the ball of the foot and left knee softly bent above the ground, pelvis tucked posteriorly (left glute gently squeezed, tall upright torso with zero lower-back arch), left arm raised straight overhead reaching slightly upward to deepen the anterior hip stretch while right hand rests lightly on the right hip.',
+    primaryMuscles: 'stretching back left iliopsoas (hip flexor) and anterior upper left thigh',
+    secondaryMuscles: 'back left glute gently stabilizing the posterior pelvic tilt',
+    arrow: 'a crisp electric lime green dashed gentle forward-tuck arrow at the pelvis and upward reach arrow along the raised left arm',
+  },
+  {
+    key: 'acute-standing-cat-cow',
+    exerciseId: 'acute-standing-cat-cow',
+    batch: 2,
+    zhName: '站姿扶膝猫牛式',
+    enName: 'Standing Cat-Cow Hands on Knees',
+    layout: 'two-panel',
+    thumbFocus: 'right',
+    phaseLabels: ['沉腹展胸', '拱背卷尾'],
+    camera: 'pure side profile view',
+    equipment: 'standing on flat floor, no yoga mat, no equipment',
+    panel1:
+      'Athlete standing with feet shoulder-width apart and knees softly bent ~35 degrees in a quarter-squat athletic stance, both hands resting firmly on the front thighs just above the knees, torso hinged ~45 degrees forward in Standing Cow pose: belly softly dropped, tailbone tilted gently back, chest lifted forward with mild smooth spinal extension.',
+    panel2:
+      'Same standing quarter-squat stance with both hands planted on the front thighs above the knees in Standing Cat pose: pelvis tucked posteriorly, entire lumbar and thoracic back rounded smoothly upward like an arch, chin tucked and head relaxed downward.',
+    primaryMuscles: 'lumbar and thoracic spinal segments and erector spinae',
+    secondaryMuscles: 'abdominal wall and pelvic tilt stabilizers',
+    arrow: 'crisp electric lime green dashed vertical arrows at the mid-back (downward on left, upward on right)',
+  },
+  {
+    key: 'acute-standing-figure-4',
+    exerciseId: 'acute-standing-figure-4',
+    batch: 2,
+    zhName: '扶支撑站姿 4 字臀肌拉伸',
+    enName: 'Standing Supported Figure-4 Glute & Piriformis Stretch',
+    layout: 'single-closeup',
+    thumbFocus: 'center',
+    unilateral: true,
+    camera: 'front 3/4 view',
+    equipment: 'a clean minimalist waist-high horizontal rail/bar geometric line (#71717a) on the left side for balance support, standing on flat floor, no yoga mat',
+    pose:
+      'Athlete standing with left hand resting lightly on the waist-high support rail on the left for rock-solid balance, standing left foot planted flat and stable on the floor with left knee softly bent; stretching right ankle crossed cleanly over the left thigh just above the knee in a clear Figure-4 shape (right knee opened outward, right foot gently flexed), hips pushed slightly back with a flat neutral spine to deepen the right glute/piriformis stretch, right hand resting lightly on the right ankle or hip.',
+    primaryMuscles: 'stretching elevated right piriformis, right gluteus maximus, and right gluteus medius',
+    secondaryMuscles: 'braced neutral core stabilizing the upright torso',
+    arrow: 'a crisp electric lime green dashed gentle downward-back hip-sit arrow beside the stretching right glute',
+  },
+  {
+    key: 'acute-supported-traction-breathing',
+    exerciseId: 'acute-supported-traction-breathing',
+    batch: 2,
+    zhName: '扶支撑脊柱减压牵引呼吸',
+    enName: 'Standing Supported Spine Traction & Decompression Breathing',
+    layout: 'single-closeup',
+    thumbFocus: 'center',
+    camera: 'pure side profile view',
+    equipment: 'a clean minimalist waist-high flat ledge/rail geometric line (#71717a) in front symbolizing a car trunk edge or desk, standing on flat floor, no yoga mat',
+    pose:
+      'Athlete standing facing the waist-high front ledge with both palms resting comfortably on top of the ledge, feet stepped back and planted flat on the floor with knees softly unlocked, hips pushed gently backward so the arms and entire torso lengthen into a clean near-horizontal straight line (standing table-top / child-pose spine traction), head relaxed naturally between the straight arms, decompressing the lumbar spine while taking slow deep diaphragmatic breaths.',
+    primaryMuscles: 'decompressing lumbar spine, lengthening erector spinae, and latissimus dorsi',
+    secondaryMuscles: 'gently expanding lower ribcage and unloaded hamstrings',
+    arrow: 'a crisp electric lime green dashed horizontal backward traction arrow pulling the hips away from the hands plus subtle breathing arrows at the lower ribs',
   },
   {
     key: 'acute-cat-cow',

@@ -147,6 +147,34 @@ describe('sync/merge (CRDT properties & seed-epoch guard)', () => {
     expect(merged.sessions.D5.deletedAt).toBe('2026-12-09T15:00:00.000Z');
   });
 
+  it('mergePlansFiles prefers higher templateVersion seed over older seed while user edits always win', () => {
+    const v6 = createDefaultPlans();
+    const v5 = structuredClone(v6);
+    v5.templateVersion = '2026.12.v5';
+    v5.flows['acute-driving'].items = [
+      { exerciseId: 'acute-mckenzie-extension', sets: 1, reps: 10 },
+      { exerciseId: 'acute-hip-flexor-stretch', durationSec: 35 },
+      { exerciseId: 'acute-cat-cow', sets: 1, reps: 10 },
+      { exerciseId: 'acute-90-90-breathing', durationSec: 75 },
+    ];
+
+    // 交换律：无论顺序如何，v6 种子都胜过 v5 种子
+    const ab = mergePlansFiles(v6, v5);
+    const ba = mergePlansFiles(v5, v6);
+    expect(ab.templateVersion).toBe(v6.templateVersion);
+    expect(ab.flows['acute-driving'].items.length).toBe(5);
+    expect(ba.flows['acute-driving'].items.length).toBe(5);
+    expect(canonicalizeJson(ab)).toBe(canonicalizeJson(ba));
+
+    // 用户真实编辑过的旧版 flow 永远胜过新版默认种子
+    const userEditedV5 = structuredClone(v5);
+    userEditedV5.flows['acute-driving'].updatedAt = '2026-12-10T08:00:00.000Z';
+    userEditedV5.flows['acute-driving'].updatedBy = 'dev-phone';
+    const mergedWithUserEdit = mergePlansFiles(v6, userEditedV5);
+    expect(mergedWithUserEdit.flows['acute-driving'].items.length).toBe(4);
+    expect(mergedWithUserEdit.flows['acute-driving'].updatedBy).toBe('dev-phone');
+  });
+
   it('migrates legacy state.json without exerciseVideos and merges per-exercise video overrides with tombstones', () => {
     const legacyRaw = structuredClone(createDefaultState()) as unknown as Record<string, unknown>;
     delete legacyRaw.exerciseVideos;

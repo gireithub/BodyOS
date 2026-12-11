@@ -2,7 +2,7 @@
 
 > 本文件由 `npm run anatomy:sync` 根据 [anatomy-specs.mjs](../scripts/anatomy-specs.mjs) 自动生成。
 
-当前进度：**77 / 77** 张独立图已入库（覆盖 **82 / 82** 个动作位，含 5 项精确动作复用）。
+当前进度：**81 / 81** 张独立图已入库（覆盖 **85 / 85** 个动作位，含 5 项精确动作复用）。
 
 ## 一、Antigravity 一键续跑指令（直接复制发送）
 
@@ -60,7 +60,7 @@ STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #0909
 | 批次 | 已入库 / 总独立图 | 说明 |
 | :--- | :---: | :--- |
 | Batch 1 · 主训力量与 L4 变式 | **28 / 28** | 28 双格 · 0 单格特写 |
-| Batch 2 · 脚踝康复、护腰核心与开车急救 | **21 / 21** | 15 双格 · 6 单格特写 |
+| Batch 2 · 脚踝康复、护腰核心与开车急救 | **25 / 25** | 16 双格 · 9 单格特写 |
 | Batch 3 · 动态热身 | **14 / 14** | 14 双格 · 0 单格特写 |
 | Batch 4 · 静态拉伸 | **14 / 14** | 2 双格 · 12 单格特写 |
 
@@ -1443,6 +1443,125 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
+### ✅ 已入库 `acute-hip-flexor-stretch.jpg` · 站姿弓步髂腰肌拉伸
+
+- **动作 ID**：`acute-hip-flexor-stretch` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
+- **收件箱命名**：`assets/anatomy-inbox/acute-hip-flexor-stretch.png`（或 `.jpg`）
+
+```text
+STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
+
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Standing High-Lunge Hip Flexor Stretch" (站姿弓步髂腰肌拉伸).
+
+STRICT ART DIRECTION (must follow exactly):
+- Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
+- Minimalist modern flat vector anatomical fitness illustration: faceless athletic human figure rendered in matte dark graphite (#2c2c34) with crisp subtle slate (#52525b) anatomical contour and joint lines, sleek dark athletic silhouette, completely smooth faceless head, zero photographic realism.
+- Primary target muscles highlighted with vivid translucent electric lime green (#a3e635) anatomical muscle-fiber shading.
+- Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
+- Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
+- ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+- STRICT UNILATERAL RULE: Highlight ONLY the primary working side's target muscles in electric lime green (#a3e635). Keep the non-working / support limb strictly matte dark graphite (#2c2c34) with NO lime green shading.
+
+BIOMECHANICS & COMPOSITION:
+- Camera angle: pure side profile view.
+- Equipment & environment: standing on flat floor, no yoga mat, no equipment.
+- Primary muscles (#a3e635 electric lime green): stretching back left iliopsoas (hip flexor) and anterior upper left thigh.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): back left glute gently stabilizing the posterior pelvic tilt.
+- Layout: Single centered 16:9 focal anatomical close-up composition (NO center split divider) giving maximum clarity to the held posture and muscle tension:
+  - CENTER POSE: Athlete standing in a tall split high-lunge stance (NOT kneeling — back knee clearly hovering above the floor): front right foot flat ahead with right knee bent ~90 degrees, stretching back left leg extended behind with left heel lifted onto the ball of the foot and left knee softly bent above the ground, pelvis tucked posteriorly (left glute gently squeezed, tall upright torso with zero lower-back arch), left arm raised straight overhead reaching slightly upward to deepen the anterior hip stretch while right hand rests lightly on the right hip.
+- Motion / tension arrow: Add a crisp electric lime green dashed gentle forward-tuck arrow at the pelvis and upward reach arrow along the raised left arm.
+- FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+```
+
+### ✅ 已入库 `acute-standing-cat-cow.jpg` · 站姿扶膝猫牛式
+
+- **动作 ID**：`acute-standing-cat-cow` ｜ **版式**：16:9 左右双格
+- **收件箱命名**：`assets/anatomy-inbox/acute-standing-cat-cow.png`（或 `.jpg`）
+
+```text
+STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
+
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Standing Cat-Cow Hands on Knees" (站姿扶膝猫牛式).
+
+STRICT ART DIRECTION (must follow exactly):
+- Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
+- Minimalist modern flat vector anatomical fitness illustration: faceless athletic human figure rendered in matte dark graphite (#2c2c34) with crisp subtle slate (#52525b) anatomical contour and joint lines, sleek dark athletic silhouette, completely smooth faceless head, zero photographic realism.
+- Primary target muscles highlighted with vivid translucent electric lime green (#a3e635) anatomical muscle-fiber shading.
+- Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
+- Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
+- ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+
+BIOMECHANICS & COMPOSITION:
+- Camera angle: pure side profile view.
+- Equipment & environment: standing on flat floor, no yoga mat, no equipment.
+- Primary muscles (#a3e635 electric lime green): lumbar and thoracic spinal segments and erector spinae.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): abdominal wall and pelvic tilt stabilizers.
+- Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
+  - LEFT PANEL (Pose 1 · 沉腹展胸): Athlete standing with feet shoulder-width apart and knees softly bent ~35 degrees in a quarter-squat athletic stance, both hands resting firmly on the front thighs just above the knees, torso hinged ~45 degrees forward in Standing Cow pose: belly softly dropped, tailbone tilted gently back, chest lifted forward with mild smooth spinal extension.
+  - RIGHT PANEL (Pose 2 · 拱背卷尾): Same standing quarter-squat stance with both hands planted on the front thighs above the knees in Standing Cat pose: pelvis tucked posteriorly, entire lumbar and thoracic back rounded smoothly upward like an arch, chin tucked and head relaxed downward.
+- Motion / tension arrow: Add crisp electric lime green dashed vertical arrows at the mid-back (downward on left, upward on right).
+- FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+```
+
+### ✅ 已入库 `acute-standing-figure-4.jpg` · 扶支撑站姿 4 字臀肌拉伸
+
+- **动作 ID**：`acute-standing-figure-4` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
+- **收件箱命名**：`assets/anatomy-inbox/acute-standing-figure-4.png`（或 `.jpg`）
+
+```text
+STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
+
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Standing Supported Figure-4 Glute & Piriformis Stretch" (扶支撑站姿 4 字臀肌拉伸).
+
+STRICT ART DIRECTION (must follow exactly):
+- Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
+- Minimalist modern flat vector anatomical fitness illustration: faceless athletic human figure rendered in matte dark graphite (#2c2c34) with crisp subtle slate (#52525b) anatomical contour and joint lines, sleek dark athletic silhouette, completely smooth faceless head, zero photographic realism.
+- Primary target muscles highlighted with vivid translucent electric lime green (#a3e635) anatomical muscle-fiber shading.
+- Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
+- Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
+- ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+- STRICT UNILATERAL RULE: Highlight ONLY the primary working side's target muscles in electric lime green (#a3e635). Keep the non-working / support limb strictly matte dark graphite (#2c2c34) with NO lime green shading.
+
+BIOMECHANICS & COMPOSITION:
+- Camera angle: front 3/4 view.
+- Equipment & environment: a clean minimalist waist-high horizontal rail/bar geometric line (#71717a) on the left side for balance support, standing on flat floor, no yoga mat.
+- Primary muscles (#a3e635 electric lime green): stretching elevated right piriformis, right gluteus maximus, and right gluteus medius.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): braced neutral core stabilizing the upright torso.
+- Layout: Single centered 16:9 focal anatomical close-up composition (NO center split divider) giving maximum clarity to the held posture and muscle tension:
+  - CENTER POSE: Athlete standing with left hand resting lightly on the waist-high support rail on the left for rock-solid balance, standing left foot planted flat and stable on the floor with left knee softly bent; stretching right ankle crossed cleanly over the left thigh just above the knee in a clear Figure-4 shape (right knee opened outward, right foot gently flexed), hips pushed slightly back with a flat neutral spine to deepen the right glute/piriformis stretch, right hand resting lightly on the right ankle or hip.
+- Motion / tension arrow: Add a crisp electric lime green dashed gentle downward-back hip-sit arrow beside the stretching right glute.
+- FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+```
+
+### ✅ 已入库 `acute-supported-traction-breathing.jpg` · 扶支撑脊柱减压牵引呼吸
+
+- **动作 ID**：`acute-supported-traction-breathing` ｜ **版式**：16:9 单格特写
+- **收件箱命名**：`assets/anatomy-inbox/acute-supported-traction-breathing.png`（或 `.jpg`）
+
+```text
+STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
+
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Standing Supported Spine Traction & Decompression Breathing" (扶支撑脊柱减压牵引呼吸).
+
+STRICT ART DIRECTION (must follow exactly):
+- Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
+- Minimalist modern flat vector anatomical fitness illustration: faceless athletic human figure rendered in matte dark graphite (#2c2c34) with crisp subtle slate (#52525b) anatomical contour and joint lines, sleek dark athletic silhouette, completely smooth faceless head, zero photographic realism.
+- Primary target muscles highlighted with vivid translucent electric lime green (#a3e635) anatomical muscle-fiber shading.
+- Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
+- Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
+- ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+
+BIOMECHANICS & COMPOSITION:
+- Camera angle: pure side profile view.
+- Equipment & environment: a clean minimalist waist-high flat ledge/rail geometric line (#71717a) in front symbolizing a car trunk edge or desk, standing on flat floor, no yoga mat.
+- Primary muscles (#a3e635 electric lime green): decompressing lumbar spine, lengthening erector spinae, and latissimus dorsi.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): gently expanding lower ribcage and unloaded hamstrings.
+- Layout: Single centered 16:9 focal anatomical close-up composition (NO center split divider) giving maximum clarity to the held posture and muscle tension:
+  - CENTER POSE: Athlete standing facing the waist-high front ledge with both palms resting comfortably on top of the ledge, feet stepped back and planted flat on the floor with knees softly unlocked, hips pushed gently backward so the arms and entire torso lengthen into a clean near-horizontal straight line (standing table-top / child-pose spine traction), head relaxed naturally between the straight arms, decompressing the lumbar spine while taking slow deep diaphragmatic breaths.
+- Motion / tension arrow: Add a crisp electric lime green dashed horizontal backward traction arrow pulling the hips away from the hands plus subtle breathing arrows at the lower ribs.
+- FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+```
+
 ### ✅ 已入库 `acute-cat-cow.jpg` · 猫牛式脊柱节段活动
 
 - **动作 ID**：`acute-cat-cow` ｜ **版式**：16:9 左右双格
@@ -2423,5 +2542,4 @@ BIOMECHANICS & COMPOSITION:
 | `wu-kneeling-ohp-light` | `kneeling-db-ohp.jpg` | ✅ 已生效 | 与跪姿严格哑铃推举动作轨迹完全一致（50% 轻重量热身） |
 | `wu-easy-pullup` | `pullup-bw.jpg` | ✅ 已生效 | 与自重正手引体向上姿势完全一致（热身组） |
 | `wu-one-arm-row-light` | `one-arm-supported-row.jpg` | ✅ 已生效 | 与单臂哑铃支撑划船姿势完全一致（轻重量热身） |
-| `acute-hip-flexor-stretch` | `st-quad-hip-flexor.jpg` | ✅ 已生效 | 与半跪股四头肌 + 髂腰肌复合拉伸姿势一致 |
 | `pullup-bw--L4` | `weighted-pullup.jpg` | ✅ 已生效 | D4 正手引体 L4 进阶即负重正手引体向上 |

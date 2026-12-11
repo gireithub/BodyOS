@@ -8,26 +8,26 @@ import {
   buildAnatomyPrompt,
 } from '../../../scripts/anatomy-specs.mjs';
 
-describe('anatomy illustration prompt specs integrity (82/82 coverage)', () => {
-  it('contains exactly 77 unique specs (59 two-panel + 18 single-closeup) and 5 reuse mappings with zero duplicates', () => {
+describe('anatomy illustration prompt specs integrity (85/85 coverage)', () => {
+  it('contains exactly 81 unique specs (60 two-panel + 21 single-closeup) and 4 reuse mappings with zero duplicates', () => {
     const keys = ANATOMY_SPECS.map((s) => s.key);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(ANATOMY_SPECS.length).toBe(77);
+    expect(ANATOMY_SPECS.length).toBe(81);
 
     const twoPanelCount = ANATOMY_SPECS.filter((s) => s.layout === 'two-panel').length;
     const singleCount = ANATOMY_SPECS.filter((s) => s.layout === 'single-closeup').length;
-    expect(twoPanelCount).toBe(59);
-    expect(singleCount).toBe(18);
+    expect(twoPanelCount).toBe(60);
+    expect(singleCount).toBe(21);
 
     const reuseEntries = Object.entries(ANATOMY_REUSE_MAP);
-    expect(reuseEntries.length).toBe(5);
+    expect(reuseEntries.length).toBe(4);
     for (const [key, entry] of reuseEntries) {
       expect(ANATOMY_SPEC_MAP[entry.targetKey], `invalid reuse target for ${key}`).toBeDefined();
       expect(ANATOMY_SPEC_MAP[key], `reuse key ${key} duplicates a unique spec`).toBeUndefined();
     }
   });
 
-  it('covers 100% of built-in base exercises (75) and distinct L4 variants (7) with zero orphans', () => {
+  it('covers 100% of built-in base exercises (78) and distinct L4 variants (7) with zero orphans', () => {
     const expectedSlots = new Set<string>();
     for (const ex of EXERCISES) {
       expectedSlots.add(ex.id);
@@ -35,7 +35,7 @@ describe('anatomy illustration prompt specs integrity (82/82 coverage)', () => {
         expectedSlots.add(`${ex.id}--L4`);
       }
     }
-    expect(expectedSlots.size).toBe(82);
+    expect(expectedSlots.size).toBe(85);
 
     const coveredSlots = new Set<string>([
       ...ANATOMY_SPECS.map((s) => s.key),

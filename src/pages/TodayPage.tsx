@@ -440,7 +440,7 @@ export function TodayPage() {
               <h2 className="font-bold">长途开车 5 分钟急救</h2>
             </div>
             <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
-              麦肯基伸展 → 髂腰肌拉伸 → 猫牛式 → 90-90 减压呼吸，随时拉起不占草稿槽。
+              全程站姿无垫：麦肯基后仰 → 弓步髂腰肌 → 扶膝猫牛 → 扶车 4 字臀肌 → 扶车脊柱牵引呼吸，随时拉起不占草稿槽。
             </p>
           </div>
           <button

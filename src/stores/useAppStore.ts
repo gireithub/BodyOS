@@ -57,6 +57,7 @@ import type {
   EquipmentState,
   EveningCheckIn,
   ExerciseResistanceState,
+  FlowTemplate,
   PlansFile,
   QueueEvent,
   RehabDraftPayload,
@@ -75,6 +76,22 @@ import type {
 } from '../types/models';
 
 export const ACUTE_DRAFT_SLOT = 'acute';
+export const ACUTE_RELIEF_TITLE = '久坐护腰急救';
+export const DEFAULT_ACUTE_FLOW_ID = 'acute-driving';
+
+export function resolveAcuteReliefFlow(plans: PlansFile): FlowTemplate | undefined {
+  const primary = plans.flows[DEFAULT_ACUTE_FLOW_ID];
+  if (primary && !primary.deletedAt && primary.items.length > 0) {
+    return primary;
+  }
+  const legacy = plans.flows['acute-driving-back'];
+  if (legacy && !legacy.deletedAt && legacy.items.length > 0) {
+    return legacy;
+  }
+  return Object.values(plans.flows).find(
+    (f) => !f.deletedAt && f.kind === 'acute' && f.items.length > 0,
+  );
+}
 
 const syncEngine = new GitHubSyncEngine(db);
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -917,8 +934,9 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   startAcuteDriving: async () => {
     const { plans, activeSessions } = get();
     const existing = activeSessions.find((d) => d.slot === ACUTE_DRAFT_SLOT);
-    if (!existing && plans) {
-      const flow = plans.flows['acute-driving-back'];
+    const existingPayload = existing?.payload as RehabDraftPayload | undefined;
+    if (plans && (!existing || !existingPayload || existingPayload.steps.length === 0)) {
+      const flow = resolveAcuteReliefFlow(plans);
       const steps: RehabDraftStep[] = (flow?.items ?? [])
         .map((item, idx) => {
           const ex = EXERCISE_MAP[item.exerciseId] ?? plans.customExercises[item.exerciseId];
@@ -944,7 +962,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       const expiresAt = new Date(nowMs + 2 * 60 * 60 * 1000).toISOString();
       const payload: RehabDraftPayload = {
         moduleId: 'core-back',
-        moduleName: '长途开车 5 分钟护腰急救',
+        moduleName: ACUTE_RELIEF_TITLE,
         mode: 'acute_relief',
         startedAt,
         steps,
@@ -958,6 +976,22 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         updatedAt: startedAt,
         expiresAt,
         payload,
+      });
+      const updated = await db.activeSessions.toArray();
+      set({ activeSessions: updated });
+    } else if (
+      existing &&
+      existingPayload &&
+      existingPayload.steps.length > 0 &&
+      existingPayload.moduleName !== ACUTE_RELIEF_TITLE
+    ) {
+      await saveActiveSessionDraft(db, {
+        ...existing,
+        updatedAt: new Date().toISOString(),
+        payload: {
+          ...existingPayload,
+          moduleName: ACUTE_RELIEF_TITLE,
+        },
       });
       const updated = await db.activeSessions.toArray();
       set({ activeSessions: updated });

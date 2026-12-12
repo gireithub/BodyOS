@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
   ChevronLeft,
@@ -52,18 +52,25 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
   const [noteInput, setNoteInput] = useState('');
   const [assessment, setAssessment] = useState<Record<string, boolean | number>>({});
   const [guideExercise, setGuideExercise] = useState<ExerciseDef | null>(null);
+  const recoveredEmptyAcuteRef = useRef(false);
 
   const safeIdx = payload
     ? Math.min(Math.max(0, payload.activeStepIdx), Math.max(0, payload.steps.length - 1))
     : 0;
   const currentStep = payload?.steps[safeIdx];
 
-  // 直接访问/刷新 #/runner/acute 且尚无草稿时自动初始化急救草稿，避免卡死
+  // 直接访问/刷新 #/runner/acute 且尚无草稿（或存在旧版空步骤草稿）时自动初始化急救草稿，避免卡死
   useEffect(() => {
-    if (acute && plans && !draftRow) {
+    if (!acute || !plans) return;
+    if (!draftRow) {
+      void startAcuteDriving();
+      return;
+    }
+    if (payload && payload.steps.length === 0 && !recoveredEmptyAcuteRef.current) {
+      recoveredEmptyAcuteRef.current = true;
       void startAcuteDriving();
     }
-  }, [acute, plans, draftRow, startAcuteDriving]);
+  }, [acute, plans, draftRow, payload, startAcuteDriving]);
 
   useEffect(() => {
     setAutoAdvanceSec(null);
@@ -268,6 +275,30 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
             })}
           </div>
 
+          {!currentStep && (
+            <div className="surface-card space-y-3 rounded-3xl p-5 text-center">
+              <p className="text-sm font-bold text-[var(--text-primary)]">
+                暂无可用的护腰急救动作，请前往计划页检查急救流程配置。
+              </p>
+              <div className="flex justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigateTo('plans')}
+                  className="tap-scale rounded-2xl bg-[var(--accent)] px-4 py-2 text-xs font-black text-[var(--accent-fg)]"
+                >
+                  前往计划页
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('today')}
+                  className="tap-scale rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-bold"
+                >
+                  返回今日页
+                </button>
+              </div>
+            </div>
+          )}
+
           {currentStep && (
             <>
               <div className="surface-card space-y-3 rounded-3xl p-4">
@@ -446,7 +477,11 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
                 rows={2}
                 value={noteInput}
                 onChange={(e) => setNoteInput(e.target.value)}
-                placeholder="例如：单脚站稳了很多、外踝轻微酸胀…"
+                placeholder={
+                  acute
+                    ? '例如：站姿拉伸后腰部轻松很多、右侧臀肌较紧…'
+                    : '例如：单脚站稳了很多、外踝轻微酸胀…'
+                }
                 className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
               />
             </div>

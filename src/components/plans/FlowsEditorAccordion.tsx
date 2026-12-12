@@ -41,7 +41,7 @@ const FLOW_TITLE_MAP: Record<string, string> = {
   'stretch-d3': 'Day 3 下肢 A 拉伸',
   'stretch-d4': 'Day 4 上肢综合拉伸',
   'stretch-d5': 'Day 5 下肢 B 拉伸',
-  'acute-driving-back': '长途开车 5 分钟护腰急救',
+  'acute-driving': '久坐护腰急救',
 };
 
 function getFlowFriendlyName(flow: FlowTemplate): string {

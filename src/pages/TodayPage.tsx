@@ -3,11 +3,11 @@ import {
   AlertTriangle,
   ArrowRight,
   Award,
-  Car,
   CheckCircle2,
   Dumbbell,
   Flame,
   Footprints,
+  HeartPulse,
   Info,
   Minus,
   Play,
@@ -36,8 +36,19 @@ import { resolveExerciseMedia } from '../domain/videoLinks';
 import { summarizeDraftProgress, WORKOUT_DRAFT_SLOT } from '../domain/workoutDraft';
 import { useLocalToday } from '../hooks/useLocalToday';
 import { navigateTo } from '../router';
-import { useAppStore } from '../stores/useAppStore';
-import type { ExerciseDef, ResistanceTier, SessionRef, WorkoutDraftPayload } from '../types/models';
+import {
+  ACUTE_DRAFT_SLOT,
+  ACUTE_RELIEF_TITLE,
+  resolveAcuteReliefFlow,
+  useAppStore,
+} from '../stores/useAppStore';
+import type {
+  ExerciseDef,
+  RehabDraftPayload,
+  ResistanceTier,
+  SessionRef,
+  WorkoutDraftPayload,
+} from '../types/models';
 
 export function TodayPage() {
   const plans = useAppStore((s) => s.plans);
@@ -96,6 +107,17 @@ export function TodayPage() {
   const coreModule = plans.rehabModules['core-back'];
   const coreState = state.rehabStates['core-back'];
   const coreProgress = computeWeeklyRehabProgress('core-back', today, rehabLogs, workouts, plans);
+
+  const acuteDraftRow = activeSessions.find((d) => d.slot === ACUTE_DRAFT_SLOT);
+  const acuteDraft = acuteDraftRow?.payload as RehabDraftPayload | undefined;
+  const hasActiveAcuteDraft = Boolean(acuteDraft && acuteDraft.steps.length > 0);
+  const acuteDraftDoneCount = acuteDraft
+    ? acuteDraft.steps.filter((s) => s.completedSets >= s.sets).length
+    : 0;
+  const acuteDoneTodayCount = rehabLogs.filter(
+    (r) => !r.deletedAt && r.mode === 'acute_relief' && r.date === today,
+  ).length;
+  const acuteStepCount = resolveAcuteReliefFlow(plans)?.items.length ?? 5;
 
   const currentSession =
     queueState.status === 'ready' ? plans.sessions[queueState.session.day] : null;
@@ -411,7 +433,7 @@ export function TodayPage() {
           <CheckInCard />
         </div>
 
-        {/* 右栏（5/12）：每日脚踝康复 + 核心周目标 + 开车 5 分钟急救 */}
+        {/* 右栏（5/12）：每日脚踝康复 + 核心周目标 + 久坐护腰急救 */}
         <div className="space-y-4 lg:col-span-5">
           {/* 每日脚踝康复卡片 */}
           {ankleModule && ankleState?.enabled && (
@@ -694,7 +716,7 @@ export function TodayPage() {
               );
             })}
 
-          {/* 长途开车 5 分钟一键护腰急救 */}
+          {/* 久坐护腰急救一键入口 */}
           <button
             type="button"
             onClick={() => void startAcuteDriving()}
@@ -702,12 +724,26 @@ export function TodayPage() {
           >
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--timer-soft)] text-[var(--timer)]">
-                <Car className="h-5 w-5" />
+                <HeartPulse className="h-5 w-5" />
               </div>
               <div>
-                <div className="text-sm font-black">长途开车 5 分钟护腰急救</div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-sm font-black">{ACUTE_RELIEF_TITLE}</span>
+                  {hasActiveAcuteDraft && (
+                    <span className="rounded-full bg-[var(--timer-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--timer)]">
+                      进行中
+                    </span>
+                  )}
+                  {acuteDoneTodayCount > 0 && (
+                    <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">
+                      今日已做 {acuteDoneTodayCount} 次
+                    </span>
+                  )}
+                </div>
                 <p className="text-[11px] text-[var(--text-secondary)]">
-                  全程站姿无需垫子 · 5 动作倒计时舒缓流
+                  {hasActiveAcuteDraft
+                    ? `进行中 · 已完成 ${acuteDraftDoneCount}/${acuteDraft!.steps.length} 项 · 点击继续`
+                    : `约 5 分钟 · 全程站姿无需垫子 · ${acuteStepCount} 动作倒计时舒缓流`}
                 </p>
               </div>
             </div>

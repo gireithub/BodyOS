@@ -285,14 +285,31 @@ sync_to_github() {
 
   local has_remote_branch=0
   local ls_remote_rc=0
-  git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1 || ls_remote_rc=$?
+  local ls_remote_err=""
+  local attempt
+  for attempt in 1 2 3; do
+    ls_remote_rc=0
+    if [ "$attempt" -eq 1 ]; then
+      ls_remote_err="$(git ls-remote --exit-code --heads origin "$branch" 2>&1 >/dev/null)" || ls_remote_rc=$?
+    else
+      echo "⚠️  连接远程仓库失败，正在使用 HTTP/1.1 进行第 ${attempt}/3 次重试..."
+      sleep 2
+      ls_remote_err="$(git -c http.version=HTTP/1.1 ls-remote --exit-code --heads origin "$branch" 2>&1 >/dev/null)" || ls_remote_rc=$?
+    fi
+    if [ "$ls_remote_rc" -eq 0 ] || [ "$ls_remote_rc" -eq 2 ]; then
+      break
+    fi
+  done
   if [ "$ls_remote_rc" -eq 0 ]; then
     has_remote_branch=1
-    git fetch origin "$branch" --quiet || true
+    git fetch origin "$branch" --quiet || git -c http.version=HTTP/1.1 fetch origin "$branch" --quiet || true
   elif [ "$ls_remote_rc" -eq 2 ]; then
     has_remote_branch=0
   else
     echo "❌ 无法连接远程仓库 origin（git ls-remote 失败），请检查网络或 Git 鉴权。"
+    if [ -n "$ls_remote_err" ]; then
+      printf '%s\n' "$ls_remote_err" | sed 's/^/   详情：/'
+    fi
     exit 1
   fi
 
@@ -414,7 +431,26 @@ sync_to_github() {
   fi
 
   echo "⬆️  正在推送到 GitHub（origin/${branch}）..."
-  git push -u origin "$branch"
+  local push_ok=0
+  for attempt in 1 2 3; do
+    if [ "$attempt" -eq 1 ]; then
+      if git push -u origin "$branch"; then
+        push_ok=1
+        break
+      fi
+    else
+      echo "⚠️  推送失败，正在使用 HTTP/1.1 进行第 ${attempt}/3 次重试..."
+      sleep 2
+      if git -c http.version=HTTP/1.1 push -u origin "$branch"; then
+        push_ok=1
+        break
+      fi
+    fi
+  done
+  if [ "$push_ok" -ne 1 ]; then
+    echo "❌ 推送到 GitHub（origin/${branch}）失败，请检查网络或 Git 鉴权。"
+    exit 1
+  fi
 
   echo ""
   if [ -n "$bumped_version" ]; then

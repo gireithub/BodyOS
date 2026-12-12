@@ -21,7 +21,7 @@ const MODE_NAME: Record<RehabMode, string> = {
   minimal: '脚踝 2 分钟保底版',
   core_strength: '核心护腰完整版',
   core_quick: '侧桥+臀桥精简版',
-  acute_relief: '长途开车 5 分钟急救',
+  acute_relief: '久坐护腰急救',
 };
 
 function summarizeWorkout(w: WorkoutLog): { doneSets: number; totalSets: number; volumeKg: number } {

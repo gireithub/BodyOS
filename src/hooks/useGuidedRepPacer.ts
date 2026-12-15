@@ -17,6 +17,8 @@ interface UseGuidedRepPacerOptions {
   playSwitchSide: () => void;
   playRestDone: () => void;
   playRepTick?: () => void;
+  autoStart?: boolean;
+  onAutoStartConsumed?: () => void;
 }
 
 export interface GuidedRepPacerState {
@@ -58,6 +60,8 @@ export function useGuidedRepPacer({
   playSwitchSide,
   playRestDone,
   playRepTick,
+  autoStart = false,
+  onAutoStartConsumed,
 }: UseGuidedRepPacerOptions): GuidedRepPacerState {
   const [status, setStatus] = useState<PacerStatus>('idle');
   const [currentRep, setCurrentRep] = useState(0);
@@ -109,6 +113,8 @@ export function useGuidedRepPacer({
     segments,
     targetReps,
     perSide,
+    autoStart,
+    onAutoStartConsumed,
   });
   cbRef.current = {
     onSetComplete,
@@ -120,6 +126,8 @@ export function useGuidedRepPacer({
     segments,
     targetReps,
     perSide,
+    autoStart,
+    onAutoStartConsumed,
   };
 
   const stop = useCallback(() => {
@@ -142,10 +150,6 @@ export function useGuidedRepPacer({
     setPrepSecLeft(PREP_SEC);
     setSwitchSecLeft(SWITCH_SEC);
   }, []);
-
-  useEffect(() => {
-    stop();
-  }, [stepKey, stop]);
 
   const enterSeg = useCallback((segIdx: number) => {
     const seg = cbRef.current.segments[segIdx];
@@ -180,6 +184,14 @@ export function useGuidedRepPacer({
     setPrepSecLeft(PREP_SEC);
     cbRef.current.playPrepBeat(PREP_SEC);
   }, []);
+
+  useEffect(() => {
+    stop();
+    if (cbRef.current.autoStart) {
+      cbRef.current.onAutoStartConsumed?.();
+      start();
+    }
+  }, [stepKey, stop, start]);
 
   const skipPrep = useCallback(() => {
     if (ref.current.status === 'prep') {

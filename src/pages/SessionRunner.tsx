@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, CheckCircle2, Info, SkipForward, Timer, Trash2 } from 'lucide-react';
 import { EXERCISE_MAP } from '../catalog/exercises';
 import { ExerciseGuideModal } from '../components/ExerciseGuideModal';
@@ -10,6 +10,11 @@ import {
 } from '../components/runner/MainWorkoutView';
 import { formatClock, RunnerShell, useVisualFlash } from '../components/runner/RunnerShell';
 import { WarmupPacerPanel } from '../components/runner/WarmupPacerPanel';
+import {
+  resolveMainSetCompletion,
+  resolveStretchStepOutcome,
+  type CompletionSource,
+} from '../domain/runnerFlow';
 import { resolveExerciseMedia } from '../domain/videoLinks';
 import { summarizeDraftProgress, WORKOUT_DRAFT_SLOT } from '../domain/workoutDraft';
 import { useAudioCues } from '../hooks/useAudioCues';
@@ -94,11 +99,13 @@ export function SessionRunner() {
     () => state?.syncedPrefs.metronomeDefault ?? false,
   );
   const [stretchVisualPhase, setStretchVisualPhase] = useState<'idle' | 'start' | 'peak'>('idle');
-  const [stretchAutoNext, setStretchAutoNext] = useState<number | null>(null);
+  const [stretchAutoStartKey, setStretchAutoStartKey] = useState<string | null>(null);
   const [finishModalOpen, setFinishModalOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [noteInput, setNoteInput] = useState('');
   const [advanceAdHoc, setAdvanceAdHoc] = useState(false);
+  const autoFinishingRef = useRef(false);
+  const activeStretchPillRef = useRef<HTMLButtonElement | null>(null);
 
   const [guideModal, setGuideModal] = useState<{
     exercise: ExerciseDef;
@@ -110,27 +117,18 @@ export function SessionRunner() {
   } | null>(null);
 
   useEffect(() => {
-    setStretchAutoNext(null);
-  }, [payload?.activeStretchIdx, payload?.phase]);
+    setStretchAutoStartKey(null);
+  }, [payload?.phase]);
 
   useEffect(() => {
-    if (stretchAutoNext === null || !payload) return;
-    if (stretchAutoNext <= 0) {
-      setStretchAutoNext(null);
-      const nextIdx = payload.stretchItems.findIndex(
-        (it, i) => i > payload.activeStretchIdx && !it.completed,
-      );
-      if (nextIdx >= 0) {
-        void updateWorkoutDraft((p) => ({ ...p, activeStretchIdx: nextIdx }));
-      }
-      return;
+    if (payload?.phase === 'stretch') {
+      activeStretchPillRef.current?.scrollIntoView?.({
+        behavior: 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
     }
-    const id = window.setTimeout(
-      () => setStretchAutoNext((v) => (v !== null ? v - 1 : null)),
-      1000,
-    );
-    return () => window.clearTimeout(id);
-  }, [stretchAutoNext, payload, updateWorkoutDraft]);
+  }, [payload?.activeStretchIdx, payload?.phase]);
 
   // 若恢复草稿时组休早已过期（> 2 秒前），静默清理避免数小时后突然误响铃闪屏
   useEffect(() => {
@@ -185,6 +183,14 @@ export function SessionRunner() {
     if (nextCompleted) triggerFlash('accent');
 
     void updateWorkoutDraft((prev) => {
+      const outcome = resolveMainSetCompletion(
+        prev.mainExercises,
+        exIdx,
+        setIdx,
+        nextCompleted,
+        prev.stretchItems.length,
+      );
+
       const nextExs = prev.mainExercises.map((ex, i) => {
         if (i !== exIdx) return ex;
         return {
@@ -196,14 +202,38 @@ export function SessionRunner() {
       });
 
       let restTimer = prev.restTimer;
-      if (nextCompleted && targetSet.restSec > 0) {
+      if (outcome.clearRest) {
+        restTimer = undefined;
+      } else if (outcome.startRest && targetSet.restSec > 0) {
+        const restLabel =
+          outcome.kind === 'next-exercise'
+            ? `下项：${prev.mainExercises[outcome.nextIdx].displayName} · 组休`
+            : `${prev.mainExercises[exIdx].displayName} · 组休`;
         restTimer = {
           endTimestamp: Date.now() + targetSet.restSec * 1000,
           totalSec: targetSet.restSec,
-          label: `${prev.mainExercises[exIdx].displayName} · 组休`,
+          label: restLabel,
         };
-      } else if (!nextCompleted) {
-        restTimer = undefined;
+      }
+
+      if (outcome.kind === 'next-exercise') {
+        return {
+          ...prev,
+          mainExercises: nextExs,
+          activeExerciseIdx: outcome.nextIdx,
+          restTimer,
+        };
+      }
+
+      if (outcome.kind === 'enter-stretch') {
+        const firstIncompleteStretch = prev.stretchItems.findIndex((it) => !it.completed);
+        return {
+          ...prev,
+          mainExercises: nextExs,
+          phase: 'stretch',
+          activeStretchIdx: firstIncompleteStretch >= 0 ? firstIncompleteStretch : 0,
+          restTimer: undefined,
+        };
       }
 
       return { ...prev, mainExercises: nextExs, restTimer };
@@ -281,6 +311,61 @@ export function SessionRunner() {
   const currentStretchEx = currentStretch
     ? EXERCISE_MAP[currentStretch.exerciseId] ?? customExercises[currentStretch.exerciseId]
     : undefined;
+  const currentStretchStepKey = currentStretch
+    ? `${currentStretch.id}-${payload.activeStretchIdx}`
+    : 'none';
+
+  const completeStretchStep = async (idx: number, source: CompletionSource) => {
+    if (autoFinishingRef.current) return;
+    const outcome = resolveStretchStepOutcome(payload, idx, source);
+
+    if (outcome.kind === 'next-step') {
+      const nextItem = payload.stretchItems[outcome.nextIdx];
+      const nextKey = nextItem ? `${nextItem.id}-${outcome.nextIdx}` : null;
+      setStretchAutoStartKey(outcome.autoStart ? nextKey : null);
+      void updateWorkoutDraft((p) => ({
+        ...p,
+        stretchItems: p.stretchItems.map((it, i) =>
+          i === idx ? { ...it, completed: true } : it,
+        ),
+        activeStretchIdx: outcome.nextIdx,
+      }));
+      return;
+    }
+
+    if (outcome.kind === 'open-finish-modal') {
+      setStretchAutoStartKey(null);
+      void updateWorkoutDraft((p) => ({
+        ...p,
+        stretchItems: p.stretchItems.map((it, i) =>
+          i === idx ? { ...it, completed: true } : it,
+        ),
+      }));
+      setNoteInput(payload.note);
+      setAdvanceAdHoc(!payload.isAdHoc);
+      setConfirmDiscard(false);
+      setFinishModalOpen(true);
+      return;
+    }
+
+    autoFinishingRef.current = true;
+    setStretchAutoStartKey(null);
+    try {
+      await updateWorkoutDraft((p) => ({
+        ...p,
+        stretchItems: p.stretchItems.map((it, i) =>
+          i === idx ? { ...it, completed: true } : it,
+        ),
+      }));
+      await finishWorkout({
+        outcome: 'completed',
+        advancesQueue: true,
+        note: payload.note,
+      });
+    } finally {
+      autoFinishingRef.current = false;
+    }
+  };
 
   const activeRestTimer =
     payload.restTimer && payload.restTimer.endTimestamp > Date.now() - 2000
@@ -365,6 +450,13 @@ export function SessionRunner() {
     ) : undefined;
 
   const belowHalf = progress.ratio < 0.5;
+  const scrollResetKey = `${payload.phase}-${
+    payload.phase === 'warmup'
+      ? (payload.activeWarmupIdx ?? 0)
+      : payload.phase === 'main'
+        ? payload.activeExerciseIdx
+        : payload.activeStretchIdx
+  }`;
 
   return (
     <>
@@ -383,6 +475,7 @@ export function SessionRunner() {
         finishLabel="结束训练"
         subHeader={phaseTabs}
         bottomDock={mainBottomDock}
+        scrollResetKey={scrollResetKey}
       >
         {payload.phase === 'warmup' && (
           <WarmupPacerPanel
@@ -391,13 +484,27 @@ export function SessionRunner() {
             customExercises={customExercises}
             canSkipAnklePre={canSkipAnklePre}
             onSkipAnklePre={() =>
-              void updateWorkoutDraft((p) => ({
-                ...p,
-                anklePreSkipped: true,
-                warmupItems: p.warmupItems.map((it) =>
-                  it.isPrepended ? { ...it, completed: true } : it,
-                ),
-              }))
+              void updateWorkoutDraft((p) => {
+                const nextWarmupItems = p.warmupItems.map((it) =>
+                  it.isPrepended ? { ...it, completed: true, completedSets: it.sets } : it,
+                );
+                const curIdx = p.activeWarmupIdx ?? 0;
+                const firstRemaining = nextWarmupItems.findIndex((it) => !it.completed);
+                if (firstRemaining < 0) {
+                  return {
+                    ...p,
+                    anklePreSkipped: true,
+                    warmupItems: nextWarmupItems,
+                    phase: 'main',
+                  };
+                }
+                return {
+                  ...p,
+                  anklePreSkipped: true,
+                  warmupItems: nextWarmupItems,
+                  activeWarmupIdx: nextWarmupItems[curIdx]?.completed ? firstRemaining : curIdx,
+                };
+              })
             }
             onSelectIdx={(idx) =>
               void updateWorkoutDraft((p) => ({ ...p, activeWarmupIdx: idx }))
@@ -476,10 +583,12 @@ export function SessionRunner() {
                 return (
                   <button
                     key={item.id}
+                    ref={isActive ? activeStretchPillRef : null}
                     type="button"
-                    onClick={() =>
-                      void updateWorkoutDraft((p) => ({ ...p, activeStretchIdx: idx }))
-                    }
+                    onClick={() => {
+                      setStretchAutoStartKey(null);
+                      void updateWorkoutDraft((p) => ({ ...p, activeStretchIdx: idx }));
+                    }}
                     className={`tap-scale inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${
                       isActive
                         ? 'bg-[var(--timer)] text-[var(--timer-fg)]'
@@ -539,21 +648,8 @@ export function SessionRunner() {
                   </ul>
                 </div>
 
-                {stretchAutoNext !== null && (
-                  <div className="flex items-center justify-between rounded-2xl bg-[var(--timer-soft)] px-4 py-2.5 text-xs font-bold text-[var(--timer)]">
-                    <span>已完成！{stretchAutoNext} 秒后自动进下一拉伸…</span>
-                    <button
-                      type="button"
-                      onClick={() => setStretchAutoNext(null)}
-                      className="underline"
-                    >
-                      取消
-                    </button>
-                  </div>
-                )}
-
                 <GuidedTimerCard
-                  stepKey={`${currentStretch.id}-${payload.activeStretchIdx}`}
+                  stepKey={currentStretchStepKey}
                   mode="timed"
                   durationSec={currentStretch.durationSec ?? 35}
                   perSide={currentStretch.perSide}
@@ -562,30 +658,29 @@ export function SessionRunner() {
                   audio={audio}
                   onFlash={triggerFlash}
                   onVisualPhaseChange={setStretchVisualPhase}
-                  onComplete={() => {
-                    const idx = payload.activeStretchIdx;
-                    void updateWorkoutDraft((p) => ({
-                      ...p,
-                      stretchItems: p.stretchItems.map((it, i) =>
-                        i === idx ? { ...it, completed: true } : it,
-                      ),
-                    }));
-                    const hasNext = payload.stretchItems.some((it, i) => i > idx && !it.completed);
-                    if (hasNext) setStretchAutoNext(3);
-                  }}
+                  onComplete={() => void completeStretchStep(payload.activeStretchIdx, 'guided')}
+                  autoStart={stretchAutoStartKey === currentStretchStepKey}
+                  onAutoStartConsumed={() => setStretchAutoStartKey(null)}
                 />
 
                 <button
                   type="button"
                   onClick={() => {
+                    audio.unlock();
                     audio.playCheck();
                     const idx = payload.activeStretchIdx;
-                    void updateWorkoutDraft((p) => ({
-                      ...p,
-                      stretchItems: p.stretchItems.map((it, i) =>
-                        i === idx ? { ...it, completed: !it.completed } : it,
-                      ),
-                    }));
+                    if (currentStretch.completed) {
+                      setStretchAutoStartKey(null);
+                      void updateWorkoutDraft((p) => ({
+                        ...p,
+                        stretchItems: p.stretchItems.map((it, i) =>
+                          i === idx ? { ...it, completed: false } : it,
+                        ),
+                      }));
+                    } else {
+                      triggerFlash('accent');
+                      void completeStretchStep(idx, 'manual');
+                    }
                   }}
                   className="tap-scale inline-flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-extrabold"
                 >

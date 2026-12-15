@@ -26,6 +26,8 @@ export interface GuidedTimerCardProps {
   onFlash: (tone?: FlashTone) => void;
   onVisualPhaseChange?: (phase: 'idle' | 'start' | 'peak') => void;
   onComplete: () => void;
+  autoStart?: boolean;
+  onAutoStartConsumed?: () => void;
 }
 
 /**
@@ -45,6 +47,8 @@ export function GuidedTimerCard({
   onFlash,
   onVisualPhaseChange,
   onComplete,
+  autoStart = false,
+  onAutoStartConsumed,
 }: GuidedTimerCardProps) {
   const stretchBreathAudio = useAppStore((s) => s.stretchBreathAudio);
   const setStretchBreathAudio = useAppStore((s) => s.setStretchBreathAudio);
@@ -61,6 +65,8 @@ export function GuidedTimerCard({
     audio,
     onFlash,
     onComplete,
+    autoStart,
+    onAutoStartConsumed,
   });
 
   useEffect(() => {

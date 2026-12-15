@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { EXERCISE_MAP } from '../../catalog/exercises';
 import { getWarmupCadence } from '../../domain/flowGuidance';
+import { resolveWarmupStepOutcome, type CompletionSource } from '../../domain/runnerFlow';
 import { resolveExerciseMedia } from '../../domain/videoLinks';
 import { useGuidedRepPacer, type PacerSpeed } from '../../hooks/useGuidedRepPacer';
 import type { AudioCuesApi } from '../../hooks/useAudioCues';
@@ -64,52 +65,64 @@ export function WarmupPacerPanel({
   const isTimed = Boolean(current?.durationSec && !current?.reps);
 
   const [timerVisualPhase, setTimerVisualPhase] = useState<'idle' | 'start' | 'peak'>('idle');
-  const [autoAdvanceSec, setAutoAdvanceSec] = useState<number | null>(null);
+  const [autoStartForKey, setAutoStartForKey] = useState<string | null>(null);
+  const activePillRef = useRef<HTMLButtonElement | null>(null);
 
-  const handleStepComplete = useCallback(() => {
-    if (!current) return;
-    const totalSets = Math.max(1, current.sets);
-    const doneSets = current.completedSets ?? (current.completed ? totalSets : 0);
-    if (onCompleteSet && totalSets > 1 && doneSets + 1 < totalSets) {
-      onCompleteSet(safeIdx);
+  const currentStepKey = current ? `${current.id}-${safeIdx}` : 'none';
+
+  const handleStepComplete = useCallback(
+    (source: CompletionSource) => {
+      if (!current) return;
+      const outcome = resolveWarmupStepOutcome(items, safeIdx, source);
+      if (outcome.kind === 'increment-set') {
+        if (onCompleteSet) {
+          onCompleteSet(safeIdx);
+        } else {
+          onToggleStep(safeIdx, true);
+        }
+        onFlash('accent');
+        setAutoStartForKey(null);
+        return;
+      }
+
+      onToggleStep(safeIdx, true);
       onFlash('accent');
-      return;
-    }
-    onToggleStep(safeIdx, true);
-    onFlash('accent');
-    const nextIncomplete = items.findIndex((it, i) => i > safeIdx && !it.completed);
-    if (nextIncomplete >= 0) {
-      setAutoAdvanceSec(3);
-    }
-  }, [current, items, onCompleteSet, onFlash, onToggleStep, safeIdx]);
+
+      if (outcome.kind === 'next-step') {
+        const nextItem = items[outcome.nextIdx];
+        const nextKey = nextItem ? `${nextItem.id}-${outcome.nextIdx}` : null;
+        setAutoStartForKey(outcome.autoStart ? nextKey : null);
+        onSelectIdx(outcome.nextIdx);
+        return;
+      }
+
+      setAutoStartForKey(null);
+      onFinishWarmup();
+    },
+    [current, items, onCompleteSet, onFinishWarmup, onFlash, onSelectIdx, onToggleStep, safeIdx],
+  );
 
   useEffect(() => {
-    setAutoAdvanceSec(null);
+    activePillRef.current?.scrollIntoView?.({
+      behavior: 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
   }, [safeIdx]);
 
-  useEffect(() => {
-    if (autoAdvanceSec === null) return;
-    if (autoAdvanceSec <= 0) {
-      setAutoAdvanceSec(null);
-      const nextIdx = items.findIndex((it, i) => i > safeIdx && !it.completed);
-      if (nextIdx >= 0) onSelectIdx(nextIdx);
-      return;
-    }
-    const id = window.setTimeout(() => setAutoAdvanceSec((v) => (v !== null ? v - 1 : null)), 1000);
-    return () => window.clearTimeout(id);
-  }, [autoAdvanceSec, items, onSelectIdx, safeIdx]);
-
   const pacer = useGuidedRepPacer({
-    stepKey: current ? `${current.id}-${safeIdx}` : 'none',
+    stepKey: currentStepKey,
     targetReps: current?.reps ?? 10,
     perSide: Boolean(current?.perSide),
     cadence,
-    onSetComplete: handleStepComplete,
+    onSetComplete: () => handleStepComplete('guided'),
     playPrepBeat: audio.playPrepBeat,
     playMetronomePhase: audio.playMetronomePhase,
     playSwitchSide: audio.playSwitchSide,
     playRestDone: audio.playRestDone,
     playRepTick: audio.playRepTick,
+    autoStart: !isTimed && autoStartForKey === currentStepKey,
+    onAutoStartConsumed: () => setAutoStartForKey(null),
   });
 
   const activePhase = isTimed ? timerVisualPhase : pacer.visualPhase;
@@ -124,7 +137,11 @@ export function WarmupPacerPanel({
           </span>
           <button
             type="button"
-            onClick={onSkipAnklePre}
+            onClick={() => {
+              setAutoStartForKey(null);
+              pacer.stop();
+              onSkipAnklePre();
+            }}
             className="tap-scale shrink-0 rounded-xl bg-[var(--rehab)] px-3 py-1.5 text-xs font-extrabold text-[var(--rehab-fg)]"
           >
             一键跳过
@@ -139,8 +156,12 @@ export function WarmupPacerPanel({
           return (
             <button
               key={item.id}
+              ref={isActive ? activePillRef : null}
               type="button"
-              onClick={() => onSelectIdx(idx)}
+              onClick={() => {
+                setAutoStartForKey(null);
+                onSelectIdx(idx);
+              }}
               className={`tap-scale inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
                 isActive
                   ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
@@ -213,22 +234,9 @@ export function WarmupPacerPanel({
             ))}
           </ul>
 
-          {autoAdvanceSec !== null && (
-            <div className="flex items-center justify-between rounded-2xl bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-bold text-[var(--accent)]">
-              <span>已完成！{autoAdvanceSec} 秒后自动进下一热身…</span>
-              <button
-                type="button"
-                onClick={() => setAutoAdvanceSec(null)}
-                className="underline"
-              >
-                取消
-              </button>
-            </div>
-          )}
-
           {isTimed ? (
             <GuidedTimerCard
-              stepKey={`${current.id}-${safeIdx}`}
+              stepKey={currentStepKey}
               mode="timed"
               durationSec={current.durationSec}
               perSide={current.perSide}
@@ -236,7 +244,9 @@ export function WarmupPacerPanel({
               audio={audio}
               onFlash={onFlash}
               onVisualPhaseChange={setTimerVisualPhase}
-              onComplete={handleStepComplete}
+              onComplete={() => handleStepComplete('guided')}
+              autoStart={isTimed && autoStartForKey === currentStepKey}
+              onAutoStartConsumed={() => setAutoStartForKey(null)}
             />
           ) : (
             <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-3.5">
@@ -342,9 +352,10 @@ export function WarmupPacerPanel({
                     audio.playCheck();
                     if (current.completed) {
                       onToggleStep(safeIdx, false);
-                      setAutoAdvanceSec(null);
+                      setAutoStartForKey(null);
                     } else {
-                      handleStepComplete();
+                      pacer.stop();
+                      handleStepComplete('manual');
                     }
                   }}
                   className="tap-scale inline-flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[var(--accent)] text-xs font-black text-[var(--accent-fg)]"
@@ -372,7 +383,11 @@ export function WarmupPacerPanel({
           </span>
           <button
             type="button"
-            onClick={onFinishWarmup}
+            onClick={() => {
+              setAutoStartForKey(null);
+              pacer.stop();
+              onFinishWarmup();
+            }}
             className="inline-flex items-center gap-1 font-extrabold text-[var(--accent)]"
           >
             <span>进入主训</span>
@@ -386,7 +401,10 @@ export function WarmupPacerPanel({
               <div key={item.id} className="flex items-center gap-2.5 py-2">
                 <button
                   type="button"
-                  onClick={() => onSelectIdx(idx)}
+                  onClick={() => {
+                    setAutoStartForKey(null);
+                    onSelectIdx(idx);
+                  }}
                   className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                 >
                   <ExerciseVisual
@@ -416,7 +434,12 @@ export function WarmupPacerPanel({
                   type="button"
                   onClick={() => {
                     audio.playCheck();
-                    onToggleStep(idx);
+                    if (!item.completed && idx === safeIdx) {
+                      pacer.stop();
+                      handleStepComplete('manual');
+                    } else {
+                      onToggleStep(idx);
+                    }
                   }}
                   aria-label={`勾选 ${item.name}`}
                   className={`tap-scale inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition-colors ${

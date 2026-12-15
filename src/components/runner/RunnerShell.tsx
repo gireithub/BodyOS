@@ -48,6 +48,7 @@ interface RunnerShellProps {
   finishLabel?: string;
   subHeader?: ReactNode;
   bottomDock?: ReactNode;
+  scrollResetKey?: string | number;
   children: ReactNode;
 }
 
@@ -61,10 +62,16 @@ export function RunnerShell({
   finishLabel = '结束',
   subHeader,
   bottomDock,
+  scrollResetKey,
   children,
 }: RunnerShellProps) {
   const soundEnabled = useAppStore((s) => s.soundEnabled);
   const setSoundEnabled = useAppStore((s) => s.setSoundEnabled);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    scrollContainerRef.current?.scrollTo({ top: 0 });
+  }, [scrollResetKey]);
 
   const flashColor =
     flash?.tone === 'timer'
@@ -144,7 +151,10 @@ export function RunnerShell({
       </header>
 
       {/* 主内容滚动区 */}
-      <div className="flex-1 overflow-y-auto overscroll-y-contain px-3 py-3">
+      <div
+        ref={scrollContainerRef}
+        className="flex-1 overflow-y-auto overscroll-y-contain px-3 py-3"
+      >
         <div className="mx-auto w-full max-w-3xl">{children}</div>
       </div>
 

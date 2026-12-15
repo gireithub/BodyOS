@@ -26,6 +26,9 @@ export interface UnifiedStepTimerOptions {
   audio: AudioCuesApi;
   onFlash?: (tone?: 'accent' | 'timer' | 'rehab') => void;
   onComplete: () => void;
+  /** 切换至新 stepKey 后是否自动进入 3 秒预备并开始计时 */
+  autoStart?: boolean;
+  onAutoStartConsumed?: () => void;
 }
 
 export interface UnifiedStepTimerApi {
@@ -73,6 +76,8 @@ export function useUnifiedStepTimer({
   audio,
   onFlash,
   onComplete,
+  autoStart = false,
+  onAutoStartConsumed,
 }: UnifiedStepTimerOptions): UnifiedStepTimerApi {
   const [status, setStatus] = useState<StepTimerStatus>('idle');
   const [side, setSide] = useState<1 | 2>(1);
@@ -97,6 +102,8 @@ export function useUnifiedStepTimer({
     audio,
     onFlash,
     onComplete,
+    autoStart,
+    onAutoStartConsumed,
   });
   optsRef.current = {
     mode,
@@ -109,6 +116,8 @@ export function useUnifiedStepTimer({
     audio,
     onFlash,
     onComplete,
+    autoStart,
+    onAutoStartConsumed,
   };
 
   // 所有计时基准使用绝对时间戳（毫秒）
@@ -153,10 +162,6 @@ export function useUnifiedStepTimer({
     setHoldSecLeft(optsRef.current.holdSecPerRep);
     setBreath(null);
   }, []);
-
-  useEffect(() => {
-    stop();
-  }, [stepKey, durationSec, holdSecPerRep, stop]);
 
   const enterRunning = useCallback((forSide: 1 | 2) => {
     const now = Date.now();
@@ -205,6 +210,14 @@ export function useUnifiedStepTimer({
     setPrepSecLeft(PREP_SEC);
     optsRef.current.audio.playPrepBeat(PREP_SEC);
   }, []);
+
+  useEffect(() => {
+    stop();
+    if (optsRef.current.autoStart) {
+      optsRef.current.onAutoStartConsumed?.();
+      start();
+    }
+  }, [stepKey, durationSec, holdSecPerRep, stop, start]);
 
   const skipPrep = useCallback(() => {
     const st = engineRef.current.status;

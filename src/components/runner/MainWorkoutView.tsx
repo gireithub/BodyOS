@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Check,
@@ -534,8 +534,19 @@ export function MainWorkoutView({
   const workouts = useAppStore((s) => s.workouts);
   const [cuesOpen, setCuesOpen] = useState(false);
   const [editingSetIdx, setEditingSetIdx] = useState<number | null>(null);
+  const activePillRef = useRef<HTMLButtonElement | null>(null);
 
   const safeIdx = Math.min(Math.max(0, activeIdx), Math.max(0, exercises.length - 1));
+
+  useEffect(() => {
+    setCuesOpen(false);
+    setEditingSetIdx(null);
+    activePillRef.current?.scrollIntoView?.({
+      behavior: 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [safeIdx]);
   const current = exercises[safeIdx];
   const exDef = current
     ? EXERCISE_MAP[current.exerciseId] ?? customExercises[current.exerciseId]
@@ -565,6 +576,7 @@ export function MainWorkoutView({
           return (
             <button
               key={`${ex.exerciseId}-${idx}`}
+              ref={isActive ? activePillRef : null}
               type="button"
               onClick={() => {
                 setCuesOpen(false);

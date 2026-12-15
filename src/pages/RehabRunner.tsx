@@ -13,6 +13,7 @@ import { ExerciseGuideModal } from '../components/ExerciseGuideModal';
 import { ExerciseVisual } from '../components/ExerciseVisual';
 import { GuidedTimerCard } from '../components/runner/GuidedTimerCard';
 import { RunnerShell, useVisualFlash } from '../components/runner/RunnerShell';
+import { resolveRehabStepOutcome, type CompletionSource } from '../domain/runnerFlow';
 import { resolveExerciseMedia } from '../domain/videoLinks';
 import { useAudioCues } from '../hooks/useAudioCues';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -46,18 +47,27 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
   const { flash, triggerFlash } = useVisualFlash();
 
   const [visualPhase, setVisualPhase] = useState<'idle' | 'start' | 'peak'>('idle');
-  const [autoAdvanceSec, setAutoAdvanceSec] = useState<number | null>(null);
+  const [rehabAutoStartKey, setRehabAutoStartKey] = useState<string | null>(null);
   const [finishModalOpen, setFinishModalOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [noteInput, setNoteInput] = useState('');
   const [assessment, setAssessment] = useState<Record<string, boolean | number>>({});
   const [guideExercise, setGuideExercise] = useState<ExerciseDef | null>(null);
   const recoveredEmptyAcuteRef = useRef(false);
+  const autoFinishingRef = useRef(false);
+  const activePillRef = useRef<HTMLButtonElement | null>(null);
 
   const safeIdx = payload
     ? Math.min(Math.max(0, payload.activeStepIdx), Math.max(0, payload.steps.length - 1))
     : 0;
   const currentStep = payload?.steps[safeIdx];
+  const mod = payload && plans ? plans.rehabModules[payload.moduleId] : undefined;
+  const stageDef =
+    payload && !acute && payload.mode === 'daily' && payload.stage !== undefined
+      ? mod?.stages.find((st) => st.stage === payload.stage)
+      : undefined;
+  const criteria = stageDef?.criteria ?? [];
+  const hasCriteria = criteria.length > 0;
 
   // 直接访问/刷新 #/runner/acute 且尚无草稿（或存在旧版空步骤草稿）时自动初始化急救草稿，避免卡死
   useEffect(() => {
@@ -73,31 +83,18 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
   }, [acute, plans, draftRow, payload, startAcuteDriving]);
 
   useEffect(() => {
-    setAutoAdvanceSec(null);
+    activePillRef.current?.scrollIntoView?.({
+      behavior: 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
   }, [safeIdx]);
 
-  useEffect(() => {
-    if (autoAdvanceSec === null || !payload || !slot) return;
-    if (autoAdvanceSec <= 0) {
-      setAutoAdvanceSec(null);
-      const nextIdx = payload.steps.findIndex((s, i) => i > safeIdx && s.completedSets < s.sets);
-      if (nextIdx >= 0) {
-        void updateRehabDraft(slot, (p) => ({ ...p, activeStepIdx: nextIdx }));
-      }
-      return;
-    }
-    const id = window.setTimeout(
-      () => setAutoAdvanceSec((v) => (v !== null ? v - 1 : null)),
-      1000,
-    );
-    return () => window.clearTimeout(id);
-  }, [autoAdvanceSec, payload, safeIdx, slot, updateRehabDraft]);
-
   const changeSetCount = useCallback(
-    (delta: 1 | -1) => {
-      if (!payload || !slot || !currentStep) return;
+    async (delta: 1 | -1, source: CompletionSource = 'manual') => {
+      if (!payload || !slot || !currentStep || autoFinishingRef.current) return;
       audio.unlock();
-      if (delta > 0) {
+      if (delta > 0 && source === 'manual') {
         audio.playCheck();
         triggerFlash('rehab');
       }
@@ -105,16 +102,104 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
         currentStep.sets,
         Math.max(0, currentStep.completedSets + delta),
       );
-      void updateRehabDraft(slot, (p) => ({
-        ...p,
-        steps: p.steps.map((s, i) => (i === safeIdx ? { ...s, completedSets: nextCompleted } : s)),
-      }));
-      if (delta > 0 && nextCompleted >= currentStep.sets) {
-        const hasNext = payload.steps.some((s, i) => i > safeIdx && s.completedSets < s.sets);
-        if (hasNext) setAutoAdvanceSec(3);
+
+      if (delta < 0) {
+        setRehabAutoStartKey(null);
+        void updateRehabDraft(slot, (p) => ({
+          ...p,
+          steps: p.steps.map((s, i) =>
+            i === safeIdx ? { ...s, completedSets: nextCompleted } : s,
+          ),
+        }));
+        return;
+      }
+
+      const outcome = resolveRehabStepOutcome(
+        payload.steps,
+        safeIdx,
+        nextCompleted,
+        hasCriteria,
+        source,
+      );
+
+      if (outcome.kind === 'stay') {
+        setRehabAutoStartKey(null);
+        void updateRehabDraft(slot, (p) => ({
+          ...p,
+          steps: p.steps.map((s, i) =>
+            i === safeIdx ? { ...s, completedSets: nextCompleted } : s,
+          ),
+        }));
+        return;
+      }
+
+      if (outcome.kind === 'next-step') {
+        const nextStep = payload.steps[outcome.nextIdx];
+        const nextKey = nextStep
+          ? `${nextStep.itemId}-${outcome.nextIdx}-${nextStep.completedSets}`
+          : null;
+        setRehabAutoStartKey(outcome.autoStart ? nextKey : null);
+        void updateRehabDraft(slot, (p) => ({
+          ...p,
+          steps: p.steps.map((s, i) =>
+            i === safeIdx ? { ...s, completedSets: nextCompleted } : s,
+          ),
+          activeStepIdx: outcome.nextIdx,
+        }));
+        return;
+      }
+
+      if (outcome.kind === 'open-finish-modal') {
+        setRehabAutoStartKey(null);
+        void updateRehabDraft(slot, (p) => ({
+          ...p,
+          steps: p.steps.map((s, i) =>
+            i === safeIdx ? { ...s, completedSets: nextCompleted } : s,
+          ),
+        }));
+        setNoteInput(payload.note);
+        setConfirmDiscard(false);
+        setFinishModalOpen(true);
+        return;
+      }
+
+      autoFinishingRef.current = true;
+      setRehabAutoStartKey(null);
+      try {
+        const updatedSteps = payload.steps.map((s, i) =>
+          i === safeIdx ? { ...s, completedSets: nextCompleted } : s,
+        );
+        await updateRehabDraft(slot, (p) => ({
+          ...p,
+          steps: p.steps.map((s, i) =>
+            i === safeIdx ? { ...s, completedSets: nextCompleted } : s,
+          ),
+        }));
+        if (acute) {
+          const doneIds = updatedSteps
+            .filter((s) => s.completedSets > 0)
+            .map((s) => s.itemId);
+          await finishAcuteDriving(doneIds, payload.note);
+        } else {
+          await finishRehab(slot, { note: payload.note });
+        }
+      } finally {
+        autoFinishingRef.current = false;
       }
     },
-    [audio, currentStep, payload, safeIdx, slot, triggerFlash, updateRehabDraft],
+    [
+      acute,
+      audio,
+      currentStep,
+      finishAcuteDriving,
+      finishRehab,
+      hasCriteria,
+      payload,
+      safeIdx,
+      slot,
+      triggerFlash,
+      updateRehabDraft,
+    ],
   );
 
   if (!payload || !plans) {
@@ -145,12 +230,9 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
     acute && currentStep?.exerciseId === 'acute-supported-traction-breathing';
 
   const completedStepsCount = payload.steps.filter((s) => s.completedSets >= s.sets).length;
-  const mod = plans.rehabModules[payload.moduleId];
-  const stageDef =
-    !acute && payload.mode === 'daily' && payload.stage !== undefined
-      ? mod?.stages.find((st) => st.stage === payload.stage)
-      : undefined;
-  const criteria = stageDef?.criteria ?? [];
+  const currentStepKey = currentStep
+    ? `${currentStep.itemId}-${safeIdx}-${currentStep.completedSets}`
+    : 'none';
 
   const hasPrev = safeIdx > 0;
   const hasNext = safeIdx < payload.steps.length - 1;
@@ -161,7 +243,10 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
       <button
         type="button"
         disabled={!hasPrev}
-        onClick={() => void updateRehabDraft(slot, (p) => ({ ...p, activeStepIdx: safeIdx - 1 }))}
+        onClick={() => {
+          setRehabAutoStartKey(null);
+          void updateRehabDraft(slot, (p) => ({ ...p, activeStepIdx: safeIdx - 1 }));
+        }}
         aria-label="上一项"
         className="tap-scale inline-flex h-13 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] disabled:opacity-30"
       >
@@ -171,7 +256,7 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
       {currentStep.completedSets > 0 && (
         <button
           type="button"
-          onClick={() => changeSetCount(-1)}
+          onClick={() => void changeSetCount(-1, 'manual')}
           aria-label="撤回 1 组"
           className="tap-scale inline-flex h-13 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]"
         >
@@ -182,7 +267,7 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
       {!stepDone ? (
         <button
           type="button"
-          onClick={() => changeSetCount(1)}
+          onClick={() => void changeSetCount(1, 'manual')}
           className="tap-scale flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--rehab)] px-4 text-sm font-black text-[var(--rehab-fg)] shadow-lg"
         >
           <Plus className="h-5 w-5 stroke-[3]" />
@@ -193,9 +278,10 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
       ) : hasNext ? (
         <button
           type="button"
-          onClick={() =>
-            void updateRehabDraft(slot, (p) => ({ ...p, activeStepIdx: safeIdx + 1 }))
-          }
+          onClick={() => {
+            setRehabAutoStartKey(null);
+            void updateRehabDraft(slot, (p) => ({ ...p, activeStepIdx: safeIdx + 1 }));
+          }}
           className="tap-scale flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-sm font-black text-[var(--accent-fg)] shadow-lg"
         >
           <span>下一项</span>
@@ -219,7 +305,10 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
       <button
         type="button"
         disabled={!hasNext}
-        onClick={() => void updateRehabDraft(slot, (p) => ({ ...p, activeStepIdx: safeIdx + 1 }))}
+        onClick={() => {
+          setRehabAutoStartKey(null);
+          void updateRehabDraft(slot, (p) => ({ ...p, activeStepIdx: safeIdx + 1 }));
+        }}
         aria-label="下一项"
         className="tap-scale inline-flex h-13 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] disabled:opacity-30"
       >
@@ -243,6 +332,7 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
         }}
         finishLabel="完成打卡"
         bottomDock={bottomDock}
+        scrollResetKey={safeIdx}
       >
         <div className="space-y-3 pb-3">
           {/* 步骤进度胶囊 */}
@@ -253,10 +343,12 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
               return (
                 <button
                   key={step.itemId}
+                  ref={isActive ? activePillRef : null}
                   type="button"
-                  onClick={() =>
-                    void updateRehabDraft(slot, (p) => ({ ...p, activeStepIdx: idx }))
-                  }
+                  onClick={() => {
+                    setRehabAutoStartKey(null);
+                    void updateRehabDraft(slot, (p) => ({ ...p, activeStepIdx: idx }));
+                  }}
                   className={`tap-scale inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${
                     isActive
                       ? 'bg-[var(--rehab)] text-[var(--rehab-fg)]'
@@ -359,23 +451,10 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
                 </ul>
               </div>
 
-              {autoAdvanceSec !== null && (
-                <div className="flex items-center justify-between rounded-2xl bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-bold text-[var(--accent)]">
-                  <span>本项已完成！{autoAdvanceSec} 秒后自动进下一项…</span>
-                  <button
-                    type="button"
-                    onClick={() => setAutoAdvanceSec(null)}
-                    className="underline"
-                  >
-                    取消
-                  </button>
-                </div>
-              )}
-
               {/* 统一防漂移计时 / 保持发力跟练器 */}
               {(isTimed || isHold) && (
                 <GuidedTimerCard
-                  stepKey={`${currentStep.itemId}-${safeIdx}-${currentStep.completedSets}`}
+                  stepKey={currentStepKey}
                   mode={isTimed ? 'timed' : 'hold'}
                   durationSec={currentStep.durationSec}
                   holdSecPerRep={currentStep.holdSecPerRep}
@@ -386,7 +465,9 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
                   audio={audio}
                   onFlash={triggerFlash}
                   onVisualPhaseChange={setVisualPhase}
-                  onComplete={() => changeSetCount(1)}
+                  onComplete={() => void changeSetCount(1, 'guided')}
+                  autoStart={rehabAutoStartKey === currentStepKey}
+                  onAutoStartConsumed={() => setRehabAutoStartKey(null)}
                 />
               )}
             </>

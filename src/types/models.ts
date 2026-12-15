@@ -290,6 +290,8 @@ export interface RehabLog extends SyncRecord {
   stage?: number;
   usedResistanceBand?: boolean;
   completedItemIds: string[];
+  /** 每项已完成组数（可选，向后兼容旧记录），用于同日先打卡后补练精确续接 */
+  itemSets?: Record<string, number>;
   assessment?: Record<string, boolean | number>;
   note?: string;
 }
@@ -409,6 +411,10 @@ export interface WorkoutDraftPayload {
   activeStretchIdx: number;
   restTimer?: RestTimerState;
   note: string;
+  /** 若是从今日已打卡记录继续补练，保留原记录 ID/日期与队列推进状态以便原地合并 */
+  editingLogId?: string;
+  editingLogDate?: LocalDate;
+  originalAdvancesQueue?: boolean;
 }
 
 export interface RehabDraftStep {
@@ -436,6 +442,10 @@ export interface RehabDraftPayload {
   steps: RehabDraftStep[];
   activeStepIdx: number;
   note: string;
+  /** 若是从今日已打卡记录继续补练，保留原记录 ID/日期与已有自评以便原地合并 */
+  editingLogId?: string;
+  editingLogDate?: LocalDate;
+  initialAssessment?: Record<string, boolean | number>;
 }
 
 export interface ActiveSessionDraft {

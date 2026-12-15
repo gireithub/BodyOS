@@ -5,7 +5,10 @@ import {
   computeWeeklyRehabProgress,
   evaluateAnkleRedLight,
   evaluateRehabUpgrade,
+  findTodayRehabProgress,
+  moduleHasBandCondition,
   resolveRehabItems,
+  resolveRehabModeItems,
 } from '../rehab';
 import type { DailyCheckInLog, RehabLog, WorkoutLog } from '../../types/models';
 
@@ -169,5 +172,80 @@ describe('domain/rehab', () => {
     expect(withBand.some((i) => i.id === 's1-wall-eversion')).toBe(false);
     expect(withBand.some((i) => i.id === 's1-band-eversion')).toBe(true);
     expect(withBand.some((i) => i.id === 's1-band-inversion')).toBe(true);
+  });
+
+  it('detects band-conditioned modules and computes precise same-day rehab progress with itemSets & legacy fallback', () => {
+    expect(moduleHasBandCondition(ankleMod)).toBe(true);
+    expect(moduleHasBandCondition(plans.rehabModules['core-back'])).toBe(false);
+
+    const withBandState = { stage: 1, useResistanceBand: true, affectedSide: 'right' as const };
+    const stage1WithBand = resolveRehabModeItems(ankleMod, withBandState, 'daily');
+    expect(stage1WithBand.length).toBe(7);
+
+    // 办公室完成除弹力带外 4 项满组 + 慢速提踵做了 1/3 组，两个弹力带项 0/3
+    const partialLog: RehabLog = {
+      id: 'r-partial',
+      date: '2026-12-15',
+      moduleId: 'right-ankle',
+      mode: 'daily',
+      stage: 1,
+      usedResistanceBand: true,
+      completedItemIds: ['s1-short-foot', 's1-ankle-circles', 's1-sls-affected', 's1-sls-other'],
+      itemSets: {
+        's1-short-foot': 3,
+        's1-ankle-circles': 2,
+        's1-slow-calf-raise': 1,
+        's1-sls-affected': 3,
+        's1-sls-other': 2,
+      },
+      updatedAt: '2026-12-15T04:00:00.000Z',
+      updatedBy: 'dev-a',
+    };
+
+    const prog = findTodayRehabProgress(
+      'right-ankle',
+      ankleMod,
+      withBandState,
+      '2026-12-15',
+      [partialLog],
+    );
+    expect(prog).not.toBeNull();
+    expect(prog?.totalItems).toBe(7);
+    expect(prog?.completedItems).toBe(4);
+    expect(prog?.remainingItems).toBe(3);
+    expect(prog?.completedSets).toBe(11);
+    expect(prog?.itemCompletedSets['s1-slow-calf-raise']).toBe(1);
+    expect(prog?.itemCompletedSets['s1-band-eversion']).toBe(0);
+    // 第一个未完成项应为索引 2（s1-band-eversion）
+    expect(prog?.firstIncompleteIdx).toBe(2);
+
+    // 兼容不含 itemSets 的旧记录
+    const legacyLog: RehabLog = {
+      id: 'r-legacy',
+      date: '2026-12-15',
+      moduleId: 'right-ankle',
+      mode: 'daily',
+      stage: 1,
+      completedItemIds: [
+        's1-short-foot',
+        's1-ankle-circles',
+        's1-band-eversion',
+        's1-band-inversion',
+        's1-slow-calf-raise',
+        's1-sls-affected',
+        's1-sls-other',
+      ],
+      updatedAt: '2026-12-15T12:00:00.000Z',
+      updatedBy: 'dev-a',
+    };
+    const fullProg = findTodayRehabProgress(
+      'right-ankle',
+      ankleMod,
+      withBandState,
+      '2026-12-15',
+      [partialLog, legacyLog],
+    );
+    expect(fullProg?.remainingItems).toBe(0);
+    expect(fullProg?.firstIncompleteIdx).toBe(-1);
   });
 });

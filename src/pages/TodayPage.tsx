@@ -31,9 +31,14 @@ import {
   computeWeeklyRehabProgress,
   evaluateAnkleRedLight,
   evaluateRehabUpgrade,
+  findTodayRehabProgress,
 } from '../domain/rehab';
 import { resolveExerciseMedia } from '../domain/videoLinks';
-import { summarizeDraftProgress, WORKOUT_DRAFT_SLOT } from '../domain/workoutDraft';
+import {
+  findTodayResumableWorkout,
+  summarizeDraftProgress,
+  WORKOUT_DRAFT_SLOT,
+} from '../domain/workoutDraft';
 import { useLocalToday } from '../hooks/useLocalToday';
 import { navigateTo } from '../router';
 import {
@@ -61,12 +66,14 @@ export function TodayPage() {
   const activeSessions = useAppStore((s) => s.activeSessions);
   const discardedDraftUndo = useAppStore((s) => s.discardedDraftUndo);
   const startWorkout = useAppStore((s) => s.startWorkout);
+  const continueWorkoutLog = useAppStore((s) => s.continueWorkoutLog);
   const resumeWorkout = useAppStore((s) => s.resumeWorkout);
   const discardWorkoutDraft = useAppStore((s) => s.discardWorkoutDraft);
   const restoreDiscardedDraft = useAppStore((s) => s.restoreDiscardedDraft);
   const clearDiscardedDraftUndo = useAppStore((s) => s.clearDiscardedDraftUndo);
   const jumpToSession = useAppStore((s) => s.jumpToSession);
   const startRehab = useAppStore((s) => s.startRehab);
+  const continueRehabLog = useAppStore((s) => s.continueRehabLog);
   const resumeRehab = useAppStore((s) => s.resumeRehab);
   const discardRehabDraft = useAppStore((s) => s.discardRehabDraft);
   const startAcuteDriving = useAppStore((s) => s.startAcuteDriving);
@@ -95,10 +102,23 @@ export function TodayPage() {
   const workoutDraftRow = activeSessions.find((d) => d.slot === WORKOUT_DRAFT_SLOT);
   const workoutDraft = workoutDraftRow?.payload as WorkoutDraftPayload | undefined;
   const draftProgress = workoutDraft ? summarizeDraftProgress(workoutDraft) : null;
+  const resumableWorkout = findTodayResumableWorkout(today, workouts, plans);
+  const resumableMatchesCurrentQueue = Boolean(
+    resumableWorkout &&
+      !resumableWorkout.log.advancesQueue &&
+      queueState.status === 'ready' &&
+      resumableWorkout.log.session.cycle === queueState.session.cycle &&
+      resumableWorkout.log.session.week === queueState.session.week &&
+      resumableWorkout.log.session.day === queueState.session.day,
+  );
 
   const ankleModule = plans.rehabModules['right-ankle'];
   const ankleState = state.rehabStates['right-ankle'];
   const ankleStreak = computeRehabStreak('right-ankle', today, rehabLogs);
+  const ankleTodayProg =
+    ankleModule && ankleState
+      ? findTodayRehabProgress('right-ankle', ankleModule, ankleState, today, rehabLogs)
+      : null;
   const ankleUpgrade =
     ankleModule && ankleState
       ? evaluateRehabUpgrade(ankleModule, ankleState, today, rehabLogs, checkIns)
@@ -107,6 +127,10 @@ export function TodayPage() {
   const coreModule = plans.rehabModules['core-back'];
   const coreState = state.rehabStates['core-back'];
   const coreProgress = computeWeeklyRehabProgress('core-back', today, rehabLogs, workouts, plans);
+  const coreTodayProg =
+    coreModule && coreState
+      ? findTodayRehabProgress('core-back', coreModule, coreState, today, rehabLogs)
+      : null;
 
   const acuteDraftRow = activeSessions.find((d) => d.slot === ACUTE_DRAFT_SLOT);
   const acuteDraft = acuteDraftRow?.payload as RehabDraftPayload | undefined;
@@ -310,12 +334,35 @@ export function TodayPage() {
             </div>
 
             {/* 轻提示区 */}
-            {(hints.trainedToday || hints.consecutiveLowerWarning || (redLight.active && currentSession?.focus === 'lower')) && (
+            {(hints.trainedToday ||
+              (!workoutDraft && resumableWorkout && !resumableMatchesCurrentQueue) ||
+              hints.consecutiveLowerWarning ||
+              (redLight.active && currentSession?.focus === 'lower')) && (
               <div className="space-y-1.5 text-xs">
-                {hints.trainedToday && (
-                  <div className="rounded-2xl bg-[var(--accent-soft)] px-3.5 py-2 font-semibold text-[var(--accent)]">
-                    今日已完成过主训，建议好好休息与拉伸恢复。
+                {!workoutDraft && resumableWorkout && !resumableMatchesCurrentQueue ? (
+                  <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--accent)]/35 bg-[var(--accent-soft)] px-3.5 py-2.5">
+                    <span className="font-semibold text-[var(--accent)]">
+                      今日 W{resumableWorkout.log.session.week}·{resumableWorkout.log.session.day}{' '}
+                      已打卡（{resumableWorkout.completedSets}/{resumableWorkout.totalSets} 组），尚余{' '}
+                      {resumableWorkout.remainingSets > 0
+                        ? `${resumableWorkout.remainingSets} 组`
+                        : '拉伸'}
+                      未完成
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void continueWorkoutLog(resumableWorkout.log.id)}
+                      className="tap-scale shrink-0 rounded-xl bg-[var(--accent)] px-3 py-1.5 text-xs font-black text-[var(--accent-fg)]"
+                    >
+                      继续补练
+                    </button>
                   </div>
+                ) : (
+                  hints.trainedToday && (
+                    <div className="rounded-2xl bg-[var(--accent-soft)] px-3.5 py-2 font-semibold text-[var(--accent)]">
+                      今日已完成过主训，建议好好休息与拉伸恢复。
+                    </div>
+                  )
                 )}
                 {hints.consecutiveLowerWarning && (
                   <div className="rounded-2xl bg-[var(--rehab-soft)] px-3.5 py-2 font-semibold text-[var(--rehab)]">
@@ -417,6 +464,29 @@ export function TodayPage() {
                 <span>进入第 {queueState.cycle} 周期结算</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
+            ) : resumableWorkout && resumableMatchesCurrentQueue ? (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between rounded-2xl bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs">
+                  <span className="font-bold text-[var(--accent)]">今日已先打卡 · 待补练</span>
+                  <span className="tabular-nums font-mono font-black text-[var(--accent)]">
+                    已完成 {resumableWorkout.completedSets}/{resumableWorkout.totalSets} 组
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void continueWorkoutLog(resumableWorkout.log.id)}
+                  className="tap-scale inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] text-sm font-black text-[var(--accent-fg)] shadow-lg"
+                >
+                  <Play className="h-5 w-5 fill-current" />
+                  <span>
+                    继续补练本节（
+                    {resumableWorkout.remainingSets > 0
+                      ? `剩余 ${resumableWorkout.remainingSets} 组`
+                      : '补做拉伸'}
+                    ）
+                  </span>
+                </button>
+              </div>
             ) : (
               <button
                 type="button"
@@ -451,9 +521,11 @@ export function TodayPage() {
                       </span>
                     </div>
                     <p className="text-[11px] text-[var(--text-secondary)]">
-                      {ankleDoneToday
-                        ? `今日已完成 ✓ · 已连续 ${ankleStreak} 天`
-                        : `8~12 分钟 · 已连续 ${ankleStreak} 天`}
+                      {ankleTodayProg && ankleTodayProg.remainingItems > 0
+                        ? `今日已打卡 ✓（${ankleTodayProg.completedItems}/${ankleTodayProg.totalItems} 项，剩 ${ankleTodayProg.remainingItems} 项可补练）· 连续 ${ankleStreak} 天`
+                        : ankleDoneToday
+                          ? `今日已完成 ✓${ankleTodayProg ? `（${ankleTodayProg.totalItems}/${ankleTodayProg.totalItems} 项）` : ''} · 已连续 ${ankleStreak} 天`
+                          : `8~12 分钟 · 已连续 ${ankleStreak} 天`}
                     </p>
                   </div>
                 </div>
@@ -518,6 +590,23 @@ export function TodayPage() {
                     <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
+              ) : ankleTodayProg && ankleTodayProg.remainingItems > 0 ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void continueRehabLog(ankleTodayProg.log.id)}
+                    className="tap-scale min-h-[46px] rounded-2xl bg-[var(--rehab)] px-3 text-xs font-black text-[var(--rehab-fg)]"
+                  >
+                    继续补练剩余（{ankleTodayProg.remainingItems} 项）
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void startRehab('right-ankle', 'minimal')}
+                    className="tap-scale min-h-[46px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-bold text-[var(--text-primary)]"
+                  >
+                    2 分钟忙碌保底
+                  </button>
+                </div>
               ) : (
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -552,7 +641,9 @@ export function TodayPage() {
                   <div>
                     <h3 className="text-sm font-black">{coreModule.name}</h3>
                     <p className="text-[11px] text-[var(--text-secondary)]">
-                      本周 {coreProgress.count}/{coreProgress.target} 次 · 约 5~6 分钟
+                      {coreTodayProg && coreTodayProg.remainingItems > 0
+                        ? `今日已打卡 ✓（${coreTodayProg.completedItems}/${coreTodayProg.totalItems} 项，剩 ${coreTodayProg.remainingItems} 项可补练）· 本周 ${coreProgress.count}/${coreProgress.target} 次`
+                        : `本周 ${coreProgress.count}/${coreProgress.target} 次 · 约 5~6 分钟`}
                     </p>
                   </div>
                 </div>
@@ -586,6 +677,28 @@ export function TodayPage() {
                     className="tap-scale inline-flex h-[46px] w-[46px] items-center justify-center rounded-2xl border border-[var(--danger)]/35 bg-[var(--danger-soft)] text-[var(--danger)]"
                   >
                     <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : coreTodayProg && coreTodayProg.remainingItems > 0 ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void continueRehabLog(coreTodayProg.log.id)}
+                    className="tap-scale min-h-[46px] rounded-2xl bg-[var(--core)] px-3 text-xs font-black text-white"
+                  >
+                    继续补练剩余（{coreTodayProg.remainingItems} 项）
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void startRehab(
+                        'core-back',
+                        linkedWorkoutDoneToday ? 'core_strength' : 'core_quick',
+                      )
+                    }
+                    className="tap-scale min-h-[46px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-bold"
+                  >
+                    {linkedWorkoutDoneToday ? '重练完整版' : '精简版（侧桥+臀桥）'}
                   </button>
                 </div>
               ) : (
@@ -640,6 +753,9 @@ export function TodayPage() {
               const doneToday = rehabLogs.some(
                 (r) => !r.deletedAt && r.moduleId === mod.id && r.date === today,
               );
+              const modTodayProg = rState
+                ? findTodayRehabProgress(mod.id, mod, rState, today, rehabLogs)
+                : null;
 
               return (
                 <section key={mod.id} className="surface-card space-y-3 rounded-3xl p-4">
@@ -656,11 +772,13 @@ export function TodayPage() {
                           </span>
                         </div>
                         <p className="text-[11px] text-[var(--text-secondary)]">
-                          {isDaily
-                            ? doneToday
-                              ? `今日已完成 ✓ · 已连续 ${streak} 天`
-                              : `每日打卡 · 已连续 ${streak} 天`
-                            : `本周 ${weekly?.count ?? 0}/${weekly?.target ?? 3} 次`}
+                          {modTodayProg && modTodayProg.remainingItems > 0
+                            ? `今日已打卡 ✓（${modTodayProg.completedItems}/${modTodayProg.totalItems} 项，剩 ${modTodayProg.remainingItems} 项可补练）`
+                            : isDaily
+                              ? doneToday
+                                ? `今日已完成 ✓${modTodayProg ? `（${modTodayProg.totalItems}/${modTodayProg.totalItems} 项）` : ''} · 已连续 ${streak} 天`
+                                : `每日打卡 · 已连续 ${streak} 天`
+                              : `本周 ${weekly?.count ?? 0}/${weekly?.target ?? 3} 次`}
                         </p>
                       </div>
                     </div>
@@ -684,6 +802,25 @@ export function TodayPage() {
                         className="tap-scale inline-flex h-[46px] w-[46px] items-center justify-center rounded-2xl border border-[var(--danger)]/35 bg-[var(--danger-soft)] text-[var(--danger)]"
                       >
                         <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : modTodayProg && modTodayProg.remainingItems > 0 ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void continueRehabLog(modTodayProg.log.id)}
+                        className="tap-scale min-h-[46px] rounded-2xl bg-[var(--rehab)] px-3 text-xs font-black text-[var(--rehab-fg)]"
+                      >
+                        继续补练剩余（{modTodayProg.remainingItems} 项）
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void startRehab(mod.id, isDaily ? 'daily' : 'core_strength')
+                        }
+                        className="tap-scale min-h-[46px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-bold text-[var(--text-primary)]"
+                      >
+                        重新开始
                       </button>
                     </div>
                   ) : (

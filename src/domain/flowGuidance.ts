@@ -121,6 +121,194 @@ export function getWarmupCadence(exerciseId: string): WarmupCadence {
   return WARMUP_CADENCE_MAP[exerciseId] ?? DEFAULT_CADENCE;
 }
 
+export type RehabRepGuidance =
+  | { kind: 'paced'; cadence: WarmupCadence; note?: string }
+  | { kind: 'free'; reason: string };
+
+const REHAB_FREE_PACE_REASONS: Record<string, string> = {
+  'rehab-heel-toe-walk': '步行动作受室内折返空间影响，按自由稳步完成即可，不设固定节拍。',
+  'rehab-hop-and-stick': '轻落稳停需站稳后再自主起跳，不设固定节拍以防抢跳扭伤。',
+};
+
+const REHAB_CADENCE_MAP: Record<string, { cadence: WarmupCadence; note?: string }> = {
+  'rehab-ankle-circles': {
+    cadence: {
+      tempo: '2-0-2',
+      tempoStart: 'concentric',
+      phaseLabels: {
+        concentric: '慢速画前半圈',
+        pause: '停顿',
+        eccentric: '慢控画后半圈',
+      },
+    },
+    note: '写字母表或遇僵硬角度可不开跟拍，自由慢练后点底部记一组',
+  },
+  'rehab-slow-calf-raise': {
+    cadence: {
+      tempo: '3-1-3',
+      tempoStart: 'concentric',
+      phaseLabels: {
+        concentric: '3s 慢起提踵',
+        pause: '顶峰停顿',
+        eccentric: '3s 慢落控制',
+      },
+    },
+  },
+  'rehab-band-eversion': {
+    cadence: {
+      tempo: '3-1-1',
+      tempoStart: 'concentric',
+      phaseLabels: {
+        concentric: '外翻拉紧',
+        pause: '顶峰停顿',
+        eccentric: '3s 慢放对抗',
+      },
+    },
+  },
+  'rehab-band-inversion': {
+    cadence: {
+      tempo: '3-1-1',
+      tempoStart: 'concentric',
+      phaseLabels: {
+        concentric: '内翻拉紧',
+        pause: '顶峰停顿',
+        eccentric: '3s 慢放控制',
+      },
+    },
+  },
+  'rehab-eccentric-step-raise': {
+    cadence: {
+      tempo: '4-1-1',
+      tempoStart: 'concentric',
+      phaseLabels: {
+        concentric: '双脚提踵',
+        pause: '顶峰切患侧',
+        eccentric: '患侧 4s 慢落',
+      },
+    },
+  },
+  'rehab-weighted-bent-raise': {
+    cadence: {
+      tempo: '2-1-2',
+      tempoStart: 'concentric',
+      phaseLabels: {
+        concentric: '匀速提踵',
+        pause: '顶峰停顿',
+        eccentric: '控制慢落',
+      },
+    },
+  },
+  'rehab-sock-calf-raise': {
+    cadence: {
+      tempo: '3-1-2',
+      tempoStart: 'concentric',
+      phaseLabels: {
+        concentric: '夹稳慢起',
+        pause: '顶峰停顿',
+        eccentric: '3s 慢落中立',
+      },
+    },
+  },
+  'rehab-toe-piano': {
+    cadence: {
+      tempo: '2-0-2',
+      tempoStart: 'concentric',
+      phaseLabels: {
+        concentric: '单抬大脚趾',
+        pause: '停顿',
+        eccentric: '换抬其余四趾',
+      },
+    },
+  },
+  'rehab-sebt-reach': {
+    cadence: {
+      tempo: '2-0-2',
+      tempoStart: 'eccentric',
+      phaseLabels: {
+        eccentric: '缓慢伸展轻点',
+        pause: '停顿',
+        concentric: '控稳回位',
+      },
+    },
+  },
+  'bird-dog': {
+    cadence: {
+      tempo: '2-1-2',
+      tempoStart: 'concentric',
+      phaseLabels: {
+        concentric: '对侧缓慢伸展',
+        pause: '顶峰稳停',
+        eccentric: '控制收回',
+      },
+    },
+  },
+  'dead-bug-cross-crunch': {
+    cadence: {
+      tempo: '2-1-2',
+      tempoStart: 'concentric',
+      phaseLabels: {
+        concentric: '对侧卷腹收紧',
+        pause: '顶峰停顿',
+        eccentric: '控制回位',
+      },
+    },
+  },
+  'acute-standing-cat-cow': {
+    cadence: {
+      tempo: '2-1-2',
+      tempoStart: 'eccentric',
+      phaseLabels: {
+        eccentric: '吸气展胸',
+        pause: '轻柔停顿',
+        concentric: '呼气拱背',
+      },
+    },
+  },
+  'acute-cat-cow': {
+    cadence: {
+      tempo: '2-1-2',
+      tempoStart: 'eccentric',
+      phaseLabels: {
+        eccentric: '吸气展胸',
+        pause: '轻柔停顿',
+        concentric: '呼气拱背',
+      },
+    },
+  },
+};
+
+export function hasExplicitRehabRepGuidance(exerciseId: string): boolean {
+  return exerciseId in REHAB_FREE_PACE_REASONS || exerciseId in REHAB_CADENCE_MAP;
+}
+
+export function getRehabRepGuidance(
+  exerciseId: string,
+  tempoStart?: 'eccentric' | 'concentric',
+): RehabRepGuidance {
+  const freeReason = REHAB_FREE_PACE_REASONS[exerciseId];
+  if (freeReason) {
+    return { kind: 'free', reason: freeReason };
+  }
+
+  const entry = REHAB_CADENCE_MAP[exerciseId];
+  if (entry) {
+    return { kind: 'paced', ...entry };
+  }
+
+  return {
+    kind: 'paced',
+    cadence: {
+      tempo: '2-1-2',
+      tempoStart: tempoStart ?? 'concentric',
+      phaseLabels: {
+        eccentric: '慢放回位',
+        pause: '停顿感受',
+        concentric: '发力控制',
+      },
+    },
+  };
+}
+
 /**
  * 静态拉伸 4-6 呼吸引导相位计算（默认 4 秒鼻吸扩张 + 6 秒慢呼加深放松）。
  */

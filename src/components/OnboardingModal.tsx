@@ -14,7 +14,7 @@ export function OnboardingModal() {
   );
   const [hasPullupBar, setHasPullupBar] = useState(equipment?.hasPullupBar ?? true);
   const [hasPushupBars, setHasPushupBars] = useState(equipment?.hasPushupBars ?? true);
-  const [hasResistanceBand, setHasResistanceBand] = useState(equipment?.hasResistanceBand ?? false);
+  const [hasResistanceBand, setHasResistanceBand] = useState(equipment?.hasResistanceBand ?? true);
   const [affectedSide, setAffectedSide] = useState<'right' | 'left'>(ankleSide ?? 'right');
 
   if (onboardingDone) return null;

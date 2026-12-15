@@ -11,8 +11,10 @@ import {
 import { EXERCISE_MAP } from '../catalog/exercises';
 import { ExerciseGuideModal } from '../components/ExerciseGuideModal';
 import { ExerciseVisual } from '../components/ExerciseVisual';
+import { GuidedRepPacerCard } from '../components/runner/GuidedRepPacerCard';
 import { GuidedTimerCard } from '../components/runner/GuidedTimerCard';
 import { RunnerShell, useVisualFlash } from '../components/runner/RunnerShell';
+import { getRehabRepGuidance } from '../domain/flowGuidance';
 import { resolveRehabStepOutcome, type CompletionSource } from '../domain/runnerFlow';
 import { resolveExerciseMedia } from '../domain/videoLinks';
 import { useAudioCues } from '../hooks/useAudioCues';
@@ -68,6 +70,28 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
       : undefined;
   const criteria = stageDef?.criteria ?? [];
   const hasCriteria = criteria.length > 0;
+  const currentEx =
+    currentStep && plans
+      ? EXERCISE_MAP[currentStep.exerciseId] ?? plans.customExercises[currentStep.exerciseId]
+      : undefined;
+  const isTimed = Boolean(currentStep?.durationSec && !currentStep?.reps);
+  const isHold = Boolean(currentStep?.holdSecPerRep && currentStep?.reps && !isTimed);
+  const isRepOnly = Boolean(currentStep && !isTimed && !isHold && (currentStep.reps ?? 0) > 0);
+  const repGuidance =
+    isRepOnly && currentStep
+      ? getRehabRepGuidance(currentStep.exerciseId, currentEx?.tempoStart)
+      : null;
+  const hasGuidedCard = isTimed || isHold || repGuidance?.kind === 'paced';
+  const currentStepKey = currentStep
+    ? `${currentStep.itemId}-${safeIdx}-${currentStep.completedSets}`
+    : 'none';
+
+  useEffect(() => {
+    if (!hasGuidedCard) {
+      setVisualPhase('idle');
+      setRehabAutoStartKey(null);
+    }
+  }, [currentStepKey, hasGuidedCard]);
 
   // 直接访问/刷新 #/runner/acute 且尚无草稿（或存在旧版空步骤草稿）时自动初始化急救草稿，避免卡死
   useEffect(() => {
@@ -158,6 +182,7 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
           ),
         }));
         setNoteInput(payload.note);
+        setAssessment(payload.initialAssessment ?? {});
         setConfirmDiscard(false);
         setFinishModalOpen(true);
         return;
@@ -219,20 +244,11 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
     );
   }
 
-  const currentEx = currentStep
-    ? EXERCISE_MAP[currentStep.exerciseId] ?? plans.customExercises[currentStep.exerciseId]
-    : undefined;
   const media = resolveExerciseMedia(currentEx);
-
-  const isTimed = Boolean(currentStep?.durationSec && !currentStep?.reps);
-  const isHold = Boolean(currentStep?.holdSecPerRep && currentStep?.reps && !isTimed);
   const enableBreath =
     acute && currentStep?.exerciseId === 'acute-supported-traction-breathing';
 
   const completedStepsCount = payload.steps.filter((s) => s.completedSets >= s.sets).length;
-  const currentStepKey = currentStep
-    ? `${currentStep.itemId}-${safeIdx}-${currentStep.completedSets}`
-    : 'none';
 
   const hasPrev = safeIdx > 0;
   const hasNext = safeIdx < payload.steps.length - 1;
@@ -292,6 +308,7 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
           type="button"
           onClick={() => {
             setNoteInput(payload.note);
+            setAssessment(payload.initialAssessment ?? {});
             setConfirmDiscard(false);
             setFinishModalOpen(true);
           }}
@@ -327,6 +344,7 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
         onBack={() => navigateTo('today')}
         onFinishClick={() => {
           setNoteInput(payload.note);
+          setAssessment(payload.initialAssessment ?? {});
           setConfirmDiscard(false);
           setFinishModalOpen(true);
         }}
@@ -451,8 +469,8 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
                 </ul>
               </div>
 
-              {/* 统一防漂移计时 / 保持发力跟练器 */}
-              {(isTimed || isHold) && (
+              {/* 统一防漂移计时 / 保持发力 / 计次节拍跟练器 */}
+              {isTimed || isHold ? (
                 <GuidedTimerCard
                   stepKey={currentStepKey}
                   mode={isTimed ? 'timed' : 'hold'}
@@ -469,7 +487,27 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
                   autoStart={rehabAutoStartKey === currentStepKey}
                   onAutoStartConsumed={() => setRehabAutoStartKey(null)}
                 />
-              )}
+              ) : repGuidance?.kind === 'paced' ? (
+                <GuidedRepPacerCard
+                  stepKey={currentStepKey}
+                  targetReps={currentStep.reps ?? 10}
+                  perSide={currentStep.perSide}
+                  cadence={repGuidance.cadence}
+                  note={repGuidance.note}
+                  tone={acute ? 'timer' : 'rehab'}
+                  audio={audio}
+                  onFlash={triggerFlash}
+                  onVisualPhaseChange={setVisualPhase}
+                  onComplete={() => void changeSetCount(1, 'guided')}
+                  autoStart={rehabAutoStartKey === currentStepKey}
+                  onAutoStartConsumed={() => setRehabAutoStartKey(null)}
+                />
+              ) : repGuidance?.kind === 'free' ? (
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <span className="font-bold text-[var(--text-primary)]">自由节奏 · </span>
+                  <span>{repGuidance.reason}</span>
+                </div>
+              ) : null}
             </>
           )}
         </div>
@@ -488,11 +526,19 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div>
-              <h3 className="text-lg font-black">完成 {payload.moduleName}</h3>
+              <h3 className="text-lg font-black">
+                {payload.editingLogId ? `补练完成 · ${payload.moduleName}` : `完成 ${payload.moduleName}`}
+              </h3>
               <p className="mt-1 text-xs text-[var(--text-secondary)]">
                 已完成 {completedStepsCount}/{payload.steps.length} 项动作
               </p>
             </div>
+
+            {!acute && completedStepsCount < payload.steps.length && (
+              <p className="rounded-2xl bg-[var(--rehab-soft)] px-3.5 py-2.5 text-xs leading-relaxed font-semibold text-[var(--rehab)]">
+                还剩 {payload.steps.length - completedStepsCount} 项未完成，先保存打卡不影响今日打卡，回家可在今日页一键继续补练剩余动作。
+              </p>
+            )}
 
             {criteria.length > 0 && (
               <div className="space-y-2.5 rounded-2xl bg-[var(--bg-page)] p-3.5">
@@ -581,7 +627,7 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
               }}
               className="tap-scale min-h-[50px] w-full rounded-2xl bg-[var(--accent)] text-sm font-black text-[var(--accent-fg)]"
             >
-              保存打卡记录
+              {payload.editingLogId ? '保存补练进度' : '保存打卡记录'}
             </button>
 
             <div className="border-t border-[var(--border-subtle)] pt-3">

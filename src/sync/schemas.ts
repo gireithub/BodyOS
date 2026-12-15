@@ -279,6 +279,7 @@ const rehabLogSchema = syncRecordSchema.extend({
   stage: z.number().int().positive().optional(),
   usedResistanceBand: z.boolean().optional(),
   completedItemIds: z.array(z.string()),
+  itemSets: z.record(z.number().int().min(0)).optional(),
   assessment: z.record(z.union([z.boolean(), z.number()])).optional(),
   note: z.string().optional(),
 });

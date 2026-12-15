@@ -6,6 +6,7 @@ import type {
   RehabCriterion,
   RehabItem,
   RehabLog,
+  RehabMode,
   RehabModule,
   RehabState,
   WorkoutLog,
@@ -287,4 +288,116 @@ export function resolveRehabItems(
       else if (item.side === 'both') sideLabel = '双侧';
       return { ...item, sideLabel };
     });
+}
+
+export function moduleHasBandCondition(mod: RehabModule): boolean {
+  const allItems = [
+    ...(mod.minimalItems ?? []),
+    ...(mod.quickItems ?? []),
+    ...mod.stages.flatMap((st) => st.items),
+  ];
+  return allItems.some(
+    (it) => it.bandCondition === 'with-band' || it.bandCondition === 'without-band',
+  );
+}
+
+export function resolveRehabModeItems(
+  mod: RehabModule,
+  rState: Pick<RehabState, 'stage' | 'useResistanceBand' | 'affectedSide'>,
+  mode: RehabMode,
+): ResolvedRehabItem[] {
+  const stageDef = mod.stages.find((s) => s.stage === rState.stage) ?? mod.stages[0];
+  let rawItems = stageDef?.items ?? [];
+  if (mode === 'protective' && stageDef?.protectiveItems?.length) {
+    const allowed = new Set(stageDef.protectiveItems);
+    rawItems = stageDef.items.filter((i) => allowed.has(i.id));
+  } else if (mode === 'minimal' && mod.minimalItems?.length) {
+    rawItems = mod.minimalItems;
+  } else if (mode === 'core_quick' && mod.quickItems?.length) {
+    rawItems = mod.quickItems;
+  }
+
+  return resolveRehabItems(rawItems, rState.useResistanceBand, rState.affectedSide ?? 'right');
+}
+
+export interface RehabTodayProgress {
+  log: RehabLog;
+  totalItems: number;
+  completedItems: number;
+  remainingItems: number;
+  totalSets: number;
+  completedSets: number;
+  remainingSets: number;
+  firstIncompleteIdx: number;
+  itemCompletedSets: Record<string, number>;
+}
+
+/**
+ * 查找指定康复模块今日最新的一条有效打卡记录，并计算其精确的每项/每组完成进度。
+ * 用于今日页展示「已打卡 · 剩 X 项可补练」以及回家一键续练。
+ */
+export function findTodayRehabProgress(
+  moduleId: string,
+  mod: RehabModule,
+  rState: Pick<RehabState, 'stage' | 'useResistanceBand' | 'affectedSide'>,
+  today: LocalDate,
+  rehabLogs: RehabLog[],
+): RehabTodayProgress | null {
+  const candidates = rehabLogs
+    .filter(
+      (r) =>
+        !r.deletedAt &&
+        r.moduleId === moduleId &&
+        r.date === today &&
+        r.mode !== 'acute_relief',
+    )
+    .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+
+  const log = candidates[0];
+  if (!log) return null;
+
+  const items = resolveRehabModeItems(
+    mod,
+    {
+      stage: log.stage ?? rState.stage,
+      useResistanceBand: rState.useResistanceBand,
+      affectedSide: rState.affectedSide,
+    },
+    log.mode,
+  );
+
+  const itemCompletedSets: Record<string, number> = {};
+  let completedItems = 0;
+  let totalSets = 0;
+  let completedSets = 0;
+  let firstIncompleteIdx = -1;
+
+  items.forEach((item, idx) => {
+    const done = log.itemSets
+      ? Math.min(item.sets, Math.max(0, log.itemSets[item.id] ?? 0))
+      : log.completedItemIds.includes(item.id)
+        ? item.sets
+        : 0;
+    itemCompletedSets[item.id] = done;
+    totalSets += item.sets;
+    completedSets += done;
+    if (done >= item.sets) {
+      completedItems += 1;
+    } else if (firstIncompleteIdx === -1) {
+      firstIncompleteIdx = idx;
+    }
+  });
+
+  const totalItems = items.length;
+  return {
+    log,
+    totalItems,
+    completedItems,
+    remainingItems: Math.max(0, totalItems - completedItems),
+    totalSets,
+    completedSets,
+    remainingSets: Math.max(0, totalSets - completedSets),
+    firstIncompleteIdx,
+    itemCompletedSets,
+  };
 }

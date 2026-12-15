@@ -3,11 +3,12 @@ import { createDefaultPlans } from '../catalog/defaultPlans';
 import { EXERCISE_MAP } from '../catalog/exercises';
 import {
   buildWorkoutDraft,
+  buildWorkoutDraftFromLog,
   DRAFT_TTL_MS,
   draftToWorkoutLog,
   WORKOUT_DRAFT_SLOT,
 } from '../domain/workoutDraft';
-import { resolveRehabItems } from '../domain/rehab';
+import { moduleHasBandCondition, resolveRehabModeItems } from '../domain/rehab';
 import { navigateTo } from '../router';
 import {
   db,
@@ -193,6 +194,7 @@ interface AppStoreState {
 
   // 训练陪练、队列与计划/结算操作
   startWorkout: (sessionRef: SessionRef, isAdHoc?: boolean) => Promise<void>;
+  continueWorkoutLog: (logId: string) => Promise<void>;
   resumeWorkout: () => void;
   updateWorkoutDraft: (updater: (prev: WorkoutDraftPayload) => WorkoutDraftPayload) => Promise<void>;
   discardWorkoutDraft: () => Promise<void>;
@@ -226,6 +228,7 @@ interface AppStoreState {
 
   // 康复、开车急救与两段式微日志
   startRehab: (moduleId: string, mode: RehabMode) => Promise<void>;
+  continueRehabLog: (logId: string) => Promise<void>;
   resumeRehab: (moduleId: string) => void;
   updateRehabDraft: (
     slot: string,
@@ -324,6 +327,34 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     try {
       await ensureSeeded(db);
       await pruneExpiredDrafts(db);
+
+      // 一次性迁移：将旧版默认关闭的弹力带与脚踝弹力带增强升级为开启（后续若用户手动关闭不再改回）
+      const bandMigrated = await getLocalSetting<boolean>(db, 'migration:bandDefaultOnV1');
+      if (!bandMigrated) {
+        const [curPlans, curState] = await Promise.all([loadPlansFile(db), loadStateFile(db)]);
+        if (!curState.equipment.hasResistanceBand) {
+          await putStateUnit(db, 'equipment', {
+            dumbbellStepsKg: curState.equipment.dumbbellStepsKg,
+            hasPullupBar: curState.equipment.hasPullupBar,
+            hasPushupBars: curState.equipment.hasPushupBars,
+            hasResistanceBand: true,
+          });
+        }
+        for (const mod of Object.values(curPlans.rehabModules)) {
+          if (mod.deletedAt || !moduleHasBandCondition(mod)) continue;
+          const rState = curState.rehabStates[mod.id];
+          if (rState && !rState.useResistanceBand) {
+            await putStateUnit(db, `rehabStates:${mod.id}`, {
+              enabled: rState.enabled,
+              stage: rState.stage,
+              useResistanceBand: true,
+              ...(rState.affectedSide ? { affectedSide: rState.affectedSide } : {}),
+              ...(rState.snoozedUntil ? { snoozedUntil: rState.snoozedUntil } : {}),
+            });
+          }
+        }
+        await setLocalSetting(db, 'migration:bandDefaultOnV1', true);
+      }
       const [
         deviceId,
         savedTheme,
@@ -506,6 +537,19 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     navigateTo('runner/workout');
   },
 
+  continueWorkoutLog: async (logId) => {
+    const { plans, state, workouts } = get();
+    if (!plans || !state) return;
+    const log = workouts.find((w) => w.id === logId && !w.deletedAt);
+    if (!log) return;
+    clearDiscardUndoTimer();
+    const draft = buildWorkoutDraftFromLog(log, plans, state, EXERCISE_MAP);
+    await saveActiveSessionDraft(db, draft);
+    const activeSessions = await db.activeSessions.toArray();
+    set({ activeSessions, discardedDraftUndo: null });
+    navigateTo('runner/workout');
+  },
+
   resumeWorkout: () => {
     navigateTo('runner/workout');
   },
@@ -578,12 +622,14 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     }
     const payload = currentDraft.payload as WorkoutDraftPayload;
     const endedAt = new Date().toISOString();
+    const effectiveAdvancesQueue = payload.originalAdvancesQueue ? true : advancesQueue;
+    const effectiveOutcome = payload.originalAdvancesQueue ? 'completed' : outcome;
     const log = draftToWorkoutLog(payload, {
-      id: makeRecordId('workout'),
-      date: toLocalDate(),
+      id: payload.editingLogId ?? makeRecordId('workout'),
+      date: payload.editingLogDate ?? toLocalDate(),
       endedAt,
-      outcome,
-      advancesQueue,
+      outcome: effectiveOutcome,
+      advancesQueue: effectiveAdvancesQueue,
       note,
     });
     const saved = await saveWorkoutLog(db, log);
@@ -771,22 +817,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     const rState = state.rehabStates[moduleId];
     if (!mod || !rState) return;
 
-    const stageDef = mod.stages.find((s) => s.stage === rState.stage) ?? mod.stages[0];
-    let rawItems = stageDef?.items ?? [];
-    if (mode === 'protective' && stageDef?.protectiveItems?.length) {
-      const allowed = new Set(stageDef.protectiveItems);
-      rawItems = stageDef.items.filter((i) => allowed.has(i.id));
-    } else if (mode === 'minimal' && mod.minimalItems?.length) {
-      rawItems = mod.minimalItems;
-    } else if (mode === 'core_quick' && mod.quickItems?.length) {
-      rawItems = mod.quickItems;
-    }
-
-    const resolved = resolveRehabItems(
-      rawItems,
-      rState.useResistanceBand,
-      rState.affectedSide ?? 'right',
-    );
+    const resolved = resolveRehabModeItems(mod, rState, mode);
 
     const steps: RehabDraftStep[] = resolved
       .map((item) => {
@@ -824,6 +855,87 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       steps,
       activeStepIdx: 0,
       note: '',
+    };
+
+    clearDiscardUndoTimer();
+    await saveActiveSessionDraft(db, {
+      slot,
+      kind: 'rehab',
+      startedAt,
+      updatedAt: startedAt,
+      expiresAt,
+      payload,
+    });
+    const activeSessions = await db.activeSessions.toArray();
+    set({ activeSessions, activeRehabSlot: slot, discardedDraftUndo: null });
+    navigateTo('runner/rehab');
+  },
+
+  continueRehabLog: async (logId) => {
+    const { plans, state, rehabLogs } = get();
+    if (!plans || !state) return;
+    const log = rehabLogs.find((r) => r.id === logId && !r.deletedAt);
+    if (!log) return;
+    const mod = plans.rehabModules[log.moduleId];
+    const rState = state.rehabStates[log.moduleId];
+    if (!mod || !rState) return;
+
+    const targetStage = log.stage ?? rState.stage;
+    const resolved = resolveRehabModeItems(
+      mod,
+      {
+        stage: targetStage,
+        useResistanceBand: rState.useResistanceBand,
+        affectedSide: rState.affectedSide,
+      },
+      log.mode,
+    );
+
+    const steps: RehabDraftStep[] = resolved
+      .map((item) => {
+        const ex = EXERCISE_MAP[item.exerciseId] ?? plans.customExercises[item.exerciseId];
+        if (!ex) return null;
+        const completedSets = log.itemSets
+          ? Math.min(item.sets, Math.max(0, log.itemSets[item.id] ?? 0))
+          : log.completedItemIds.includes(item.id)
+            ? item.sets
+            : 0;
+        return {
+          itemId: item.id,
+          exerciseId: ex.id,
+          name: ex.name,
+          sets: item.sets,
+          ...(item.reps !== undefined ? { reps: item.reps } : {}),
+          ...(item.durationSec !== undefined ? { durationSec: item.durationSec } : {}),
+          ...(ex.holdSecPerRep !== undefined ? { holdSecPerRep: ex.holdSecPerRep } : {}),
+          perSide: Boolean(ex.perSide),
+          ...(item.sideLabel ? { sideLabel: item.sideLabel } : {}),
+          cues: ex.cues,
+          targetTags: ex.targetTags,
+          completedSets,
+        };
+      })
+      .filter((x): x is RehabDraftStep => x !== null);
+
+    const firstIncompleteIdx = steps.findIndex((s) => s.completedSets < s.sets);
+    const nowMs = Date.now();
+    const startedAt = new Date(nowMs).toISOString();
+    const expiresAt = new Date(nowMs + DRAFT_TTL_MS).toISOString();
+    const slot = `rehab:${log.moduleId}`;
+
+    const payload: RehabDraftPayload = {
+      moduleId: log.moduleId,
+      moduleName: mod.name,
+      mode: log.mode,
+      stage: targetStage,
+      usedResistanceBand: rState.useResistanceBand,
+      startedAt,
+      steps,
+      activeStepIdx: firstIncompleteIdx >= 0 ? firstIncompleteIdx : 0,
+      note: log.note ?? '',
+      editingLogId: log.id,
+      editingLogDate: log.date,
+      ...(log.assessment ? { initialAssessment: log.assessment } : {}),
     };
 
     clearDiscardUndoTimer();
@@ -893,14 +1005,26 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
       return;
     }
     const payload = current.payload as RehabDraftPayload;
+    const itemSets: Record<string, number> = {};
+    for (const s of payload.steps) {
+      if (s.completedSets > 0) {
+        itemSets[s.itemId] = s.completedSets;
+      }
+    }
     const completedItemIds = payload.steps
-      .filter((s) => s.completedSets > 0)
+      .filter((s) => s.completedSets >= s.sets)
       .map((s) => s.itemId);
     const trimmed = (note ?? payload.note).trim();
+    const mergedAssessment =
+      assessment && Object.keys(assessment).length > 0
+        ? assessment
+        : payload.initialAssessment && Object.keys(payload.initialAssessment).length > 0
+          ? payload.initialAssessment
+          : undefined;
 
     const saved = await saveRehabLog(db, {
-      id: makeRecordId('rehab'),
-      date: toLocalDate(),
+      id: payload.editingLogId ?? makeRecordId('rehab'),
+      date: payload.editingLogDate ?? toLocalDate(),
       moduleId: payload.moduleId,
       mode: payload.mode,
       ...(payload.stage !== undefined ? { stage: payload.stage } : {}),
@@ -908,7 +1032,8 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         ? { usedResistanceBand: payload.usedResistanceBand }
         : {}),
       completedItemIds,
-      ...(assessment && Object.keys(assessment).length > 0 ? { assessment } : {}),
+      ...(Object.keys(itemSets).length > 0 ? { itemSets } : {}),
+      ...(mergedAssessment ? { assessment: mergedAssessment } : {}),
       ...(trimmed ? { note: trimmed } : {}),
     });
 
@@ -1280,12 +1405,32 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   },
 
   updateEquipment: async (equipment) => {
-    const unit = await putStateUnit(db, 'equipment', equipment);
-    const syncFiles = await db.syncFiles.toArray();
-    set((s) => ({
-      state: s.state ? { ...s.state, equipment: unit } : s.state,
-      syncFiles,
-    }));
+    const prevState = get().state;
+    const plans = get().plans;
+    const prevHasBand = prevState?.equipment.hasResistanceBand;
+    await putStateUnit(db, 'equipment', equipment);
+    if (
+      plans &&
+      prevState &&
+      prevHasBand !== undefined &&
+      prevHasBand !== equipment.hasResistanceBand
+    ) {
+      for (const mod of Object.values(plans.rehabModules)) {
+        if (mod.deletedAt || !moduleHasBandCondition(mod)) continue;
+        const rState = prevState.rehabStates[mod.id];
+        if (rState && rState.useResistanceBand !== equipment.hasResistanceBand) {
+          await putStateUnit(db, `rehabStates:${mod.id}`, {
+            enabled: rState.enabled,
+            stage: rState.stage,
+            useResistanceBand: equipment.hasResistanceBand,
+            ...(rState.affectedSide ? { affectedSide: rState.affectedSide } : {}),
+            ...(rState.snoozedUntil ? { snoozedUntil: rState.snoozedUntil } : {}),
+          });
+        }
+      }
+    }
+    const [state, syncFiles] = await Promise.all([loadStateFile(db), db.syncFiles.toArray()]);
+    set({ state, syncFiles });
     get().scheduleDebouncedSync();
   },
 

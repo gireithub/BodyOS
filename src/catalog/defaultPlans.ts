@@ -589,7 +589,7 @@ export function createDefaultState(): StateFile {
       dumbbellStepsKg: [...DEFAULT_DUMBBELL_STEPS_KG],
       hasPullupBar: true,
       hasPushupBars: true,
-      hasResistanceBand: false,
+      hasResistanceBand: true,
     }),
     exerciseResistance: {
       'decline-deficit-pushup': res(),
@@ -619,7 +619,7 @@ export function createDefaultState(): StateFile {
       'right-ankle': makeSeedUnit({
         enabled: true,
         stage: 1,
-        useResistanceBand: false,
+        useResistanceBand: true,
         affectedSide: 'right' as const,
       }),
       'core-back': makeSeedUnit({

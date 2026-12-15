@@ -248,3 +248,173 @@ export function draftToWorkoutLog(
     ...(trimmedNote ? { note: trimmedNote } : {}),
   };
 }
+
+export interface WorkoutTodayProgress {
+  log: WorkoutLog;
+  completedSets: number;
+  totalSets: number;
+  remainingSets: number;
+  remainingExercises: number;
+  warmupDone: boolean;
+  stretchDone: boolean;
+  hasUnfinishedWork: boolean;
+}
+
+export function summarizeWorkoutLogProgress(
+  log: WorkoutLog,
+  plans: PlansFile,
+): WorkoutTodayProgress {
+  let completedSets = 0;
+  let totalSets = 0;
+  let remainingExercises = 0;
+
+  for (const ex of log.exercises) {
+    let exIncomplete = false;
+    for (const s of ex.sets) {
+      totalSets += 1;
+      if (s.completed) completedSets += 1;
+      else exIncomplete = true;
+    }
+    if (exIncomplete) remainingExercises += 1;
+  }
+
+  const remainingSets = Math.max(0, totalSets - completedSets);
+  const sessionTpl = plans.sessions[log.session.day];
+  const stretchFlow = sessionTpl ? plans.flows[sessionTpl.stretchFlowId] : undefined;
+  const hasStretchFlow = Boolean(stretchFlow && stretchFlow.items.length > 0);
+  const hasUnfinishedWork = remainingSets > 0 || (hasStretchFlow && !log.stretchDone);
+
+  return {
+    log,
+    completedSets,
+    totalSets,
+    remainingSets,
+    remainingExercises,
+    warmupDone: log.warmupDone,
+    stretchDone: log.stretchDone,
+    hasUnfinishedWork,
+  };
+}
+
+/**
+ * 查找今日最新一条尚有未完成组数或拉伸的训练记录，支持回家一键继续补练并原地合并。
+ */
+export function findTodayResumableWorkout(
+  today: LocalDate,
+  workouts: WorkoutLog[],
+  plans: PlansFile,
+): WorkoutTodayProgress | null {
+  const todayLogs = workouts
+    .filter((w) => !w.deletedAt && w.date === today)
+    .sort((a, b) => {
+      if (a.updatedAt !== b.updatedAt) return a.updatedAt < b.updatedAt ? 1 : -1;
+      return a.endedAt < b.endedAt ? 1 : a.endedAt > b.endedAt ? -1 : 0;
+    });
+
+  for (const log of todayLogs) {
+    const prog = summarizeWorkoutLogProgress(log, plans);
+    if (prog.hasUnfinishedWork) {
+      return prog;
+    }
+  }
+  return null;
+}
+
+/**
+ * 从今日已打卡的 WorkoutLog 恢复草稿，保留已完成的组/重量/次数与热身拉伸状态，
+ * 并自动定位到第一个未完成的动作（或拉伸阶段），提交时原地合并回原记录。
+ */
+export function buildWorkoutDraftFromLog(
+  log: WorkoutLog,
+  plans: PlansFile,
+  state: StateFile,
+  exercisesMap: Record<string, ExerciseDef>,
+  nowMs: number = Date.now(),
+): ActiveSessionDraft {
+  const baseDraft = buildWorkoutDraft(log.session, false, plans, state, exercisesMap, nowMs);
+  const payload = baseDraft.payload as WorkoutDraftPayload;
+
+  const usedLogIdx = new Set<number>();
+  const mainExercises = payload.mainExercises.map((draftEx, idx) => {
+    let matchedIdx = -1;
+    if (
+      idx < log.exercises.length &&
+      !usedLogIdx.has(idx) &&
+      log.exercises[idx].exerciseId === draftEx.exerciseId
+    ) {
+      matchedIdx = idx;
+    } else {
+      matchedIdx = log.exercises.findIndex(
+        (le, i) => !usedLogIdx.has(i) && le.exerciseId === draftEx.exerciseId,
+      );
+    }
+
+    if (matchedIdx === -1) return draftEx;
+    usedLogIdx.add(matchedIdx);
+    const savedEx = log.exercises[matchedIdx];
+
+    const sets = draftEx.sets.map((draftSet, sIdx) => {
+      const savedSet = savedEx.sets[sIdx];
+      if (!savedSet) return draftSet;
+      return {
+        ...draftSet,
+        ...(savedSet.actualWeightKg !== undefined
+          ? { actualWeightKg: savedSet.actualWeightKg }
+          : {}),
+        actualReps: savedSet.actualReps,
+        completed: savedSet.completed,
+      };
+    });
+
+    return {
+      ...draftEx,
+      sets,
+    };
+  });
+
+  const warmupItems = log.warmupDone
+    ? payload.warmupItems.map((it) => ({ ...it, completed: true, completedSets: it.sets }))
+    : payload.warmupItems;
+
+  const stretchItems = log.stretchDone
+    ? payload.stretchItems.map((it) => ({ ...it, completed: true, completedSets: it.sets }))
+    : payload.stretchItems;
+
+  const firstIncompleteExIdx = mainExercises.findIndex((ex) => ex.sets.some((s) => !s.completed));
+  let phase: 'warmup' | 'main' | 'stretch' = 'main';
+  let activeExerciseIdx = 0;
+  let activeStretchIdx = 0;
+
+  if (firstIncompleteExIdx >= 0) {
+    phase = 'main';
+    activeExerciseIdx = firstIncompleteExIdx;
+  } else if (stretchItems.length > 0 && !log.stretchDone) {
+    phase = 'stretch';
+    activeExerciseIdx = 0;
+    activeStretchIdx = 0;
+  } else {
+    phase = 'main';
+    activeExerciseIdx = 0;
+  }
+
+  const nextPayload: WorkoutDraftPayload = {
+    ...payload,
+    startedAt: log.startedAt,
+    phase,
+    warmupItems,
+    mainExercises,
+    stretchItems,
+    activeExerciseIdx,
+    activeStretchIdx,
+    note: log.note ?? '',
+    editingLogId: log.id,
+    editingLogDate: log.date,
+    originalAdvancesQueue: log.advancesQueue,
+  };
+
+  return {
+    ...baseDraft,
+    startedAt: log.startedAt,
+    payload: nextPayload,
+  };
+}

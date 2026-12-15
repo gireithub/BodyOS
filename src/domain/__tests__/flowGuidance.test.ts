@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { EXERCISES } from '../../catalog/exercises';
+import { createDefaultPlans } from '../../catalog/defaultPlans';
+import { EXERCISE_MAP, EXERCISES } from '../../catalog/exercises';
 import { parseTempo } from '../compose';
 import {
   estimateRemainingFlowSec,
   evaluateBreathPhase,
   getFlowStepCompletedSets,
+  getRehabRepGuidance,
   getWarmupCadence,
+  hasExplicitRehabRepGuidance,
 } from '../flowGuidance';
 import type { DraftFlowStep } from '../../types/models';
 
@@ -79,5 +82,122 @@ describe('flowGuidance pure helpers', () => {
     expect(getFlowStepCompletedSets(steps[1])).toBe(1);
     // Only s1 remains: 40 * 2 + 5 = 85s
     expect(estimateRemainingFlowSec(steps)).toBe(85);
+  });
+
+  it('provides explicit paced or free-pace guidance for built-in pure-rep rehab/core/acute exercises', () => {
+    const pacedIds = [
+      'rehab-ankle-circles',
+      'rehab-slow-calf-raise',
+      'rehab-band-eversion',
+      'rehab-band-inversion',
+      'rehab-eccentric-step-raise',
+      'rehab-weighted-bent-raise',
+      'rehab-sock-calf-raise',
+      'rehab-toe-piano',
+      'rehab-sebt-reach',
+      'bird-dog',
+      'dead-bug-cross-crunch',
+      'acute-standing-cat-cow',
+      'acute-cat-cow',
+    ];
+
+    for (const id of pacedIds) {
+      const g = getRehabRepGuidance(id);
+      expect(g.kind, `${id} should be paced`).toBe('paced');
+      if (g.kind === 'paced') {
+        const [ecc, pause, conc] = parseTempo(g.cadence.tempo);
+        expect(ecc + pause + conc, `invalid tempo for ${id}`).toBeGreaterThan(0);
+        expect(g.cadence.phaseLabels.eccentric.length).toBeGreaterThan(0);
+        expect(g.cadence.phaseLabels.pause.length).toBeGreaterThan(0);
+        expect(g.cadence.phaseLabels.concentric.length).toBeGreaterThan(0);
+      }
+    }
+
+    // Verify key biomechanical tempo directions
+    const calfRaise = getRehabRepGuidance('rehab-slow-calf-raise');
+    expect(calfRaise.kind).toBe('paced');
+    if (calfRaise.kind === 'paced') {
+      expect(calfRaise.cadence.tempo).toBe('3-1-3');
+      expect(calfRaise.cadence.tempoStart).toBe('concentric');
+    }
+
+    const bandEversion = getRehabRepGuidance('rehab-band-eversion');
+    expect(bandEversion.kind).toBe('paced');
+    if (bandEversion.kind === 'paced') {
+      expect(bandEversion.cadence.tempo).toBe('3-1-1');
+      expect(bandEversion.cadence.tempoStart).toBe('concentric');
+    }
+
+    const eccentricStep = getRehabRepGuidance('rehab-eccentric-step-raise');
+    expect(eccentricStep.kind).toBe('paced');
+    if (eccentricStep.kind === 'paced') {
+      expect(eccentricStep.cadence.tempo).toBe('4-1-1');
+      expect(eccentricStep.cadence.tempoStart).toBe('concentric');
+    }
+
+    const ankleCircles = getRehabRepGuidance('rehab-ankle-circles');
+    expect(ankleCircles.kind).toBe('paced');
+    if (ankleCircles.kind === 'paced') {
+      expect(ankleCircles.cadence.tempo).toBe('2-0-2');
+      expect(ankleCircles.note?.length ?? 0).toBeGreaterThan(0);
+    }
+
+    // Verify free-pace exercises
+    for (const id of ['rehab-heel-toe-walk', 'rehab-hop-and-stick']) {
+      const g = getRehabRepGuidance(id);
+      expect(g.kind, `${id} should be free-pace`).toBe('free');
+      if (g.kind === 'free') {
+        expect(g.reason.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('explicitly covers every pure-rep item in default rehab modules and acute flow', () => {
+    const plans = createDefaultPlans();
+    const repExerciseIds = new Set<string>();
+
+    for (const mod of Object.values(plans.rehabModules)) {
+      const allItems = [
+        ...(mod.minimalItems ?? []),
+        ...(mod.quickItems ?? []),
+        ...mod.stages.flatMap((st) => st.items),
+      ];
+      for (const item of allItems) {
+        const ex = EXERCISE_MAP[item.exerciseId];
+        if (!item.durationSec && item.reps && !ex?.holdSecPerRep) {
+          repExerciseIds.add(item.exerciseId);
+        }
+      }
+    }
+
+    for (const item of plans.flows['acute-driving']?.items ?? []) {
+      const ex = EXERCISE_MAP[item.exerciseId];
+      if (!item.durationSec && item.reps && !ex?.holdSecPerRep) {
+        repExerciseIds.add(item.exerciseId);
+      }
+    }
+
+    expect(repExerciseIds.size).toBeGreaterThan(0);
+    for (const id of repExerciseIds) {
+      expect(hasExplicitRehabRepGuidance(id), `missing explicit rehab guidance for ${id}`).toBe(
+        true,
+      );
+    }
+  });
+
+  it('falls back to generic 2-1-2 cadence for custom rep-based rehab exercises', () => {
+    const defaultCustom = getRehabRepGuidance('custom-my-ankle-drill');
+    expect(defaultCustom.kind).toBe('paced');
+    if (defaultCustom.kind === 'paced') {
+      expect(defaultCustom.cadence.tempo).toBe('2-1-2');
+      expect(defaultCustom.cadence.tempoStart).toBe('concentric');
+    }
+
+    const eccentricCustom = getRehabRepGuidance('custom-my-eccentric-drill', 'eccentric');
+    expect(eccentricCustom.kind).toBe('paced');
+    if (eccentricCustom.kind === 'paced') {
+      expect(eccentricCustom.cadence.tempo).toBe('2-1-2');
+      expect(eccentricCustom.cadence.tempoStart).toBe('eccentric');
+    }
   });
 });

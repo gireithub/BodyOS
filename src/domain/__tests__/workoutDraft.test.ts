@@ -3,12 +3,15 @@ import { createDefaultPlans, createDefaultState } from '../../catalog/defaultPla
 import { EXERCISE_MAP } from '../../catalog/exercises';
 import {
   buildWorkoutDraft,
+  buildWorkoutDraftFromLog,
   DRAFT_TTL_MS,
   draftToWorkoutLog,
+  findTodayResumableWorkout,
   summarizeDraftProgress,
+  summarizeWorkoutLogProgress,
   WORKOUT_DRAFT_SLOT,
 } from '../workoutDraft';
-import type { WorkoutDraftPayload } from '../../types/models';
+import type { WorkoutDraftPayload, WorkoutLog } from '../../types/models';
 
 describe('domain/workoutDraft', () => {
   const plans = createDefaultPlans();
@@ -80,5 +83,70 @@ describe('domain/workoutDraft', () => {
     expect(log.advancesQueue).toBe(false);
     expect(log.note).toBe('临时有事中断');
     expect(log.exercises[0].loadMode).toBe('bodyweight');
+  });
+
+  it('finds today resumable workout and restores completed sets, warmup/stretch, and jump index', () => {
+    const draft = buildWorkoutDraft(
+      { cycle: 1, week: 1, day: 'D1' },
+      false,
+      plans,
+      state,
+      EXERCISE_MAP,
+    );
+    const payload = draft.payload as WorkoutDraftPayload;
+    payload.warmupItems[0].completed = true;
+    // Complete all sets of exercise 0 and 1st set of exercise 1
+    payload.mainExercises[0].sets.forEach((s) => {
+      s.completed = true;
+      s.actualReps = 12;
+    });
+    payload.mainExercises[1].sets[0].completed = true;
+    payload.mainExercises[1].sets[0].actualWeightKg = 10;
+
+    const savedLog: WorkoutLog = {
+      ...draftToWorkoutLog(payload, {
+        id: 'w-office-1',
+        date: '2026-12-15',
+        endedAt: '2026-12-15T04:30:00.000Z',
+        outcome: 'incomplete',
+        advancesQueue: false,
+        note: '办公室先练前两项',
+      }),
+      updatedAt: '2026-12-15T04:30:00.000Z',
+      updatedBy: 'dev-a',
+    };
+
+    const summary = summarizeWorkoutLogProgress(savedLog, plans);
+    expect(summary.hasUnfinishedWork).toBe(true);
+    expect(summary.completedSets).toBe(payload.mainExercises[0].sets.length + 1);
+    expect(summary.remainingSets).toBe(summary.totalSets - summary.completedSets);
+
+    const found = findTodayResumableWorkout('2026-12-15', [savedLog], plans);
+    expect(found?.log.id).toBe('w-office-1');
+
+    const resumed = buildWorkoutDraftFromLog(savedLog, plans, state, EXERCISE_MAP);
+    const resumedPayload = resumed.payload as WorkoutDraftPayload;
+    expect(resumedPayload.editingLogId).toBe('w-office-1');
+    expect(resumedPayload.editingLogDate).toBe('2026-12-15');
+    expect(resumedPayload.originalAdvancesQueue).toBe(false);
+    expect(resumedPayload.phase).toBe('main');
+    expect(resumedPayload.activeExerciseIdx).toBe(1);
+    expect(resumedPayload.mainExercises[0].sets.every((s) => s.completed)).toBe(true);
+    expect(resumedPayload.mainExercises[1].sets[0].completed).toBe(true);
+    expect(resumedPayload.mainExercises[1].sets[0].actualWeightKg).toBe(10);
+    expect(resumedPayload.warmupItems.every((w) => w.completed)).toBe(true);
+
+    // If all main sets are done but stretch is not done, jumps straight to stretch phase
+    const stretchOnlyLog: WorkoutLog = {
+      ...savedLog,
+      id: 'w-stretch-left',
+      exercises: savedLog.exercises.map((ex) => ({
+        ...ex,
+        sets: ex.sets.map((s) => ({ ...s, completed: true })),
+      })),
+      stretchDone: false,
+    };
+    const stretchDraft = buildWorkoutDraftFromLog(stretchOnlyLog, plans, state, EXERCISE_MAP);
+    expect((stretchDraft.payload as WorkoutDraftPayload).phase).toBe('stretch');
   });
 });

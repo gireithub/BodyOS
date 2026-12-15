@@ -727,7 +727,7 @@ export function SessionRunner() {
               />
             </div>
 
-            {payload.isAdHoc && (
+            {payload.isAdHoc && !payload.originalAdvancesQueue && (
               <label className="flex items-center gap-2 rounded-2xl bg-[var(--bg-page)] px-3.5 py-2.5 text-xs font-semibold">
                 <input
                   type="checkbox"
@@ -739,10 +739,31 @@ export function SessionRunner() {
               </label>
             )}
 
-            {belowHalf ? (
+            {payload.originalAdvancesQueue ? (
+              <div className="space-y-2">
+                {progress.completedSets < progress.totalSets && (
+                  <p className="rounded-2xl bg-[var(--rehab-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--rehab)]">
+                    还剩 {progress.totalSets - progress.completedSets} 组未完成，本次保存将原地合并到今日记录，剩余组数稍后仍可继续补练。
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    void finishWorkout({
+                      outcome: 'completed',
+                      advancesQueue: true,
+                      note: noteInput,
+                    })
+                  }
+                  className="tap-scale min-h-[50px] w-full rounded-2xl bg-[var(--accent)] text-sm font-black text-[var(--accent-fg)]"
+                >
+                  保存补练进度（合并到今日记录）
+                </button>
+              </div>
+            ) : belowHalf ? (
               <div className="space-y-2">
                 <p className="rounded-2xl bg-[var(--rehab-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--rehab)]">
-                  本次完成组数不足 50%，请选择记录方式：
+                  本次完成组数不足 50%，可先打卡稍后回家补练，或直接算完成：
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -756,7 +777,7 @@ export function SessionRunner() {
                     }
                     className="tap-scale min-h-[48px] rounded-2xl bg-[var(--accent)] px-3 text-xs font-black text-[var(--accent-fg)]"
                   >
-                    记录，下次继续本节
+                    先打卡，稍后补练本节
                   </button>
                   <button
                     type="button"
@@ -773,6 +794,38 @@ export function SessionRunner() {
                   </button>
                 </div>
               </div>
+            ) : progress.completedSets < progress.totalSets ? (
+              <div className="space-y-2">
+                <p className="rounded-2xl bg-[var(--rehab-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--rehab)]">
+                  尚余 {progress.totalSets - progress.completedSets} 组未完成，先保存打卡后今天随时可在今日页继续补练并合并记录。
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void finishWorkout({
+                      outcome: 'completed',
+                      advancesQueue: payload.isAdHoc ? advanceAdHoc : true,
+                      note: noteInput,
+                    })
+                  }
+                  className="tap-scale min-h-[50px] w-full rounded-2xl bg-[var(--accent)] text-sm font-black text-[var(--accent-fg)]"
+                >
+                  保存并完成（剩余稍后仍可补练）
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void finishWorkout({
+                      outcome: 'incomplete',
+                      advancesQueue: false,
+                      note: noteInput,
+                    })
+                  }
+                  className="tap-scale min-h-[46px] w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-xs font-bold text-[var(--text-primary)]"
+                >
+                  先打卡，稍后补练（暂不推队列）
+                </button>
+              </div>
             ) : (
               <button
                 type="button"
@@ -785,7 +838,7 @@ export function SessionRunner() {
                 }
                 className="tap-scale min-h-[50px] w-full rounded-2xl bg-[var(--accent)] text-sm font-black text-[var(--accent-fg)]"
               >
-                保存训练记录并完成
+                {payload.editingLogId ? '保存补练记录并完成' : '保存训练记录并完成'}
               </button>
             )}
 

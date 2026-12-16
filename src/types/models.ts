@@ -53,7 +53,8 @@ export interface CuratedVideo {
 }
 
 export interface ExerciseVideoOverride extends Unit {
-  url: string;
+  /** 绑定的视频/攻略链接（可选，支持只存个人攻略笔记不绑链接） */
+  url?: string;
   startSec?: number;
   note?: string;
 }

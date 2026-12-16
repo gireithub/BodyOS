@@ -180,9 +180,9 @@ describe('domain/rehab', () => {
 
     const withBandState = { stage: 1, useResistanceBand: true, affectedSide: 'right' as const };
     const stage1WithBand = resolveRehabModeItems(ankleMod, withBandState, 'daily');
-    expect(stage1WithBand.length).toBe(7);
+    expect(stage1WithBand.length).toBe(8);
 
-    // 办公室完成除弹力带外 4 项满组 + 慢速提踵做了 1/3 组，两个弹力带项 0/3
+    // 办公室完成除弹力带外 4 项满组 + 直膝慢速提踵做了 1/2 组，屈膝提踵 0/2 组，两个弹力带项 0/3
     const partialLog: RehabLog = {
       id: 'r-partial',
       date: '2026-12-15',
@@ -194,7 +194,7 @@ describe('domain/rehab', () => {
       itemSets: {
         's1-short-foot': 3,
         's1-ankle-circles': 2,
-        's1-slow-calf-raise': 1,
+        's1-slow-calf-raise-straight': 1,
         's1-sls-affected': 3,
         's1-sls-other': 2,
       },
@@ -210,11 +210,12 @@ describe('domain/rehab', () => {
       [partialLog],
     );
     expect(prog).not.toBeNull();
-    expect(prog?.totalItems).toBe(7);
+    expect(prog?.totalItems).toBe(8);
     expect(prog?.completedItems).toBe(4);
-    expect(prog?.remainingItems).toBe(3);
+    expect(prog?.remainingItems).toBe(4);
     expect(prog?.completedSets).toBe(11);
-    expect(prog?.itemCompletedSets['s1-slow-calf-raise']).toBe(1);
+    expect(prog?.itemCompletedSets['s1-slow-calf-raise-straight']).toBe(1);
+    expect(prog?.itemCompletedSets['s1-slow-calf-raise-bent']).toBe(0);
     expect(prog?.itemCompletedSets['s1-band-eversion']).toBe(0);
     // 第一个未完成项应为索引 2（s1-band-eversion）
     expect(prog?.firstIncompleteIdx).toBe(2);
@@ -231,7 +232,8 @@ describe('domain/rehab', () => {
         's1-ankle-circles',
         's1-band-eversion',
         's1-band-inversion',
-        's1-slow-calf-raise',
+        's1-slow-calf-raise-straight',
+        's1-slow-calf-raise-bent',
         's1-sls-affected',
         's1-sls-other',
       ],

@@ -11,6 +11,8 @@ import type {
 export interface ExerciseVideoLinks {
   youtubeUrl: string;
   xiaohongshuUrl: string;
+  xiaohongshuAppUrl: string;
+  xiaohongshuKeyword: string;
   keyword: string;
 }
 
@@ -18,6 +20,10 @@ export interface ParsedVideoSource {
   provider: VideoProvider;
   watchUrl: string;
   embedUrl?: string;
+  /** 具体内容页 App Deep-Link（如 xhsdiscover://item/<noteId>） */
+  appUrl?: string;
+  /** App 主入口协议（如 xhsdiscover://，用于短链口令兜底） */
+  appLaunchUrl?: string;
   startSec?: number;
   endSec?: number;
   videoId?: string;
@@ -28,6 +34,13 @@ export interface ActiveExerciseVideo extends ParsedVideoSource {
   note?: string;
   channel?: string;
   title?: string;
+}
+
+export interface ActiveUserGuide {
+  url?: string;
+  startSec?: number;
+  note?: string;
+  video: ParsedVideoSource | null;
 }
 
 /**
@@ -71,23 +84,45 @@ export function parseTimeParamToSec(raw: string | null | undefined): number | un
 }
 
 /**
- * 解析用户粘贴或内置的视频链接：
+ * 从任意文本（含小红书/B站分享口令）中提取首个有效 http/https 链接。
+ */
+export function extractFirstHttpUrl(rawText: string): string | null {
+  const trimmed = rawText.trim();
+  if (!trimmed) return null;
+
+  const match = /https?:\/\/[^\s<>"'`\u3000-\u303f\uff00-\uffef\u4e00-\u9fff]+/i.exec(trimmed);
+  if (!match) return null;
+
+  const candidate = match[0].replace(/[.,!?;:)\]]+$/, '');
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    return candidate;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 解析用户粘贴或内置的视频链接（支持整段小红书/B站/YouTube 分享口令）：
  * - 仅接受 http:// / https:// 协议（拒绝 javascript: 等危险协议）
  * - 支持 YouTube（watch / youtu.be / shorts / embed）并生成 youtube-nocookie.com 懒加载嵌入地址
- * - 支持 B站（BV 号）并生成 player.bilibili.com 嵌入地址
- * - 支持小红书与其他外链（仅外部直达，不做强制内嵌）
+ * - 支持 B站（BV 号内嵌 + b23.tv 短链直达）
+ * - 支持小红书（含笔记 ID 时生成 xhsdiscover://item/<id> 直达协议，短链升级 https 并附带 App 兜底协议）
  */
 export function parseVideoUrl(
   rawUrl: string,
   overrideStartSec?: number,
   endSec?: number,
 ): ParsedVideoSource | null {
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return null;
+  const extracted = extractFirstHttpUrl(rawUrl);
+  if (!extracted) return null;
 
   let url: URL;
   try {
-    url = new URL(trimmed);
+    url = new URL(extracted);
   } catch {
     return null;
   }
@@ -189,6 +224,15 @@ export function parseVideoUrl(
       };
     }
   }
+  if (host === 'b23.tv' || host.endsWith('.b23.tv')) {
+    return {
+      provider: 'bilibili',
+      watchUrl: url.toString(),
+      ...(normalizedStartOverride && normalizedStartOverride > 0
+        ? { startSec: normalizedStartOverride }
+        : {}),
+    };
+  }
 
   // 3. 小红书
   if (
@@ -197,9 +241,20 @@ export function parseVideoUrl(
     host === 'xhslink.com' ||
     host.endsWith('.xhslink.com')
   ) {
+    const normalized = new URL(url.toString());
+    if (normalized.protocol === 'http:') {
+      normalized.protocol = 'https:';
+    }
+    const noteMatch =
+      /\/(?:explore|discovery\/item)\/([0-9a-zA-Z]+)/.exec(normalized.pathname) ??
+      /\/user\/profile\/[0-9a-zA-Z]+\/([0-9a-zA-Z]+)/.exec(normalized.pathname);
+    const noteId = noteMatch?.[1];
+
     return {
       provider: 'xiaohongshu',
-      watchUrl: url.toString(),
+      ...(noteId ? { videoId: noteId, appUrl: `xhsdiscover://item/${noteId}` } : {}),
+      appLaunchUrl: 'xhsdiscover://',
+      watchUrl: normalized.toString(),
       ...(normalizedStartOverride && normalizedStartOverride > 0
         ? { startSec: normalizedStartOverride }
         : {}),
@@ -231,7 +286,38 @@ export function resolveCuratedVideo(
 }
 
 /**
- * 解析最终生效的视频源：有效用户自绑覆盖（未删除） > 内置精选视频 > null。
+ * 解析当前动作的用户个人攻略（支持仅笔记、仅链接或链接+笔记）。
+ */
+export function resolveUserGuide(
+  exercise: Pick<ExerciseDef, 'id' | 'tierOverrides'> | undefined,
+  tier?: ResistanceTier,
+  overrides?: Record<string, ExerciseVideoOverride>,
+): ActiveUserGuide | null {
+  if (!exercise) return null;
+
+  const isL4Distinct = tier === 4 && Boolean(exercise.tierOverrides?.[4]?.name);
+  const primaryKey = getExerciseVideoKey(exercise.id, isL4Distinct ? 4 : undefined);
+  const userOverride = overrides?.[primaryKey];
+
+  if (!userOverride || userOverride.deletedAt) return null;
+
+  const parsedVideo = userOverride.url
+    ? parseVideoUrl(userOverride.url, userOverride.startSec)
+    : null;
+  const note = userOverride.note?.trim() || undefined;
+
+  if (!parsedVideo && !note) return null;
+
+  return {
+    ...(parsedVideo ? { url: parsedVideo.watchUrl } : userOverride.url?.trim() ? { url: userOverride.url.trim() } : {}),
+    ...(parsedVideo?.startSec !== undefined ? { startSec: parsedVideo.startSec } : {}),
+    ...(note ? { note } : {}),
+    video: parsedVideo,
+  };
+}
+
+/**
+ * 解析最终生效的视频源：有效用户自绑覆盖（未删除且含有效链接） > 内置精选视频 > null。
  */
 export function resolveActiveVideo(
   exercise: Pick<ExerciseDef, 'id' | 'tierOverrides'> | undefined,
@@ -244,7 +330,7 @@ export function resolveActiveVideo(
   const primaryKey = getExerciseVideoKey(exercise.id, isL4Distinct ? 4 : undefined);
   const userOverride = overrides?.[primaryKey];
 
-  if (userOverride && !userOverride.deletedAt) {
+  if (userOverride && !userOverride.deletedAt && userOverride.url) {
     const parsed = parseVideoUrl(userOverride.url, userOverride.startSec);
     if (parsed) {
       return {
@@ -299,6 +385,8 @@ export function buildExerciseVideoLinks(
   return {
     youtubeUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(ytQuery)}`,
     xiaohongshuUrl: `https://www.xiaohongshu.com/search_result?keyword=${encodeURIComponent(xhsQuery)}`,
+    xiaohongshuAppUrl: `xhsdiscover://search/result?keyword=${encodeURIComponent(xhsQuery)}`,
+    xiaohongshuKeyword: xhsQuery,
     keyword: ytQuery,
   };
 }

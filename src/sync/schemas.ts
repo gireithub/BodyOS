@@ -224,7 +224,7 @@ export const StateFileV4Schema = z.object({
   exerciseVideos: z
     .record(
       unitSchema.extend({
-        url: z.string().min(1),
+        url: z.string().optional(),
         startSec: z.number().int().nonnegative().optional(),
         note: z.string().optional(),
       }),

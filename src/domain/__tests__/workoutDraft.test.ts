@@ -48,7 +48,7 @@ describe('domain/workoutDraft', () => {
     );
     const payload = draft.payload as WorkoutDraftPayload;
     expect(payload.prependSkippableIfRehabDoneId).toBe('right-ankle');
-    expect(payload.warmupItems.filter((i) => i.isPrepended).length).toBe(2);
+    expect(payload.warmupItems.filter((i) => i.isPrepended).length).toBe(3);
   });
 
   it('summarizes <50% completion and converts draft to WorkoutLog snapshot cleanly', () => {

@@ -17,6 +17,11 @@ export interface AnatomySpec {
   primaryMuscles: string;
   secondaryMuscles: string;
   arrow: string;
+  /** 新图尚未入库时的兜底图片 key（对应 public/exercises/anatomy/<fallbackKey>.jpg） */
+  fallbackKey?: string;
+  fallbackLayout?: 'two-panel' | 'single-closeup';
+  fallbackThumbFocus?: 'left' | 'right' | 'center';
+  fallbackPhaseLabels?: [string, string];
 }
 
 export interface AnatomyReuseEntry {

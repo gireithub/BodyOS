@@ -2,7 +2,7 @@
 
 > 本文件由 `npm run anatomy:sync` 根据 [anatomy-specs.mjs](../scripts/anatomy-specs.mjs) 自动生成。
 
-当前进度：**81 / 81** 张独立图已入库（覆盖 **85 / 85** 个动作位，含 4 项精确动作复用）。
+当前进度：**69 / 91** 张独立图已入库（覆盖 **75 / 97** 个动作位，含 6 项精确动作复用）。
 
 ## 一、Antigravity 一键续跑指令（直接复制发送）
 
@@ -60,9 +60,9 @@ STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #0909
 | 批次 | 已入库 / 总独立图 | 说明 |
 | :--- | :---: | :--- |
 | Batch 1 · 主训力量与 L4 变式 | **28 / 28** | 28 双格 · 0 单格特写 |
-| Batch 2 · 脚踝康复、护腰核心与开车急救 | **25 / 25** | 16 双格 · 9 单格特写 |
-| Batch 3 · 动态热身 | **14 / 14** | 14 双格 · 0 单格特写 |
-| Batch 4 · 静态拉伸 | **14 / 14** | 2 双格 · 12 单格特写 |
+| Batch 2 · 脚踝康复、护腰核心与开车急救 | **22 / 29** | 19 双格 · 10 单格特写 |
+| Batch 3 · 动态热身 | **8 / 19** | 18 双格 · 1 单格特写 |
+| Batch 4 · 静态拉伸 | **11 / 15** | 0 双格 · 15 单格特写 |
 
 ---
 
@@ -304,8 +304,8 @@ BIOMECHANICS & COMPOSITION:
 - Primary muscles (#a3e635 electric lime green): lower latissimus dorsi and biceps brachii.
 - Secondary / stabilizer muscles (#fb923c warm coral-orange): forearm flexors and abdominal core.
 - Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
-  - LEFT PANEL (Pose 1 · 反手悬垂): Athlete hanging from the overhead bar with a narrow shoulder-width supinated (underhand, palms facing athlete) grip, arms straight with depressed scapulae, core lightly hollow.
-  - RIGHT PANEL (Pose 2 · 拉至顶峰): Body pulled upward until chin clears the bar and upper chest approaches the bar, elbows tucked tight in front of the ribs.
+  - LEFT PANEL (Pose 1 · 反手悬垂): Athlete hanging from the overhead bar with a narrow (shoulder-width or slightly narrower) supinated (underhand, palms facing the athlete / away from the camera) grip — from this front view, the BACKS of both hands (dorsum) face forward toward the camera, hands positioned on the front side of the bar with fingers curling up and over the top of the bar away from the camera and thumbs on the outer lateral edges (NOT palms facing camera, NOT overhand). Arms straight and nearly parallel vertically with depressed scapulae, core lightly hollow.
+  - RIGHT PANEL (Pose 2 · 拉至顶峰): Overhead bar stays at the EXACT same vertical height as the left panel while the athlete pulls their body cleanly upward (feet noticeably higher than Pose 1) with the exact same narrow supinated grip (backs of hands facing camera, palms facing athlete), chin clearly above the bar and upper chest approaching the bar, elbows tucked tightly in front of the ribs.
 - Motion / tension arrow: Add a crisp electric lime green dashed upward vertical arrow beside the chest.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
@@ -1078,15 +1078,15 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-slow-calf-raise.jpg` · 直膝 + 微屈膝双脚慢速提踵
+### ⬜ 待生成（当前使用 `rehab-slow-calf-raise.jpg` 兜底） `rehab-slow-calf-raise-straight.jpg` · 直膝双脚慢速提踵
 
-- **动作 ID**：`rehab-slow-calf-raise` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/rehab-slow-calf-raise.png`（或 `.jpg`）
+- **动作 ID**：`rehab-slow-calf-raise-straight` ｜ **版式**：16:9 左右双格
+- **收件箱命名**：`assets/anatomy-inbox/rehab-slow-calf-raise-straight.png`（或 `.jpg`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
 
-Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Bilateral Slow Straight-Knee & Bent-Knee Calf Raise" (直膝 + 微屈膝双脚慢速提踵).
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Slow Straight-Knee Bilateral Calf Raise" (直膝双脚慢速提踵).
 
 STRICT ART DIRECTION (must follow exactly):
 - Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
@@ -1099,12 +1099,42 @@ STRICT ART DIRECTION (must follow exactly):
 BIOMECHANICS & COMPOSITION:
 - Camera angle: pure side profile view, standing barefoot with light fingertip wall support.
 - Equipment & environment: clean vertical wall line in front for light fingertip balance, flat floor.
-- Primary muscles (#a3e635 electric lime green): gastrocnemius (left panel) and lower soleus + Achilles tendon (right panel).
-- Secondary / stabilizer muscles (#fb923c warm coral-orange): plantar arch and ankle stabilizers.
+- Primary muscles (#a3e635 electric lime green): gastrocnemius (upper calf) and Achilles tendon.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): plantar arch and neutral ankle stabilizers.
 - Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
-  - LEFT PANEL (Pose 1 · 直膝慢提): Athlete standing barefoot with fingertips lightly touching the front wall, legs straight, heels raised high onto the balls of the feet with neutral ankle alignment (targeting gastrocnemius).
-  - RIGHT PANEL (Pose 2 · 微屈膝慢提): Athlete standing barefoot with knees softly bent ~20 degrees, maintaining that knee bend while raising both heels smoothly up onto the balls of the feet (targeting deeper soleus and Achilles).
-- Motion / tension arrow: Add crisp electric lime green dashed upward vertical arrows behind the raised heels in both panels.
+  - LEFT PANEL (Pose 1 · 直膝平站): Athlete standing barefoot upright with both knees completely straight (not hyperextended), fingertips lightly touching the front wall, both heels flat on the floor with neutral ankle alignment.
+  - RIGHT PANEL (Pose 2 · 3s 慢起顶峰): Keeping both knees strictly straight, athlete raises both heels high onto the balls of the feet (weight centered over big and second toes, zero outward ankle roll) at the top peak.
+- Motion / tension arrow: Add crisp electric lime green dashed upward vertical arrow behind the raised heels.
+- FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+```
+
+### ⬜ 待生成（当前使用 `rehab-slow-calf-raise.jpg` 兜底） `rehab-slow-calf-raise-bent.jpg` · 微屈膝双脚慢速提踵
+
+- **动作 ID**：`rehab-slow-calf-raise-bent` ｜ **版式**：16:9 左右双格
+- **收件箱命名**：`assets/anatomy-inbox/rehab-slow-calf-raise-bent.png`（或 `.jpg`）
+
+```text
+STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
+
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Slow Bent-Knee Bilateral Calf Raise" (微屈膝双脚慢速提踵).
+
+STRICT ART DIRECTION (must follow exactly):
+- Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
+- Minimalist modern flat vector anatomical fitness illustration: faceless athletic human figure rendered in matte dark graphite (#2c2c34) with crisp subtle slate (#52525b) anatomical contour and joint lines, sleek dark athletic silhouette, completely smooth faceless head, zero photographic realism.
+- Primary target muscles highlighted with vivid translucent electric lime green (#a3e635) anatomical muscle-fiber shading.
+- Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
+- Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
+- ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+
+BIOMECHANICS & COMPOSITION:
+- Camera angle: pure side profile view, standing barefoot with light fingertip wall support.
+- Equipment & environment: clean vertical wall line in front for light fingertip balance, flat floor.
+- Primary muscles (#a3e635 electric lime green): lower soleus and Achilles tendon.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): plantar arch and ankle neutral stabilizers.
+- Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
+  - LEFT PANEL (Pose 1 · 微屈膝预备): Athlete standing barefoot with fingertips lightly touching the front wall and both knees softly bent ~20 degrees, heels flat on the floor.
+  - RIGHT PANEL (Pose 2 · 屈膝慢起顶峰): Maintaining the exact ~20 degree knee bend without straightening the legs, athlete raises both heels smoothly up onto the balls of the feet to isolate the deeper soleus.
+- Motion / tension arrow: Add crisp electric lime green dashed upward vertical arrow behind the raised heels while knee angle stays fixed.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
@@ -1138,7 +1168,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-toe-piano.jpg` · 站姿单脚短足 + 脚趾钢琴
+### ✅ 已入库 `rehab-toe-piano.jpg` · 站姿单脚脚趾钢琴
 
 - **动作 ID**：`rehab-toe-piano` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-toe-piano.png`（或 `.jpg`）
@@ -1146,7 +1176,7 @@ BIOMECHANICS & COMPOSITION:
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
 
-Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Big Toe vs Four Lesser Toes Dissociation (Toe Piano) Close-Up" (站姿单脚短足 + 脚趾钢琴).
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Big Toe vs Four Lesser Toes Dissociation (Toe Piano) Close-Up" (站姿单脚脚趾钢琴).
 
 STRICT ART DIRECTION (must follow exactly):
 - Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
@@ -1169,15 +1199,15 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-eccentric-step-raise.jpg` · 台阶单脚离心提踵（含屈膝版）
+### ⬜ 待生成（当前使用 `rehab-eccentric-step-raise.jpg` 兜底） `rehab-eccentric-straight-raise.jpg` · 台阶直膝单脚离心提踵
 
-- **动作 ID**：`rehab-eccentric-step-raise` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-eccentric-step-raise.png`（或 `.jpg`）
+- **动作 ID**：`rehab-eccentric-straight-raise` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
+- **收件箱命名**：`assets/anatomy-inbox/rehab-eccentric-straight-raise.png`（或 `.jpg`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
 
-Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Single-Leg Eccentric Calf Lowering on Step" (台阶单脚离心提踵（含屈膝版）).
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Straight-Knee Single-Leg Eccentric Heel Drop on Step" (台阶直膝单脚离心提踵).
 
 STRICT ART DIRECTION (must follow exactly):
 - Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
@@ -1191,11 +1221,42 @@ STRICT ART DIRECTION (must follow exactly):
 BIOMECHANICS & COMPOSITION:
 - Camera angle: pure side profile view of lower body on a sturdy step with light wall/rail hand support.
 - Equipment & environment: a clean minimalist sturdy step (~15cm high) and a vertical wall/rail line for light hand balance.
-- Primary muscles (#a3e635 electric lime green): working right soleus, gastrocnemius, and Achilles tendon.
+- Primary muscles (#a3e635 electric lime green): working right gastrocnemius and Achilles tendon.
 - Secondary / stabilizer muscles (#fb923c warm coral-orange): right ankle neutral stabilizers.
 - Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
-  - LEFT PANEL (Pose 1 · 双脚助起顶峰): Forefoot of the working right leg planted on the edge of the step, heel raised high at the top peak (assisted up cleanly), left foot lightly lifted off behind.
-  - RIGHT PANEL (Pose 2 · 单脚慢离心落底): Balancing strictly on the working right leg (knee softly bent ~15 degrees), right heel slowly lowered BELOW the horizontal edge of the step in a controlled eccentric stretch of the Achilles and soleus.
+  - LEFT PANEL (Pose 1 · 双脚直膝助起): Forefoot of the working right leg planted on the edge of the step with the knee completely straight, heel raised high at the top peak, left foot lightly lifted off behind.
+  - RIGHT PANEL (Pose 2 · 单脚直膝慢落): Balancing strictly on the working right leg with the right knee kept COMPLETELY STRAIGHT, right heel slowly lowered BELOW the horizontal edge of the step in a controlled 4-second eccentric drop.
+- Motion / tension arrow: Add a crisp electric lime green dashed downward vertical arrow behind the right heel dropping below the step edge.
+- FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+```
+
+### ✅ 已入库 `rehab-eccentric-bent-raise.jpg` · 台阶微屈膝单脚离心提踵
+
+- **动作 ID**：`rehab-eccentric-bent-raise` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
+- **收件箱命名**：`assets/anatomy-inbox/rehab-eccentric-bent-raise.png`（或 `.jpg`）
+
+```text
+STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
+
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Bent-Knee Single-Leg Eccentric Heel Drop on Step" (台阶微屈膝单脚离心提踵).
+
+STRICT ART DIRECTION (must follow exactly):
+- Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
+- Minimalist modern flat vector anatomical fitness illustration: faceless athletic human figure rendered in matte dark graphite (#2c2c34) with crisp subtle slate (#52525b) anatomical contour and joint lines, sleek dark athletic silhouette, completely smooth faceless head, zero photographic realism.
+- Primary target muscles highlighted with vivid translucent electric lime green (#a3e635) anatomical muscle-fiber shading.
+- Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
+- Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
+- ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+- STRICT UNILATERAL RULE: Highlight ONLY the primary working side's target muscles in electric lime green (#a3e635). Keep the non-working / support limb strictly matte dark graphite (#2c2c34) with NO lime green shading.
+
+BIOMECHANICS & COMPOSITION:
+- Camera angle: pure side profile view of lower body on a sturdy step with light wall/rail hand support.
+- Equipment & environment: a clean minimalist sturdy step (~15cm high) and a vertical wall/rail line for light hand balance.
+- Primary muscles (#a3e635 electric lime green): working right soleus and lower Achilles tendon.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): right ankle neutral stabilizers.
+- Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
+  - LEFT PANEL (Pose 1 · 双脚屈膝助起): Forefoot of the working right leg planted on the edge of the step, heel raised high at the top peak (assisted up cleanly), left foot lightly lifted off behind.
+  - RIGHT PANEL (Pose 2 · 单脚屈膝慢落): Balancing strictly on the working right leg (knee softly bent ~20 degrees), right heel slowly lowered BELOW the horizontal edge of the step in a controlled eccentric stretch of the Achilles and soleus.
 - Motion / tension arrow: Add a crisp electric lime green dashed downward vertical arrow behind the right heel dropping below the step edge.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
@@ -1231,15 +1292,15 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-sls-headturn-closed.jpg` · 睁眼转头 / 闭眼单脚站立
+### ⬜ 待生成（当前使用 `rehab-sls-headturn-closed.jpg` 兜底） `rehab-sls-headturn.jpg` · 睁眼转头单脚站立
 
-- **动作 ID**：`rehab-sls-headturn-closed` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-sls-headturn-closed.png`（或 `.jpg`）
+- **动作 ID**：`rehab-sls-headturn` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
+- **收件箱命名**：`assets/anatomy-inbox/rehab-sls-headturn.png`（或 `.jpg`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
 
-Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Single-Leg Balance with Slow Head Turns" (睁眼转头 / 闭眼单脚站立).
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Single-Leg Balance with Slow Head Turns" (睁眼转头单脚站立).
 
 STRICT ART DIRECTION (must follow exactly):
 - Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
@@ -1261,15 +1322,45 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-heel-toe-walk.jpg` · 脚跟走 + 脚尖走
+### ⬜ 待生成（当前使用 `rehab-sls-headturn-closed.jpg` 兜底） `rehab-sls-eyes-closed.jpg` · 闭眼单脚站立
 
-- **动作 ID**：`rehab-heel-toe-walk` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/rehab-heel-toe-walk.png`（或 `.jpg`）
+- **动作 ID**：`rehab-sls-eyes-closed` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
+- **收件箱命名**：`assets/anatomy-inbox/rehab-sls-eyes-closed.png`（或 `.jpg`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
 
-Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Heel Walk & Tip-Toe Walk Progression" (脚跟走 + 脚尖走).
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Eyes-Closed Single-Leg Balance Stand" (闭眼单脚站立).
+
+STRICT ART DIRECTION (must follow exactly):
+- Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
+- Minimalist modern flat vector anatomical fitness illustration: faceless athletic human figure rendered in matte dark graphite (#2c2c34) with crisp subtle slate (#52525b) anatomical contour and joint lines, sleek dark athletic silhouette, completely smooth faceless head, zero photographic realism.
+- Primary target muscles highlighted with vivid translucent electric lime green (#a3e635) anatomical muscle-fiber shading.
+- Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
+- Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
+- ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+- STRICT UNILATERAL RULE: Highlight ONLY the primary working side's target muscles in electric lime green (#a3e635). Keep the non-working / support limb strictly matte dark graphite (#2c2c34) with NO lime green shading.
+
+BIOMECHANICS & COMPOSITION:
+- Camera angle: front 3/4 full-body view.
+- Equipment & environment: flat floor line with a clean vertical wall nearby for safety hover, barefoot.
+- Primary muscles (#a3e635 electric lime green): standing right ankle/foot proprioceptive stabilizers and right gluteus medius.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): upright abdominal core.
+- Layout: Single centered 16:9 focal anatomical close-up composition (NO center split divider) giving maximum clarity to the held posture and muscle tension:
+  - CENTER POSE: Athlete standing tall barefoot on the working right leg with knee softly unlocked, tripod foot grounded cleanly with lifted arch, opposite left foot lifted off the floor, one hand hovering lightly near a safety wall line, head calm and centered facing forward in eyes-closed proprioceptive focus.
+- Motion / tension arrow: Add subtle electric lime green dashed curved balance-stabilizing arrows bracketing the standing right ankle.
+- FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+```
+
+### ⬜ 待生成（当前使用 `rehab-heel-toe-walk.jpg` 兜底） `rehab-heel-walk.jpg` · 脚跟慢走
+
+- **动作 ID**：`rehab-heel-walk` ｜ **版式**：16:9 左右双格
+- **收件箱命名**：`assets/anatomy-inbox/rehab-heel-walk.png`（或 `.jpg`）
+
+```text
+STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
+
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Barefoot Heel Walking Exercise" (脚跟慢走).
 
 STRICT ART DIRECTION (must follow exactly):
 - Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
@@ -1280,14 +1371,44 @@ STRICT ART DIRECTION (must follow exactly):
 - ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 
 BIOMECHANICS & COMPOSITION:
-- Camera angle: pure side profile view of lower body / full body walking forward.
+- Camera angle: pure side profile view of full body walking forward.
 - Equipment & environment: flat floor line, barefoot.
-- Primary muscles (#a3e635 electric lime green): tibialis anterior along the front shins (left panel) and calves/gastrocnemius (right panel).
-- Secondary / stabilizer muscles (#fb923c warm coral-orange): ankle stabilizers and core.
+- Primary muscles (#a3e635 electric lime green): tibialis anterior along both front shins.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): ankle neutral stabilizers and upright core.
 - Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
-  - LEFT PANEL (Pose 1 · 脚跟行走): Athlete walking forward strictly on the HEELS with both forefeet and toes pulled high upward off the floor (maximum dorsiflexion), upright posture.
-  - RIGHT PANEL (Pose 2 · 脚尖行走): Athlete walking forward strictly high on the BALLS OF THE FEET (tip-toe walk) with heels lifted high off the floor and neutral ankles.
-- Motion / tension arrow: Add crisp electric lime green dashed forward horizontal arrows plus subtle upward toe/heel lift accents.
+  - LEFT PANEL (Pose 1 · 勾脚准备): Athlete standing tall barefoot on flat floor pulling both forefeet and toes high upward into strong ankle dorsiflexion while balancing cleanly on the heels.
+  - RIGHT PANEL (Pose 2 · 脚跟稳步前走): Athlete taking short controlled forward steps strictly on the HEELS with toes kept pulled high off the floor and upright posture.
+- Motion / tension arrow: Add crisp electric lime green dashed forward horizontal step arrow plus upward toe-lift accent.
+- FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+```
+
+### ⬜ 待生成（当前使用 `rehab-heel-toe-walk.jpg` 兜底） `rehab-toe-walk.jpg` · 脚尖慢走
+
+- **动作 ID**：`rehab-toe-walk` ｜ **版式**：16:9 左右双格
+- **收件箱命名**：`assets/anatomy-inbox/rehab-toe-walk.png`（或 `.jpg`）
+
+```text
+STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
+
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Barefoot Tip-Toe Walking Exercise" (脚尖慢走).
+
+STRICT ART DIRECTION (must follow exactly):
+- Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
+- Minimalist modern flat vector anatomical fitness illustration: faceless athletic human figure rendered in matte dark graphite (#2c2c34) with crisp subtle slate (#52525b) anatomical contour and joint lines, sleek dark athletic silhouette, completely smooth faceless head, zero photographic realism.
+- Primary target muscles highlighted with vivid translucent electric lime green (#a3e635) anatomical muscle-fiber shading.
+- Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
+- Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
+- ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+
+BIOMECHANICS & COMPOSITION:
+- Camera angle: pure side profile view of full body walking forward.
+- Equipment & environment: flat floor line, barefoot.
+- Primary muscles (#a3e635 electric lime green): gastrocnemius, soleus, and plantar arch stabilizers.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): ankle stabilizers and upright core.
+- Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
+  - LEFT PANEL (Pose 1 · 踮脚起踵): Athlete standing tall barefoot raising both heels high onto the balls of the feet with neutral ankle alignment (zero outward roll).
+  - RIGHT PANEL (Pose 2 · 脚尖稳步前走): Athlete taking short controlled forward steps strictly high on the balls of the feet with heels elevated and torso upright.
+- Motion / tension arrow: Add crisp electric lime green dashed forward horizontal step arrow plus upward heel-lift accent.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
@@ -1716,15 +1837,45 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-wrist-scapula.jpg` · 腕关节活动 + 肩胛前伸后缩
+### ⬜ 待生成（当前使用 `wu-wrist-scapula.jpg` 兜底） `wu-wrist-circles.jpg` · 四足腕关节绕动
 
-- **动作 ID**：`wu-wrist-scapula` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-wrist-scapula.png`（或 `.jpg`）
+- **动作 ID**：`wu-wrist-circles` ｜ **版式**：16:9 左右双格
+- **收件箱命名**：`assets/anatomy-inbox/wu-wrist-circles.png`（或 `.jpg`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
 
-Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Quadruped Wrist Mobility & Scapular Push-Up" (腕关节活动 + 肩胛前伸后缩).
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Quadruped Wrist Mobility Circles" (四足腕关节绕动).
+
+STRICT ART DIRECTION (must follow exactly):
+- Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
+- Minimalist modern flat vector anatomical fitness illustration: faceless athletic human figure rendered in matte dark graphite (#2c2c34) with crisp subtle slate (#52525b) anatomical contour and joint lines, sleek dark athletic silhouette, completely smooth faceless head, zero photographic realism.
+- Primary target muscles highlighted with vivid translucent electric lime green (#a3e635) anatomical muscle-fiber shading.
+- Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
+- Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
+- ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+
+BIOMECHANICS & COMPOSITION:
+- Camera angle: 3/4 side view on dark yoga mat.
+- Equipment & environment: minimalist dark yoga mat on flat floor.
+- Primary muscles (#a3e635 electric lime green): forearm wrist flexors and wrist joint capsule.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): shoulder stabilizers and braced core.
+- Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
+  - LEFT PANEL (Pose 1 · 四足预备): Athlete on hands and knees (quadruped) with palms flat, fingers spread wide directly under shoulders, elbows straight, neutral spine.
+  - RIGHT PANEL (Pose 2 · 重心前倾绕腕): Keeping palms flat and elbows locked straight, athlete gently leans shoulders forward and circles around the wrists to mobilize wrist extension smoothly.
+- Motion / tension arrow: Add a crisp electric lime green dashed circular arrow around the planted wrists/shoulders.
+- FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+```
+
+### ✅ 已入库 `wu-scapular-pushup.jpg` · 俯卧撑位肩胛前伸后缩
+
+- **动作 ID**：`wu-scapular-pushup` ｜ **版式**：16:9 左右双格
+- **收件箱命名**：`assets/anatomy-inbox/wu-scapular-pushup.png`（或 `.jpg`）
+
+```text
+STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
+
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Scapular Push-Up (Protraction & Retraction)" (俯卧撑位肩胛前伸后缩).
 
 STRICT ART DIRECTION (must follow exactly):
 - Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
@@ -1738,23 +1889,23 @@ BIOMECHANICS & COMPOSITION:
 - Camera angle: pure side profile view on dark yoga mat.
 - Equipment & environment: minimalist dark yoga mat on flat floor.
 - Primary muscles (#a3e635 electric lime green): serratus anterior and middle/lower trapezius around the scapulae.
-- Secondary / stabilizer muscles (#fb923c warm coral-orange): forearm wrist flexors and braced core.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): braced abdominal core.
 - Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
   - LEFT PANEL (Pose 1 · 肩胛沉夹): Athlete in a straight-arm quadruped / high-plank position with elbows strictly locked straight, allowing the chest to sink slightly as the shoulder blades pinch cleanly together (scapular retraction).
-  - RIGHT PANEL (Pose 2 · 推地前伸): Keeping elbows strictly locked straight, athlete pushes the floor away strongly to round/dome the upper back slightly and spread the shoulder blades apart (scapular protraction) while gently loading the wrists.
+  - RIGHT PANEL (Pose 2 · 推地前伸): Keeping elbows strictly locked straight, athlete pushes the floor away strongly to round/dome the upper back slightly and spread the shoulder blades apart (scapular protraction).
 - Motion / tension arrow: Add crisp electric lime green dashed small vertical arrows at the upper back showing scapular sinking and pushing up.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-wall-slides-ext-rot.jpg` · 靠墙天使 + 站姿肩外旋
+### ✅ 已入库 `wu-wall-slides.jpg` · 靠墙天使
 
-- **动作 ID**：`wu-wall-slides-ext-rot` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-wall-slides-ext-rot.png`（或 `.jpg`）
+- **动作 ID**：`wu-wall-slides` ｜ **版式**：16:9 左右双格
+- **收件箱命名**：`assets/anatomy-inbox/wu-wall-slides.png`（或 `.jpg`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
 
-Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Wall Slides (Wall Angels) Shoulder Mobility" (靠墙天使 + 站姿肩外旋).
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Wall Slides (Wall Angels) Shoulder Mobility" (靠墙天使).
 
 STRICT ART DIRECTION (must follow exactly):
 - Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
@@ -1773,6 +1924,36 @@ BIOMECHANICS & COMPOSITION:
   - LEFT PANEL (Pose 1 · 靠墙 W 位): Athlete standing with upper back, head, and lower back gently against the wall, elbows bent 90 degrees in a W / goalpost position with backs of forearms and wrists pressed against the wall.
   - RIGHT PANEL (Pose 2 · 滑举 Y 位): Sliding both arms smoothly upward along the wall into a tall Y shape while keeping forearms close to the wall and ribs tucked down without shrugging.
 - Motion / tension arrow: Add symmetric electric lime green dashed upward sliding arrows tracing both wrists along the wall.
+- FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+```
+
+### ⬜ 待生成（当前使用 `wu-shoulder-circles.jpg` 兜底） `wu-shoulder-ext-rot.jpg` · 站姿屈肘肩外旋
+
+- **动作 ID**：`wu-shoulder-ext-rot` ｜ **版式**：16:9 左右双格
+- **收件箱命名**：`assets/anatomy-inbox/wu-shoulder-ext-rot.png`（或 `.jpg`）
+
+```text
+STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
+
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Standing Bent-Elbow Shoulder External Rotation (No-Money Drill)" (站姿屈肘肩外旋).
+
+STRICT ART DIRECTION (must follow exactly):
+- Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
+- Minimalist modern flat vector anatomical fitness illustration: faceless athletic human figure rendered in matte dark graphite (#2c2c34) with crisp subtle slate (#52525b) anatomical contour and joint lines, sleek dark athletic silhouette, completely smooth faceless head, zero photographic realism.
+- Primary target muscles highlighted with vivid translucent electric lime green (#a3e635) anatomical muscle-fiber shading.
+- Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
+- Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
+- ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+
+BIOMECHANICS & COMPOSITION:
+- Camera angle: front 3/4 upper-body view.
+- Equipment & environment: flat floor, bodyweight only.
+- Primary muscles (#a3e635 electric lime green): infraspinatus and teres minor (posterior rotator cuff).
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): middle/lower trapezius and rhomboids.
+- Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
+  - LEFT PANEL (Pose 1 · 屈肘贴身): Athlete standing tall with chest open and shoulders depressed, upper arms pinned strictly to the ribs, elbows bent 90 degrees with forearms pointing straight forward and palms facing inward.
+  - RIGHT PANEL (Pose 2 · 匀速外旋打开): Keeping both elbows strictly pinned to the sides of the torso, athlete smoothly rotates both forearms outward to the sides to activate the posterior rotator cuff without arching the lower back.
+- Motion / tension arrow: Add symmetric electric lime green dashed outward curved arrows tracing both forearms rotating open.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
@@ -1806,15 +1987,46 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-cat-cow-twist.jpg` · 猫牛式 + 胸椎微旋
+### ⬜ 待生成（当前使用 `wu-cat-cow-twist.jpg` 兜底） `wu-thread-the-needle.jpg` · 四足穿针胸椎旋转
 
-- **动作 ID**：`wu-cat-cow-twist` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-cat-cow-twist.png`（或 `.jpg`）
+- **动作 ID**：`wu-thread-the-needle` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
+- **收件箱命名**：`assets/anatomy-inbox/wu-thread-the-needle.png`（或 `.jpg`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
 
-Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Quadruped Cat-Cow & Thread-the-Needle Thoracic Twist" (猫牛式 + 胸椎微旋).
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Quadruped Thread-the-Needle Thoracic Rotation" (四足穿针胸椎旋转).
+
+STRICT ART DIRECTION (must follow exactly):
+- Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
+- Minimalist modern flat vector anatomical fitness illustration: faceless athletic human figure rendered in matte dark graphite (#2c2c34) with crisp subtle slate (#52525b) anatomical contour and joint lines, sleek dark athletic silhouette, completely smooth faceless head, zero photographic realism.
+- Primary target muscles highlighted with vivid translucent electric lime green (#a3e635) anatomical muscle-fiber shading.
+- Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
+- Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
+- ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+- STRICT UNILATERAL RULE: Highlight ONLY the primary working side's target muscles in electric lime green (#a3e635). Keep the non-working / support limb strictly matte dark graphite (#2c2c34) with NO lime green shading.
+
+BIOMECHANICS & COMPOSITION:
+- Camera angle: 3/4 front-side view on dark yoga mat.
+- Equipment & environment: minimalist dark yoga mat on flat floor.
+- Primary muscles (#a3e635 electric lime green): thoracic spine rotators and upper-back extensors.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): stabilized core and hips.
+- Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
+  - LEFT PANEL (Pose 1 · 腋下穿针): From hands and knees with hips centered directly over knees, athlete threads the working right arm far underneath the supporting left arm until the right shoulder lowers close to the mat.
+  - RIGHT PANEL (Pose 2 · 旋胸开臂): Unwinding smoothly while keeping hips level, athlete rotates the thoracic chest open toward the right side and reaches the right arm straight up toward the ceiling.
+- Motion / tension arrow: Add a crisp electric lime green dashed sweeping rotation arc arrow tracing the right arm from under-reach to overhead open.
+- FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+```
+
+### ⬜ 待生成（当前使用 `wu-deadhang-scap-pullup.jpg` 兜底） `wu-deadhang.jpg` · 单杠自然死挂
+
+- **动作 ID**：`wu-deadhang` ｜ **版式**：16:9 单格特写
+- **收件箱命名**：`assets/anatomy-inbox/wu-deadhang.png`（或 `.jpg`）
+
+```text
+STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
+
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Passive Bar Dead Hang Stretch" (单杠自然死挂).
 
 STRICT ART DIRECTION (must follow exactly):
 - Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
@@ -1825,26 +2037,25 @@ STRICT ART DIRECTION (must follow exactly):
 - ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 
 BIOMECHANICS & COMPOSITION:
-- Camera angle: 3/4 front-side view on dark yoga mat.
-- Equipment & environment: minimalist dark yoga mat on flat floor.
-- Primary muscles (#a3e635 electric lime green): thoracic spine rotators and upper-back extensors.
-- Secondary / stabilizer muscles (#fb923c warm coral-orange): stabilized core and hips.
-- Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
-  - LEFT PANEL (Pose 1 · 猫牛伸展): Athlete on hands and knees in a smooth arched quadruped Cat-Cow stretch mobilizing the mid-back.
-  - RIGHT PANEL (Pose 2 · 单手穿针旋转): From hands and knees, athlete places one hand lightly behind the head (or reaches under and opens up) rotating the upper thoracic chest cleanly toward the side while hips remain level above the knees.
-- Motion / tension arrow: Add a crisp electric lime green dashed curved rotation arrow around the upper torso/elbow.
+- Camera angle: rear 3/4 full-body view.
+- Equipment & environment: an overhead horizontal pull-up bar.
+- Primary muscles (#a3e635 electric lime green): latissimus dorsi, shoulder capsule, and forearm flexors.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): relaxed core and spinal decompression.
+- Layout: Single centered 16:9 focal anatomical close-up composition (NO center split divider) giving maximum clarity to the held posture and muscle tension:
+  - CENTER POSE: Athlete hanging passively and calmly from an overhead horizontal pull-up bar with pronated grip slightly wider than shoulders, arms fully straight, shoulders naturally elevated toward ears, legs relaxed straight down off the floor to decompress the lats and shoulder capsules.
+- Motion / tension arrow: Add subtle electric lime green dashed downward gravity-decompression arrows along the sides of the torso.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-deadhang-scap-pullup.jpg` · 单杠死挂 + 肩胛下沉
+### ⬜ 待生成（当前使用 `wu-deadhang-scap-pullup.jpg` 兜底） `wu-scap-pullup.jpg` · 单杠肩胛下沉
 
-- **动作 ID**：`wu-deadhang-scap-pullup` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-deadhang-scap-pullup.png`（或 `.jpg`）
+- **动作 ID**：`wu-scap-pullup` ｜ **版式**：16:9 左右双格
+- **收件箱命名**：`assets/anatomy-inbox/wu-scap-pullup.png`（或 `.jpg`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
 
-Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Dead Hang to Scapular Pull-Up" (单杠死挂 + 肩胛下沉).
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Scapular Pull-Up (Straight-Arm Scapular Depression)" (单杠肩胛下沉).
 
 STRICT ART DIRECTION (must follow exactly):
 - Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
@@ -1858,10 +2069,10 @@ BIOMECHANICS & COMPOSITION:
 - Camera angle: rear 3/4 view.
 - Equipment & environment: an overhead horizontal pull-up bar.
 - Primary muscles (#a3e635 electric lime green): lower trapezius and upper latissimus dorsi.
-- Secondary / stabilizer muscles (#fb923c warm coral-orange): forearm grip muscles and core.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): forearm grip muscles and braced core.
 - Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
-  - LEFT PANEL (Pose 1 · 被动死挂): Athlete hanging passively from the pull-up bar with arms straight and shoulders elevated naturally up toward the ears (relaxed dead hang).
-  - RIGHT PANEL (Pose 2 · 直臂沉肩): KEEPING ELBOWS 100% STRAIGHT, athlete pulls the shoulder blades strongly downward and slightly back (scapular depression), lifting the body ~5-8cm upward cleanly.
+  - LEFT PANEL (Pose 1 · 直臂悬垂): Athlete hanging from the overhead pull-up bar with arms completely straight and shoulders elevated naturally at the start position.
+  - RIGHT PANEL (Pose 2 · 沉肩微提): KEEPING ELBOWS 100% STRAIGHT, athlete depresses and pulls the shoulder blades strongly downward and slightly back, lifting the chest ~5-8cm upward cleanly.
 - Motion / tension arrow: Add a pair of crisp electric lime green dashed downward arrows at the shoulder blades + small upward lift arrow at the torso.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
@@ -1927,15 +2138,15 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-ankle-shortfoot-raise.jpg` · 站姿短足激活 + 慢速提踵
+### ⬜ 待生成（当前使用 `wu-ankle-shortfoot-raise.jpg` 兜底） `wu-ankle-calf-raise.jpg` · 慢速双脚提踵预热
 
-- **动作 ID**：`wu-ankle-shortfoot-raise` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-ankle-shortfoot-raise.png`（或 `.jpg`）
+- **动作 ID**：`wu-ankle-calf-raise` ｜ **版式**：16:9 左右双格
+- **收件箱命名**：`assets/anatomy-inbox/wu-ankle-calf-raise.png`（或 `.jpg`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
 
-Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Standing Short Foot Activation to Slow Calf Raise" (站姿短足激活 + 慢速提踵).
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Slow Bilateral Standing Calf Raise Warm-Up" (慢速双脚提踵预热).
 
 STRICT ART DIRECTION (must follow exactly):
 - Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
@@ -1948,12 +2159,12 @@ STRICT ART DIRECTION (must follow exactly):
 BIOMECHANICS & COMPOSITION:
 - Camera angle: 3/4 front-side close-up view of lower legs and barefoot feet.
 - Equipment & environment: flat floor line, barefoot.
-- Primary muscles (#a3e635 electric lime green): plantar foot arch intrinsics and posterior calves/Achilles.
-- Secondary / stabilizer muscles (#fb923c warm coral-orange): ankle neutral stabilizers.
+- Primary muscles (#a3e635 electric lime green): gastrocnemius, soleus, and Achilles tendon.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): plantar arch and ankle neutral stabilizers.
 - Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
-  - LEFT PANEL (Pose 1 · 短足抓地): Barefoot lower legs standing upright on flat floor with both medial foot arches actively domed and engaged (short foot) while all toes stay flat.
-  - RIGHT PANEL (Pose 2 · 稳定提踵): Maintaining the active foot arch and neutral ankle tracking, both heels rise smoothly upward onto the balls of the feet.
-- Motion / tension arrow: Add crisp electric lime green dashed upward vertical arrows behind the rising heels.
+  - LEFT PANEL (Pose 1 · 平站中立): Barefoot lower legs standing parallel hip-width apart on flat floor with neutral ankles and flat heels.
+  - RIGHT PANEL (Pose 2 · 匀速提踵): Both heels rise smoothly upward onto the balls of the feet with weight centered over the big and second toes and zero outward ankle roll.
+- Motion / tension arrow: Add crisp electric lime green dashed upward vertical arrows behind both rising heels.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
@@ -2018,15 +2229,15 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-bw-bulgarian-hinge.jpg` · 徒手保加利亚找站距 + 髋铰链
+### ⬜ 待生成（当前使用 `wu-bw-bulgarian-hinge.jpg` 兜底） `wu-bw-bulgarian.jpg` · 徒手保加利亚分腿蹲（找站距）
 
-- **动作 ID**：`wu-bw-bulgarian-hinge` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/wu-bw-bulgarian-hinge.png`（或 `.jpg`）
+- **动作 ID**：`wu-bw-bulgarian` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
+- **收件箱命名**：`assets/anatomy-inbox/wu-bw-bulgarian.png`（或 `.jpg`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
 
-Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Bodyweight Bulgarian Split Squat & Hip Hinge Warm-Up" (徒手保加利亚找站距 + 髋铰链).
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Bodyweight Bulgarian Split Squat Stance Drill" (徒手保加利亚分腿蹲（找站距）).
 
 STRICT ART DIRECTION (must follow exactly):
 - Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
@@ -2039,25 +2250,86 @@ STRICT ART DIRECTION (must follow exactly):
 
 BIOMECHANICS & COMPOSITION:
 - Camera angle: 3/4 side view.
-- Equipment & environment: a simple low bench/chair behind in left panel, bodyweight only (NO dumbbells).
-- Primary muscles (#a3e635 electric lime green): front working quadriceps (left) and front working hamstrings/glutes (right).
-- Secondary / stabilizer muscles (#fb923c warm coral-orange): core and balance stabilizers.
+- Equipment & environment: a simple low flat bench/chair behind, bodyweight only (NO dumbbells).
+- Primary muscles (#a3e635 electric lime green): front working right quadriceps and right gluteus maximus.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): right ankle stabilizers and braced core.
 - Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
-  - LEFT PANEL (Pose 1 · 徒手保加利亚): Bodyweight Bulgarian split squat: rear foot on low bench behind, hands clasped at chest or on hips, lowering smoothly into a balanced split squat to dial in stance distance.
-  - RIGHT PANEL (Pose 2 · 徒手髋铰链): Bodyweight staggered hip hinge: standing on flat floor with hands on hips, pushing hips cleanly backward with flat neutral back to groove the RDL pattern.
-- Motion / tension arrow: Add crisp electric lime green dashed downward arrow (left) and backward hip-hinge arrow (right).
+  - LEFT PANEL (Pose 1 · 站距起始): Athlete standing tall in a split stance with rear left instep resting lightly on the low bench behind, front working right foot planted firmly ahead, hands on hips.
+  - RIGHT PANEL (Pose 2 · 徒手下蹲底部): Lowering smoothly into a balanced bodyweight Bulgarian split squat with front working thigh parallel to the floor, front knee aligned over toes, torso slightly leaned forward.
+- Motion / tension arrow: Add a crisp electric lime green dashed downward vertical arrow beside the hips.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-single-glute-lunge.jpg` · 单腿臀桥激活 + 徒手后撤箭步蹲
+### ⬜ 待生成（当前使用 `wu-bw-bulgarian-hinge.jpg` 兜底） `wu-bw-hip-hinge.jpg` · 徒手屈髋铰链
 
-- **动作 ID**：`wu-single-glute-lunge` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/wu-single-glute-lunge.png`（或 `.jpg`）
+- **动作 ID**：`wu-bw-hip-hinge` ｜ **版式**：16:9 左右双格
+- **收件箱命名**：`assets/anatomy-inbox/wu-bw-hip-hinge.png`（或 `.jpg`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
 
-Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Bodyweight Single-Leg Glute Bridge & Reverse Lunge Warm-Up" (单腿臀桥激活 + 徒手后撤箭步蹲).
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Bodyweight Hip Hinge Pattern Warm-Up" (徒手屈髋铰链).
+
+STRICT ART DIRECTION (must follow exactly):
+- Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
+- Minimalist modern flat vector anatomical fitness illustration: faceless athletic human figure rendered in matte dark graphite (#2c2c34) with crisp subtle slate (#52525b) anatomical contour and joint lines, sleek dark athletic silhouette, completely smooth faceless head, zero photographic realism.
+- Primary target muscles highlighted with vivid translucent electric lime green (#a3e635) anatomical muscle-fiber shading.
+- Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
+- Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
+- ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+
+BIOMECHANICS & COMPOSITION:
+- Camera angle: pure side profile view.
+- Equipment & environment: flat floor, bodyweight only (NO dumbbells).
+- Primary muscles (#a3e635 electric lime green): hamstrings and gluteus maximus.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): spinal erectors and braced abdominal core.
+- Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
+  - LEFT PANEL (Pose 1 · 站立中立): Athlete standing tall with feet hip-width apart, knees softly unlocked, hands resting gently at the hip creases (or across chest), spine completely neutral.
+  - RIGHT PANEL (Pose 2 · 推髋铰链底): Pushing the hips cleanly straight backward while keeping shins near-vertical and back dead flat, torso hinged forward ~60 degrees feeling a strong hamstring stretch.
+- Motion / tension arrow: Add a crisp electric lime green dashed horizontal backward arrow behind the pelvis.
+- FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+```
+
+### ⬜ 待生成（当前使用 `wu-single-glute-lunge.jpg` 兜底） `wu-bw-single-glute-bridge.jpg` · 徒手单腿臀桥激活
+
+- **动作 ID**：`wu-bw-single-glute-bridge` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
+- **收件箱命名**：`assets/anatomy-inbox/wu-bw-single-glute-bridge.png`（或 `.jpg`）
+
+```text
+STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
+
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Bodyweight Single-Leg Glute Bridge Activation" (徒手单腿臀桥激活).
+
+STRICT ART DIRECTION (must follow exactly):
+- Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
+- Minimalist modern flat vector anatomical fitness illustration: faceless athletic human figure rendered in matte dark graphite (#2c2c34) with crisp subtle slate (#52525b) anatomical contour and joint lines, sleek dark athletic silhouette, completely smooth faceless head, zero photographic realism.
+- Primary target muscles highlighted with vivid translucent electric lime green (#a3e635) anatomical muscle-fiber shading.
+- Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
+- Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
+- ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+- STRICT UNILATERAL RULE: Highlight ONLY the primary working side's target muscles in electric lime green (#a3e635). Keep the non-working / support limb strictly matte dark graphite (#2c2c34) with NO lime green shading.
+
+BIOMECHANICS & COMPOSITION:
+- Camera angle: pure side profile view on dark yoga mat.
+- Equipment & environment: minimalist dark yoga mat on flat floor, bodyweight only.
+- Primary muscles (#a3e635 electric lime green): working right gluteus maximus and right hamstrings.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): braced abdominal core keeping ribs tucked.
+- Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
+  - LEFT PANEL (Pose 1 · 仰卧预备): Athlete lying supine on the mat with working right foot planted flat, non-working left leg bent and lifted off the floor, arms flat at sides, lower back neutral.
+  - RIGHT PANEL (Pose 2 · 单腿顶髋夹臀): Driving through the working right heel to lift the hips straight up into a crisp shoulder-hip-knee bridge line with level pelvis and strong right glute squeeze.
+- Motion / tension arrow: Add a crisp electric lime green dashed upward vertical arrow beneath the hips.
+- FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+```
+
+### ⬜ 待生成（当前使用 `wu-single-glute-lunge.jpg` 兜底） `wu-bw-reverse-lunge.jpg` · 徒手后撤箭步蹲
+
+- **动作 ID**：`wu-bw-reverse-lunge` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
+- **收件箱命名**：`assets/anatomy-inbox/wu-bw-reverse-lunge.png`（或 `.jpg`）
+
+```text
+STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
+
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Bodyweight Reverse Lunge Warm-Up" (徒手后撤箭步蹲).
 
 STRICT ART DIRECTION (must follow exactly):
 - Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
@@ -2070,25 +2342,25 @@ STRICT ART DIRECTION (must follow exactly):
 
 BIOMECHANICS & COMPOSITION:
 - Camera angle: pure side profile view.
-- Equipment & environment: minimalist dark yoga mat (left panel) and flat floor (right panel), bodyweight only.
-- Primary muscles (#a3e635 electric lime green): working right gluteus maximus and front thigh/hip stabilizers.
-- Secondary / stabilizer muscles (#fb923c warm coral-orange): braced abdominal core.
+- Equipment & environment: flat floor, bodyweight only (NO dumbbells).
+- Primary muscles (#a3e635 electric lime green): front working right quadriceps and right gluteus maximus.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): core and hip/ankle stabilizers.
 - Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
-  - LEFT PANEL (Pose 1 · 徒手单腿臀桥): Bodyweight supine single-leg glute bridge on the mat: working right foot flat driving hips straight up into bridge alignment while left knee is lifted, arms flat at sides.
-  - RIGHT PANEL (Pose 2 · 徒手后撤蹲): Bodyweight reverse lunge: standing athlete stepping back smoothly into a balanced lunge with hands on hips and front knee aligned over mid-foot.
-- Motion / tension arrow: Add crisp electric lime green dashed upward hip arrow (left) and backward lunge arrow (right).
+  - LEFT PANEL (Pose 1 · 直立准备): Athlete standing tall on flat floor with feet hip-width apart and hands resting lightly on hips.
+  - RIGHT PANEL (Pose 2 · 后撤下蹲): Stepping the non-working left leg smoothly backward into a controlled reverse lunge: front working right shin stays near-vertical, back left knee hovers just above the floor, torso upright.
+- Motion / tension arrow: Add a crisp electric lime green dashed backward-and-downward arrow tracing the rear stepping foot.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-shoulder-circles.jpg` · 站姿绕肩 + 肩外旋预热
+### ⬜ 待生成（当前使用 `wu-shoulder-circles.jpg` 兜底） `wu-arm-shoulder-circles.jpg` · 站姿大范围绕肩
 
-- **动作 ID**：`wu-shoulder-circles` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-shoulder-circles.png`（或 `.jpg`）
+- **动作 ID**：`wu-arm-shoulder-circles` ｜ **版式**：16:9 左右双格
+- **收件箱命名**：`assets/anatomy-inbox/wu-arm-shoulder-circles.png`（或 `.jpg`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
 
-Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Standing Shoulder Circles & External Rotation Warm-Up" (站姿绕肩 + 肩外旋预热).
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Standing Large Shoulder Circles Warm-Up" (站姿大范围绕肩).
 
 STRICT ART DIRECTION (must follow exactly):
 - Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
@@ -2099,14 +2371,14 @@ STRICT ART DIRECTION (must follow exactly):
 - ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 
 BIOMECHANICS & COMPOSITION:
-- Camera angle: front 3/4 view.
+- Camera angle: front 3/4 upper-body view.
 - Equipment & environment: flat floor, bodyweight only.
-- Primary muscles (#a3e635 electric lime green): rotator cuff external rotators and deltoids.
-- Secondary / stabilizer muscles (#fb923c warm coral-orange): middle/lower trapezius.
+- Primary muscles (#a3e635 electric lime green): deltoids and shoulder joint capsule mobility.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): middle/lower trapezius and chest.
 - Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
-  - LEFT PANEL (Pose 1 · 大弧绕肩): Athlete standing tall performing smooth controlled arm/shoulder circles with chest open and shoulders relaxed down away from ears.
-  - RIGHT PANEL (Pose 2 · 屈肘肩外旋): Athlete standing tall with elbows bent 90 degrees pinned to the sides, rotating both forearms outward cleanly (no-money external rotation) to wake up the rotator cuff.
-- Motion / tension arrow: Add crisp electric lime green dashed circular shoulder arrows (left) and outward horizontal forearm arrows (right).
+  - LEFT PANEL (Pose 1 · 前举上展): Athlete standing tall with ribs tucked, sweeping both arms smoothly forward and upward in a wide controlled shoulder circle.
+  - RIGHT PANEL (Pose 2 · 后绕沉肩): Continuing the wide smooth arc backward and downward with chest open and shoulder blades gliding smoothly down away from the ears.
+- Motion / tension arrow: Add symmetric electric lime green dashed wide circular arrows around both shoulders.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
@@ -2351,15 +2623,15 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-quad-hip-flexor.jpg` · 半跪股四头肌 + 髂腰肌复合拉伸
+### ⬜ 待生成（当前使用 `st-quad-hip-flexor.jpg` 兜底） `st-half-kneeling-hip-flexor.jpg` · 半跪髂腰肌拉伸
 
-- **动作 ID**：`st-quad-hip-flexor` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/st-quad-hip-flexor.png`（或 `.jpg`）
+- **动作 ID**：`st-half-kneeling-hip-flexor` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
+- **收件箱命名**：`assets/anatomy-inbox/st-half-kneeling-hip-flexor.png`（或 `.jpg`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
 
-Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Half-Kneeling Hip Flexor & Quad Stretch" (半跪股四头肌 + 髂腰肌复合拉伸).
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Half-Kneeling Hip Flexor (Iliopsoas) Stretch" (半跪髂腰肌拉伸).
 
 STRICT ART DIRECTION (must follow exactly):
 - Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
@@ -2373,11 +2645,41 @@ STRICT ART DIRECTION (must follow exactly):
 BIOMECHANICS & COMPOSITION:
 - Camera angle: pure side profile view on dark yoga mat.
 - Equipment & environment: minimalist dark yoga mat on flat floor.
-- Primary muscles (#a3e635 electric lime green): stretching back left iliopsoas (hip flexor) and left quadriceps.
+- Primary muscles (#a3e635 electric lime green): stretching back left iliopsoas (hip flexor).
 - Secondary / stabilizer muscles (#fb923c warm coral-orange): left glute squeeze stabilizing the posterior pelvic tilt.
 - Layout: Single centered 16:9 focal anatomical close-up composition (NO center split divider) giving maximum clarity to the held posture and muscle tension:
-  - CENTER POSE: Athlete in a crisp half-kneeling 90-90 stance with the stretching back left knee resting on the mat and front right foot flat ahead, pelvis tucked posteriorly (glute squeezed, torso tall upright with zero lower-back arch), shifting gently forward to stretch the front of the back left hip and upper thigh.
+  - CENTER POSE: Athlete in a crisp half-kneeling 90-90 stance with the stretching back left knee resting on the mat and front right foot flat ahead, pelvis tucked posteriorly (left glute squeezed, torso tall upright with zero lower-back arch), shifting gently forward to stretch the front of the back left hip.
 - Motion / tension arrow: Add a crisp electric lime green dashed gentle forward-tuck arrow at the pelvis.
+- FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+```
+
+### ⬜ 待生成（当前使用 `st-quad-hip-flexor.jpg` 兜底） `st-standing-quad.jpg` · 站姿扶墙股四头肌拉伸
+
+- **动作 ID**：`st-standing-quad` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
+- **收件箱命名**：`assets/anatomy-inbox/st-standing-quad.png`（或 `.jpg`）
+
+```text
+STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
+
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Standing Wall-Supported Quadriceps Stretch" (站姿扶墙股四头肌拉伸).
+
+STRICT ART DIRECTION (must follow exactly):
+- Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
+- Minimalist modern flat vector anatomical fitness illustration: faceless athletic human figure rendered in matte dark graphite (#2c2c34) with crisp subtle slate (#52525b) anatomical contour and joint lines, sleek dark athletic silhouette, completely smooth faceless head, zero photographic realism.
+- Primary target muscles highlighted with vivid translucent electric lime green (#a3e635) anatomical muscle-fiber shading.
+- Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
+- Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
+- ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+- STRICT UNILATERAL RULE: Highlight ONLY the primary working side's target muscles in electric lime green (#a3e635). Keep the non-working / support limb strictly matte dark graphite (#2c2c34) with NO lime green shading.
+
+BIOMECHANICS & COMPOSITION:
+- Camera angle: pure side profile view next to a vertical wall.
+- Equipment & environment: clean vertical wall in front for one-hand light balance, flat floor.
+- Primary muscles (#a3e635 electric lime green): stretching right quadriceps along the front of the right thigh.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): right hip flexor and standing left leg balance stabilizers.
+- Layout: Single centered 16:9 focal anatomical close-up composition (NO center split divider) giving maximum clarity to the held posture and muscle tension:
+  - CENTER POSE: Athlete standing tall upright with left hand resting lightly on the wall for balance, right hand reaching back to gently hold the right ankle/instep drawing the right heel toward the glute, both knees aligned neatly together pointing straight down with neutral pelvis and zero lower-back arch.
+- Motion / tension arrow: Add a crisp electric lime green dashed gentle upward-back arrow guiding the right heel toward the glute.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
@@ -2441,15 +2743,15 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-calf-gastroc-soleus.jpg` · 靠墙直膝 + 屈膝小腿拉伸
+### ⬜ 待生成（当前使用 `st-calf-gastroc-soleus.jpg` 兜底） `st-calf-gastroc.jpg` · 靠墙直膝小腿拉伸（腓肠肌）
 
-- **动作 ID**：`st-calf-gastroc-soleus` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/st-calf-gastroc-soleus.png`（或 `.jpg`）
+- **动作 ID**：`st-calf-gastroc` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
+- **收件箱命名**：`assets/anatomy-inbox/st-calf-gastroc.png`（或 `.jpg`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
 
-Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Wall Straight-Knee Gastrocnemius & Bent-Knee Soleus Stretch" (靠墙直膝 + 屈膝小腿拉伸).
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Wall Straight-Knee Gastrocnemius Calf Stretch" (靠墙直膝小腿拉伸（腓肠肌）).
 
 STRICT ART DIRECTION (must follow exactly):
 - Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
@@ -2463,12 +2765,41 @@ STRICT ART DIRECTION (must follow exactly):
 BIOMECHANICS & COMPOSITION:
 - Camera angle: pure side profile view facing a vertical wall.
 - Equipment & environment: clean minimalist vertical wall in front, barefoot on flat floor.
-- Primary muscles (#a3e635 electric lime green): back right upper calf gastrocnemius (left) and lower soleus + Achilles tendon (right).
+- Primary muscles (#a3e635 electric lime green): stretching back right gastrocnemius (upper calf) and Achilles tendon.
 - Secondary / stabilizer muscles (#fb923c warm coral-orange): front supporting leg.
-- Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
-  - LEFT PANEL (Pose 1 · 直膝拉腓肠肌): Hands braced on the wall in a split lunge stance: stretching back right leg kept COMPLETELY STRAIGHT with right heel pressed flat into the floor, leaning gently forward (gastrocnemius stretch).
-  - RIGHT PANEL (Pose 2 · 屈膝拉比目鱼肌): Same wall stance with back right foot stepped slightly closer: stretching back right KNEE BENT forward while keeping the right heel strictly pressed flat into the floor (deep soleus & Achilles stretch).
-- Motion / tension arrow: Add crisp electric lime green dashed forward-lean arrow (left) and forward-knee-bend arrow over grounded heel (right).
+- Layout: Single centered 16:9 focal anatomical close-up composition (NO center split divider) giving maximum clarity to the held posture and muscle tension:
+  - CENTER POSE: Hands braced on the wall in a split lunge stance: stretching back right leg kept COMPLETELY STRAIGHT with right heel pressed flat into the floor and toes pointing strictly straight ahead, leaning hips gently forward toward the wall to stretch the upper calf.
+- Motion / tension arrow: Add a crisp electric lime green dashed forward-lean arrow at the hips while the back heel stays anchored.
+- FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+```
+
+### ⬜ 待生成（当前使用 `st-calf-gastroc-soleus.jpg` 兜底） `st-calf-soleus.jpg` · 靠墙屈膝小腿拉伸（比目鱼肌）
+
+- **动作 ID**：`st-calf-soleus` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
+- **收件箱命名**：`assets/anatomy-inbox/st-calf-soleus.png`（或 `.jpg`）
+
+```text
+STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
+
+Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Wall Bent-Knee Soleus Calf Stretch" (靠墙屈膝小腿拉伸（比目鱼肌）).
+
+STRICT ART DIRECTION (must follow exactly):
+- Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
+- Minimalist modern flat vector anatomical fitness illustration: faceless athletic human figure rendered in matte dark graphite (#2c2c34) with crisp subtle slate (#52525b) anatomical contour and joint lines, sleek dark athletic silhouette, completely smooth faceless head, zero photographic realism.
+- Primary target muscles highlighted with vivid translucent electric lime green (#a3e635) anatomical muscle-fiber shading.
+- Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
+- Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
+- ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+- STRICT UNILATERAL RULE: Highlight ONLY the primary working side's target muscles in electric lime green (#a3e635). Keep the non-working / support limb strictly matte dark graphite (#2c2c34) with NO lime green shading.
+
+BIOMECHANICS & COMPOSITION:
+- Camera angle: pure side profile view facing a vertical wall.
+- Equipment & environment: clean minimalist vertical wall in front, barefoot on flat floor.
+- Primary muscles (#a3e635 electric lime green): stretching back right lower soleus and Achilles tendon.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): front supporting leg.
+- Layout: Single centered 16:9 focal anatomical close-up composition (NO center split divider) giving maximum clarity to the held posture and muscle tension:
+  - CENTER POSE: Hands braced on the wall in a shorter split stance: stretching back right KNEE actively BENT forward over the toes while keeping the right heel strictly glued flat to the floor to isolate the deep lower calf and Achilles.
+- Motion / tension arrow: Add a crisp electric lime green dashed forward-downward arrow at the bent back knee over the grounded heel.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
@@ -2502,40 +2833,9 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-quick-arms.jpg` · 过头三头 + 扶墙二头快速放松
-
-- **动作 ID**：`st-quick-arms` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/st-quick-arms.png`（或 `.jpg`）
-
-```text
-STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
-
-Generate a 16:9 widescreen modern flat vector anatomical fitness diagram for "Quick Overhead Triceps & Wall Biceps Stretch Combo" (过头三头 + 扶墙二头快速放松).
-
-STRICT ART DIRECTION (must follow exactly):
-- Pure solid charcoal-black background (#09090b), completely flat and clean, no gradients, no floor reflections, no clutter.
-- Minimalist modern flat vector anatomical fitness illustration: faceless athletic human figure rendered in matte dark graphite (#2c2c34) with crisp subtle slate (#52525b) anatomical contour and joint lines, sleek dark athletic silhouette, completely smooth faceless head, zero photographic realism.
-- Primary target muscles highlighted with vivid translucent electric lime green (#a3e635) anatomical muscle-fiber shading.
-- Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
-- Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
-- ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
-- STRICT UNILATERAL RULE: Highlight ONLY the primary working side's target muscles in electric lime green (#a3e635). Keep the non-working / support limb strictly matte dark graphite (#2c2c34) with NO lime green shading.
-
-BIOMECHANICS & COMPOSITION:
-- Camera angle: 3/4 upper-body view.
-- Equipment & environment: standing upright (left) and clean minimalist vertical wall (right).
-- Primary muscles (#a3e635 electric lime green): working right triceps brachii (left) and right biceps/forearm flexors (right).
-- Secondary / stabilizer muscles (#fb923c warm coral-orange): shoulder capsule.
-- Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
-  - LEFT PANEL (Pose 1 · 过头拉三头): Overhead triceps stretch: working right elbow bent overhead behind the head with opposite left hand gently guiding the right elbow.
-  - RIGHT PANEL (Pose 2 · 扶墙展二头): Wall biceps stretch: working right arm extended straight back with palm flat against the vertical wall at shoulder height, chest turned slightly away.
-- Motion / tension arrow: Add gentle electric lime green dashed stretch arrows at the right elbow (left) and rotating chest (right).
-- FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
-```
-
 ---
 
-## 五、4 项精确复用映射（自动同步，无需单独生图）
+## 五、6 项精确复用映射（自动同步，无需单独生图）
 
 | 动作位 | 复用目标图 | 当前状态 | 复用原因 |
 | :--- | :--- | :---: | :--- |
@@ -2543,3 +2843,5 @@ BIOMECHANICS & COMPOSITION:
 | `wu-easy-pullup` | `pullup-bw.jpg` | ✅ 已生效 | 与自重正手引体向上姿势完全一致（热身组） |
 | `wu-one-arm-row-light` | `one-arm-supported-row.jpg` | ✅ 已生效 | 与单臂哑铃支撑划船姿势完全一致（轻重量热身） |
 | `pullup-bw--L4` | `weighted-pullup.jpg` | ✅ 已生效 | D4 正手引体 L4 进阶即负重正手引体向上 |
+| `wu-cat-cow` | `acute-cat-cow.jpg` | ✅ 已生效 | 与四足猫牛式脊柱节段活动动作完全一致 |
+| `wu-ankle-shortfoot` | `rehab-short-foot.jpg` | ✅ 已生效 | 与短足训练足弓激活动作特写完全一致 |

@@ -10,6 +10,34 @@ describe('catalog & default templates integrity', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it('excludes legacy combined exercise IDs from active EXERCISES while preserving EXERCISE_MAP fallback', () => {
+    const legacyCombinedIds = [
+      'wu-wrist-scapula',
+      'wu-wall-slides-ext-rot',
+      'wu-cat-cow-twist',
+      'wu-deadhang-scap-pullup',
+      'wu-ankle-shortfoot-raise',
+      'wu-bw-bulgarian-hinge',
+      'wu-single-glute-lunge',
+      'wu-shoulder-circles',
+      'st-quick-arms',
+      'st-calf-gastroc-soleus',
+      'st-quad-hip-flexor',
+      'rehab-slow-calf-raise',
+      'rehab-eccentric-step-raise',
+      'rehab-heel-toe-walk',
+      'rehab-sls-headturn-closed',
+    ];
+    const activeIds = new Set(EXERCISES.map((e) => e.id));
+    for (const id of legacyCombinedIds) {
+      expect(activeIds.has(id), `legacy combined id ${id} should not be in EXERCISES`).toBe(false);
+      const legacy = EXERCISE_MAP[id];
+      expect(legacy, `legacy id ${id} missing from EXERCISE_MAP`).toBeDefined();
+      expect(legacy.media?.src).toBeTruthy();
+      expect(legacy.cues).toHaveLength(3);
+    }
+  });
+
   it('defaultPlans passes Zod schema validation and all referenced exercises exist', () => {
     const plans = createDefaultPlans();
     expect(() => migratePlans(plans)).not.toThrow();

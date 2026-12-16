@@ -115,6 +115,82 @@ const WARMUP_CADENCE_MAP: Record<string, WarmupCadence> = {
     tempoStart: 'concentric',
     phaseLabels: { eccentric: '温和回落', pause: '停顿', concentric: '大圈绕肩' },
   },
+  // 单动作拆分新增热身节拍
+  'wu-wrist-circles': {
+    tempo: '2-0-2',
+    tempoStart: 'concentric',
+    phaseLabels: { eccentric: '后移舒展', pause: '停顿', concentric: '前倾绕腕' },
+  },
+  'wu-scapular-pushup': {
+    tempo: '2-1-2',
+    tempoStart: 'concentric',
+    phaseLabels: { eccentric: '下沉夹紧', pause: '顶峰停顿', concentric: '顶圆前伸' },
+  },
+  'wu-wall-slides': {
+    tempo: '2-1-2',
+    tempoStart: 'concentric',
+    phaseLabels: { eccentric: '沿墙下滑', pause: '顶峰停顿', concentric: '沿墙上滑' },
+  },
+  'wu-shoulder-ext-rot': {
+    tempo: '2-1-2',
+    tempoStart: 'concentric',
+    phaseLabels: { eccentric: '控制收回', pause: '外旋停顿', concentric: '匀速外展' },
+  },
+  'wu-cat-cow': {
+    tempo: '2-1-2',
+    tempoStart: 'eccentric',
+    phaseLabels: { eccentric: '吸气展胸', pause: '轻柔停顿', concentric: '呼气拱背' },
+  },
+  'wu-thread-the-needle': {
+    tempo: '2-1-2',
+    tempoStart: 'eccentric',
+    phaseLabels: { eccentric: '穿针下沉', pause: '展胸停顿', concentric: '旋胸打开' },
+  },
+  'wu-deadhang': {
+    tempo: '2-1-2',
+    tempoStart: 'eccentric',
+    phaseLabels: { eccentric: '自然悬垂', pause: '沉肩放松', concentric: '平稳呼吸' },
+  },
+  'wu-scap-pullup': {
+    tempo: '2-1-2',
+    tempoStart: 'concentric',
+    phaseLabels: { eccentric: '慢放回挂', pause: '沉肩停顿', concentric: '沉肩上提' },
+  },
+  'wu-ankle-shortfoot': {
+    tempo: '1-3-1',
+    tempoStart: 'concentric',
+    phaseLabels: { eccentric: '缓慢放松', pause: '稳停 3s', concentric: '缩弓抓地' },
+  },
+  'wu-ankle-calf-raise': {
+    tempo: '2-1-2',
+    tempoStart: 'concentric',
+    phaseLabels: { eccentric: '慢落回地', pause: '顶峰停顿', concentric: '匀速提踵' },
+  },
+  'wu-bw-bulgarian': {
+    tempo: '2-0-1',
+    tempoStart: 'eccentric',
+    phaseLabels: { eccentric: '控制下蹲', pause: '底部停顿', concentric: '蹬起回位' },
+  },
+  'wu-bw-hip-hinge': {
+    tempo: '2-1-1',
+    tempoStart: 'eccentric',
+    phaseLabels: { eccentric: '屈髋推臀', pause: '后链拉伸', concentric: '夹臀站直' },
+  },
+  'wu-bw-single-glute-bridge': {
+    tempo: '2-1-1',
+    tempoStart: 'concentric',
+    phaseLabels: { eccentric: '控制下放', pause: '夹臀停顿', concentric: '顶髋发力' },
+  },
+  'wu-bw-reverse-lunge': {
+    tempo: '2-0-1',
+    tempoStart: 'eccentric',
+    phaseLabels: { eccentric: '后撤下蹲', pause: '底部稳停', concentric: '前腿蹬回' },
+  },
+  'wu-arm-shoulder-circles': {
+    tempo: '2-0-2',
+    tempoStart: 'concentric',
+    phaseLabels: { eccentric: '温和回落', pause: '停顿', concentric: '大圈绕肩' },
+  },
 };
 
 export function getWarmupCadence(exerciseId: string): WarmupCadence {
@@ -127,6 +203,8 @@ export type RehabRepGuidance =
 
 const REHAB_FREE_PACE_REASONS: Record<string, string> = {
   'rehab-heel-toe-walk': '步行动作受室内折返空间影响，按自由稳步完成即可，不设固定节拍。',
+  'rehab-heel-walk': '脚跟步行受室内折返空间影响，保持脚尖勾起、按自由稳步完成即可，不设固定节拍。',
+  'rehab-toe-walk': '脚尖步行受室内折返空间影响，保持脚踝中立、按自由稳步完成即可，不设固定节拍。',
   'rehab-hop-and-stick': '轻落稳停需站稳后再自主起跳，不设固定节拍以防抢跳扭伤。',
 };
 
@@ -149,6 +227,28 @@ const REHAB_CADENCE_MAP: Record<string, { cadence: WarmupCadence; note?: string 
       tempoStart: 'concentric',
       phaseLabels: {
         concentric: '3s 慢起提踵',
+        pause: '顶峰停顿',
+        eccentric: '3s 慢落控制',
+      },
+    },
+  },
+  'rehab-slow-calf-raise-straight': {
+    cadence: {
+      tempo: '3-1-3',
+      tempoStart: 'concentric',
+      phaseLabels: {
+        concentric: '3s 直膝慢起',
+        pause: '顶峰停顿',
+        eccentric: '3s 慢落控制',
+      },
+    },
+  },
+  'rehab-slow-calf-raise-bent': {
+    cadence: {
+      tempo: '3-1-3',
+      tempoStart: 'concentric',
+      phaseLabels: {
+        concentric: '3s 屈膝慢起',
         pause: '顶峰停顿',
         eccentric: '3s 慢落控制',
       },
@@ -184,6 +284,28 @@ const REHAB_CADENCE_MAP: Record<string, { cadence: WarmupCadence; note?: string 
         concentric: '双脚提踵',
         pause: '顶峰切患侧',
         eccentric: '患侧 4s 慢落',
+      },
+    },
+  },
+  'rehab-eccentric-straight-raise': {
+    cadence: {
+      tempo: '4-1-1',
+      tempoStart: 'concentric',
+      phaseLabels: {
+        concentric: '双脚直膝提踵',
+        pause: '顶峰切患侧',
+        eccentric: '直膝 4s 慢落',
+      },
+    },
+  },
+  'rehab-eccentric-bent-raise': {
+    cadence: {
+      tempo: '4-1-1',
+      tempoStart: 'concentric',
+      phaseLabels: {
+        concentric: '双脚屈膝提踵',
+        pause: '顶峰切患侧',
+        eccentric: '屈膝 4s 慢落',
       },
     },
   },

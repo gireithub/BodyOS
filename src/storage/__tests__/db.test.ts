@@ -93,6 +93,19 @@ describe('Dexie storage & seed-epoch guard', () => {
       tombstoned.updatedAt,
     );
 
+    // 验证纯笔记（无 url）的个人攻略也能正常持久化和读取
+    await putStateUnit(
+      testDb,
+      'exerciseVideos:kneeling-db-ohp',
+      {
+        note: '手肘微内收，呼气上推',
+      },
+      1_796_800_120_000,
+    );
+    const loaded3 = await loadStateFile(testDb);
+    expect(loaded3.exerciseVideos?.['kneeling-db-ohp']?.url).toBeUndefined();
+    expect(loaded3.exerciseVideos?.['kneeling-db-ohp']?.note).toBe('手肘微内收，呼气上推');
+
     await testDb.delete();
   });
 

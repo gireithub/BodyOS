@@ -5,7 +5,7 @@ import type {
   StateFile,
 } from '../types/models';
 
-export const TEMPLATE_VERSION = '2026.12.v7';
+export const TEMPLATE_VERSION = '2026.12.v8';
 
 function p(
   sets: number,
@@ -317,7 +317,8 @@ export function createDefaultPlans(): PlansFile {
         kind: 'warmup',
         items: [
           { exerciseId: 'wu-ankle-knee-to-wall', sets: 1, reps: 10 },
-          { exerciseId: 'wu-ankle-shortfoot-raise', sets: 1, reps: 12 },
+          { exerciseId: 'wu-ankle-shortfoot', sets: 1, reps: 8 },
+          { exerciseId: 'wu-ankle-calf-raise', sets: 1, reps: 10 },
         ],
       }),
       'warmup-d1': makeSeedUnit({
@@ -325,8 +326,10 @@ export function createDefaultPlans(): PlansFile {
         kind: 'warmup',
         items: [
           { exerciseId: 'wu-open-book', sets: 1, reps: 6 },
-          { exerciseId: 'wu-wrist-scapula', sets: 1, reps: 12 },
-          { exerciseId: 'wu-wall-slides-ext-rot', sets: 1, reps: 10 },
+          { exerciseId: 'wu-wrist-circles', sets: 1, durationSec: 20 },
+          { exerciseId: 'wu-scapular-pushup', sets: 1, reps: 10 },
+          { exerciseId: 'wu-wall-slides', sets: 1, reps: 8 },
+          { exerciseId: 'wu-shoulder-ext-rot', sets: 1, reps: 10 },
           { exerciseId: 'wu-pushup-control', sets: 1, reps: 8 },
           {
             exerciseId: 'wu-kneeling-ohp-light',
@@ -340,8 +343,10 @@ export function createDefaultPlans(): PlansFile {
         id: 'warmup-d2',
         kind: 'warmup',
         items: [
-          { exerciseId: 'wu-cat-cow-twist', sets: 1, reps: 10 },
-          { exerciseId: 'wu-deadhang-scap-pullup', sets: 1, reps: 10 },
+          { exerciseId: 'wu-cat-cow', sets: 1, reps: 8 },
+          { exerciseId: 'wu-thread-the-needle', sets: 1, reps: 5 },
+          { exerciseId: 'wu-deadhang', sets: 1, durationSec: 15 },
+          { exerciseId: 'wu-scap-pullup', sets: 1, reps: 8 },
           { exerciseId: 'wu-prone-wy', sets: 1, reps: 12 },
           { exerciseId: 'wu-easy-pullup', sets: 1, reps: 5 },
           {
@@ -360,7 +365,8 @@ export function createDefaultPlans(): PlansFile {
         items: [
           { exerciseId: 'wu-hip-90-90', sets: 1, reps: 6 },
           { exerciseId: 'wu-worlds-greatest', sets: 1, reps: 4 },
-          { exerciseId: 'wu-bw-bulgarian-hinge', sets: 1, reps: 6 },
+          { exerciseId: 'wu-bw-bulgarian', sets: 1, reps: 6 },
+          { exerciseId: 'wu-bw-hip-hinge', sets: 1, reps: 8 },
         ],
       }),
       'warmup-d4': makeSeedUnit({
@@ -368,9 +374,12 @@ export function createDefaultPlans(): PlansFile {
         kind: 'warmup',
         items: [
           { exerciseId: 'wu-open-book', sets: 1, reps: 6 },
-          { exerciseId: 'wu-wall-slides-ext-rot', sets: 1, reps: 10 },
-          { exerciseId: 'wu-deadhang-scap-pullup', sets: 1, reps: 10 },
-          { exerciseId: 'wu-wrist-scapula', sets: 1, reps: 10 },
+          { exerciseId: 'wu-wall-slides', sets: 1, reps: 8 },
+          { exerciseId: 'wu-shoulder-ext-rot', sets: 1, reps: 10 },
+          { exerciseId: 'wu-deadhang', sets: 1, durationSec: 15 },
+          { exerciseId: 'wu-scap-pullup', sets: 1, reps: 8 },
+          { exerciseId: 'wu-wrist-circles', sets: 1, durationSec: 20 },
+          { exerciseId: 'wu-scapular-pushup', sets: 1, reps: 10 },
           { exerciseId: 'wu-pushup-control', sets: 1, reps: 8 },
           { exerciseId: 'wu-easy-pullup', sets: 1, reps: 4 },
         ],
@@ -382,8 +391,10 @@ export function createDefaultPlans(): PlansFile {
         prependSkippableIfRehabDoneId: 'right-ankle',
         items: [
           { exerciseId: 'wu-worlds-greatest', sets: 1, reps: 4 },
-          { exerciseId: 'wu-single-glute-lunge', sets: 1, reps: 10 },
-          { exerciseId: 'wu-shoulder-circles', sets: 1, reps: 10 },
+          { exerciseId: 'wu-bw-single-glute-bridge', sets: 1, reps: 8 },
+          { exerciseId: 'wu-bw-reverse-lunge', sets: 1, reps: 6 },
+          { exerciseId: 'wu-arm-shoulder-circles', sets: 1, reps: 10 },
+          { exerciseId: 'wu-shoulder-ext-rot', sets: 1, reps: 10 },
         ],
       }),
       'stretch-d1': makeSeedUnit({
@@ -410,10 +421,12 @@ export function createDefaultPlans(): PlansFile {
         id: 'stretch-d3',
         kind: 'stretch',
         items: [
-          { exerciseId: 'st-quad-hip-flexor', durationSec: 40 },
+          { exerciseId: 'st-half-kneeling-hip-flexor', durationSec: 20 },
+          { exerciseId: 'st-standing-quad', durationSec: 20 },
           { exerciseId: 'st-figure-4-glute', durationSec: 35 },
           { exerciseId: 'st-gentle-hamstring', durationSec: 35 },
-          { exerciseId: 'st-calf-gastroc-soleus', durationSec: 40 },
+          { exerciseId: 'st-calf-gastroc', durationSec: 20 },
+          { exerciseId: 'st-calf-soleus', durationSec: 20 },
           { exerciseId: 'st-plantar-release', durationSec: 30 },
         ],
       }),
@@ -433,10 +446,13 @@ export function createDefaultPlans(): PlansFile {
         items: [
           { exerciseId: 'st-figure-4-glute', durationSec: 40 },
           { exerciseId: 'st-gentle-hamstring', durationSec: 40 },
-          { exerciseId: 'st-quad-hip-flexor', durationSec: 35 },
-          { exerciseId: 'st-calf-gastroc-soleus', durationSec: 40 },
+          { exerciseId: 'st-half-kneeling-hip-flexor', durationSec: 20 },
+          { exerciseId: 'st-standing-quad', durationSec: 20 },
+          { exerciseId: 'st-calf-gastroc', durationSec: 20 },
+          { exerciseId: 'st-calf-soleus', durationSec: 20 },
           { exerciseId: 'st-plantar-release', durationSec: 30 },
-          { exerciseId: 'st-quick-arms', durationSec: 25 },
+          { exerciseId: 'st-overhead-triceps', durationSec: 15 },
+          { exerciseId: 'st-wall-bicep-forearm', durationSec: 15 },
         ],
       }),
       'acute-driving': makeSeedUnit({
@@ -472,7 +488,8 @@ export function createDefaultPlans(): PlansFile {
               { id: 's1-wall-eversion', exerciseId: 'rehab-wall-eversion', sets: 3, reps: 8, side: 'affected', bandCondition: 'without-band' },
               { id: 's1-band-eversion', exerciseId: 'rehab-band-eversion', sets: 3, reps: 15, side: 'affected', bandCondition: 'with-band' },
               { id: 's1-band-inversion', exerciseId: 'rehab-band-inversion', sets: 3, reps: 15, side: 'affected', bandCondition: 'with-band' },
-              { id: 's1-slow-calf-raise', exerciseId: 'rehab-slow-calf-raise', sets: 3, reps: 12, side: 'both', bandCondition: 'always' },
+              { id: 's1-slow-calf-raise-straight', exerciseId: 'rehab-slow-calf-raise-straight', sets: 2, reps: 12, side: 'both', bandCondition: 'always' },
+              { id: 's1-slow-calf-raise-bent', exerciseId: 'rehab-slow-calf-raise-bent', sets: 2, reps: 12, side: 'both', bandCondition: 'always' },
               { id: 's1-sls-affected', exerciseId: 'rehab-sls-eyes-open', sets: 3, durationSec: 30, side: 'affected', bandCondition: 'always' },
               { id: 's1-sls-other', exerciseId: 'rehab-sls-eyes-open', sets: 2, durationSec: 30, side: 'other', bandCondition: 'always' },
             ],
@@ -493,11 +510,14 @@ export function createDefaultPlans(): PlansFile {
             summary: '强化比目鱼肌与跟腱离心耐力、拉高步行痛阈、建立多方向动态稳定',
             items: [
               { id: 's2-toe-piano', exerciseId: 'rehab-toe-piano', sets: 3, reps: 10, side: 'affected', bandCondition: 'always' },
-              { id: 's2-eccentric-raise', exerciseId: 'rehab-eccentric-step-raise', sets: 3, reps: 10, side: 'affected', bandCondition: 'always' },
+              { id: 's2-eccentric-straight-raise', exerciseId: 'rehab-eccentric-straight-raise', sets: 2, reps: 10, side: 'affected', bandCondition: 'always' },
+              { id: 's2-eccentric-bent-raise', exerciseId: 'rehab-eccentric-bent-raise', sets: 2, reps: 10, side: 'affected', bandCondition: 'always' },
               { id: 's2-band-eversion', exerciseId: 'rehab-band-eversion', sets: 3, reps: 15, side: 'affected', bandCondition: 'with-band' },
               { id: 's2-sebt', exerciseId: 'rehab-sebt-reach', sets: 3, reps: 15, side: 'affected', bandCondition: 'always' },
-              { id: 's2-sls-closed', exerciseId: 'rehab-sls-headturn-closed', sets: 3, durationSec: 25, side: 'affected', bandCondition: 'always' },
-              { id: 's2-heel-toe-walk', exerciseId: 'rehab-heel-toe-walk', sets: 2, reps: 20, side: 'both', bandCondition: 'always' },
+              { id: 's2-sls-headturn', exerciseId: 'rehab-sls-headturn', sets: 2, durationSec: 25, side: 'affected', bandCondition: 'always' },
+              { id: 's2-sls-eyes-closed', exerciseId: 'rehab-sls-eyes-closed', sets: 2, durationSec: 20, side: 'affected', bandCondition: 'always' },
+              { id: 's2-heel-walk', exerciseId: 'rehab-heel-walk', sets: 2, reps: 20, side: 'both', bandCondition: 'always' },
+              { id: 's2-toe-walk', exerciseId: 'rehab-toe-walk', sets: 2, reps: 20, side: 'both', bandCondition: 'always' },
             ],
             protectiveItems: ['s2-toe-piano'],
             criteria: [

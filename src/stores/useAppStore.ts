@@ -214,7 +214,7 @@ interface AppStoreState {
   ) => Promise<void>;
   setExerciseVideoOverride: (
     videoKey: string,
-    payload: { url: string; startSec?: number; note?: string },
+    payload: { url?: string; startSec?: number; note?: string },
   ) => Promise<void>;
   clearExerciseVideoOverride: (videoKey: string) => Promise<void>;
   updateSessionTemplate: (
@@ -711,15 +711,18 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   },
 
   setExerciseVideoOverride: async (videoKey, payload) => {
-    const cleanUrl = payload.url.trim();
-    if (!cleanUrl) return;
-    const cleanNote = payload.note?.trim();
+    const cleanUrl = payload.url?.trim() || undefined;
+    const cleanNote = payload.note?.trim() || undefined;
+    if (!cleanUrl && !cleanNote) return;
     const startSec =
-      typeof payload.startSec === 'number' && Number.isFinite(payload.startSec) && payload.startSec >= 0
+      cleanUrl &&
+      typeof payload.startSec === 'number' &&
+      Number.isFinite(payload.startSec) &&
+      payload.startSec >= 0
         ? Math.floor(payload.startSec)
         : undefined;
     const unit = await putStateUnit(db, `exerciseVideos:${videoKey}`, {
-      url: cleanUrl,
+      ...(cleanUrl ? { url: cleanUrl } : {}),
       ...(startSec !== undefined ? { startSec } : {}),
       ...(cleanNote ? { note: cleanNote } : {}),
     });
@@ -743,7 +746,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     const existing = get().state?.exerciseVideos?.[videoKey];
     if (!existing || existing.deletedAt) return;
     const unit = await tombstoneStateUnit(db, `exerciseVideos:${videoKey}`, {
-      url: existing.url,
+      ...(existing.url ? { url: existing.url } : {}),
       ...(existing.startSec !== undefined ? { startSec: existing.startSec } : {}),
       ...(existing.note ? { note: existing.note } : {}),
     });

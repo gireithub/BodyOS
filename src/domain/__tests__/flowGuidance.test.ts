@@ -13,9 +13,9 @@ import {
 import type { DraftFlowStep } from '../../types/models';
 
 describe('flowGuidance pure helpers', () => {
-  it('provides valid tempo and Chinese phase labels for all 17 warmup exercises', () => {
+  it('provides valid tempo and Chinese phase labels for all 24 warmup exercises', () => {
     const warmups = EXERCISES.filter((e) => e.id.startsWith('wu-'));
-    expect(warmups.length).toBe(17);
+    expect(warmups.length).toBe(24);
 
     for (const wu of warmups) {
       const c = getWarmupCadence(wu.id);
@@ -87,10 +87,12 @@ describe('flowGuidance pure helpers', () => {
   it('provides explicit paced or free-pace guidance for built-in pure-rep rehab/core/acute exercises', () => {
     const pacedIds = [
       'rehab-ankle-circles',
-      'rehab-slow-calf-raise',
+      'rehab-slow-calf-raise-straight',
+      'rehab-slow-calf-raise-bent',
       'rehab-band-eversion',
       'rehab-band-inversion',
-      'rehab-eccentric-step-raise',
+      'rehab-eccentric-straight-raise',
+      'rehab-eccentric-bent-raise',
       'rehab-weighted-bent-raise',
       'rehab-sock-calf-raise',
       'rehab-toe-piano',
@@ -99,6 +101,9 @@ describe('flowGuidance pure helpers', () => {
       'dead-bug-cross-crunch',
       'acute-standing-cat-cow',
       'acute-cat-cow',
+      // 历史旧 ID 兼容
+      'rehab-slow-calf-raise',
+      'rehab-eccentric-step-raise',
     ];
 
     for (const id of pacedIds) {
@@ -114,7 +119,7 @@ describe('flowGuidance pure helpers', () => {
     }
 
     // Verify key biomechanical tempo directions
-    const calfRaise = getRehabRepGuidance('rehab-slow-calf-raise');
+    const calfRaise = getRehabRepGuidance('rehab-slow-calf-raise-straight');
     expect(calfRaise.kind).toBe('paced');
     if (calfRaise.kind === 'paced') {
       expect(calfRaise.cadence.tempo).toBe('3-1-3');
@@ -128,7 +133,7 @@ describe('flowGuidance pure helpers', () => {
       expect(bandEversion.cadence.tempoStart).toBe('concentric');
     }
 
-    const eccentricStep = getRehabRepGuidance('rehab-eccentric-step-raise');
+    const eccentricStep = getRehabRepGuidance('rehab-eccentric-bent-raise');
     expect(eccentricStep.kind).toBe('paced');
     if (eccentricStep.kind === 'paced') {
       expect(eccentricStep.cadence.tempo).toBe('4-1-1');
@@ -143,7 +148,7 @@ describe('flowGuidance pure helpers', () => {
     }
 
     // Verify free-pace exercises
-    for (const id of ['rehab-heel-toe-walk', 'rehab-hop-and-stick']) {
+    for (const id of ['rehab-heel-walk', 'rehab-toe-walk', 'rehab-heel-toe-walk', 'rehab-hop-and-stick']) {
       const g = getRehabRepGuidance(id);
       expect(g.kind, `${id} should be free-pace`).toBe('free');
       if (g.kind === 'free') {

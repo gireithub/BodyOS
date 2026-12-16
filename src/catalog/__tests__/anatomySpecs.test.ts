@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXERCISES } from '../exercises';
 import {
@@ -8,26 +10,37 @@ import {
   buildAnatomyPrompt,
 } from '../../../scripts/anatomy-specs.mjs';
 
-describe('anatomy illustration prompt specs integrity (85/85 coverage)', () => {
-  it('contains exactly 81 unique specs (60 two-panel + 21 single-closeup) and 4 reuse mappings with zero duplicates', () => {
+describe('anatomy illustration prompt specs integrity (97/97 coverage)', () => {
+  it('contains exactly 91 unique specs (65 two-panel + 26 single-closeup) and 6 reuse mappings with zero duplicates', () => {
     const keys = ANATOMY_SPECS.map((s) => s.key);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(ANATOMY_SPECS.length).toBe(81);
+    expect(ANATOMY_SPECS.length).toBe(91);
 
     const twoPanelCount = ANATOMY_SPECS.filter((s) => s.layout === 'two-panel').length;
     const singleCount = ANATOMY_SPECS.filter((s) => s.layout === 'single-closeup').length;
-    expect(twoPanelCount).toBe(60);
-    expect(singleCount).toBe(21);
+    expect(twoPanelCount).toBe(65);
+    expect(singleCount).toBe(26);
 
     const reuseEntries = Object.entries(ANATOMY_REUSE_MAP);
-    expect(reuseEntries.length).toBe(4);
+    expect(reuseEntries.length).toBe(6);
     for (const [key, entry] of reuseEntries) {
       expect(ANATOMY_SPEC_MAP[entry.targetKey], `invalid reuse target for ${key}`).toBeDefined();
       expect(ANATOMY_SPEC_MAP[key], `reuse key ${key} duplicates a unique spec`).toBeUndefined();
     }
+
+    // 所有尚未入库专属新图的 fallbackKey 在磁盘上必须存在
+    for (const spec of ANATOMY_SPECS) {
+      if (!spec.fallbackKey) continue;
+      const fallbackPath = path.resolve(
+        process.cwd(),
+        'public/exercises/anatomy',
+        `${spec.fallbackKey}.jpg`,
+      );
+      expect(fs.existsSync(fallbackPath), `missing fallback image for ${spec.key}: ${fallbackPath}`).toBe(true);
+    }
   });
 
-  it('covers 100% of built-in base exercises (78) and distinct L4 variants (7) with zero orphans', () => {
+  it('covers 100% of built-in base exercises (90) and distinct L4 variants (7) with zero orphans', () => {
     const expectedSlots = new Set<string>();
     for (const ex of EXERCISES) {
       expectedSlots.add(ex.id);
@@ -35,7 +48,7 @@ describe('anatomy illustration prompt specs integrity (85/85 coverage)', () => {
         expectedSlots.add(`${ex.id}--L4`);
       }
     }
-    expect(expectedSlots.size).toBe(85);
+    expect(expectedSlots.size).toBe(97);
 
     const coveredSlots = new Set<string>([
       ...ANATOMY_SPECS.map((s) => s.key),

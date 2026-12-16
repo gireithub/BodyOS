@@ -334,4 +334,114 @@ export const EXERCISE_VIDEO_META: Record<string, ExerciseVideoMeta> = {
     enName: 'Glute Bridge Peak Hold',
     videoQuery: '臀桥 夹臀停顿 久坐激活臀大肌 标准动作',
   },
+
+  // 五、单动作拆分新增（热身 15 + 拉伸 4 + 康复 8）
+  'wu-wrist-circles': {
+    enName: 'Quadruped Wrist Mobility Circles',
+    videoQuery: '四足腕关节热身 腕关节绕动 标准动作',
+  },
+  'wu-scapular-pushup': {
+    enName: 'Scapular Push-Up Protraction Retraction',
+    videoQuery: '肩胛俯卧撑 肩胛前伸后缩 前锯肌激活 标准动作',
+  },
+  'wu-wall-slides': {
+    enName: 'Wall Slides Shoulder Mobility',
+    videoQuery: '靠墙天使 Wall Slides 下斜方肌 胸椎热身标准动作',
+  },
+  'wu-shoulder-ext-rot': {
+    enName: 'Standing Bent-Elbow Shoulder External Rotation',
+    videoQuery: '站姿屈肘肩外旋 肩袖热身 冈下肌激活标准动作',
+  },
+  'wu-cat-cow': {
+    enName: 'Quadruped Cat-Cow Spine Mobility',
+    videoQuery: '四足猫牛式 脊柱灵活度热身 标准动作',
+  },
+  'wu-thread-the-needle': {
+    enName: 'Thread the Needle Thoracic Rotation',
+    videoQuery: '四足穿针引线 胸椎旋转 热身标准动作',
+  },
+  'wu-deadhang': {
+    enName: 'Passive Dead Hang Bar Stretch',
+    videoQuery: '单杠死挂 悬垂拉伸 背阔肌肩关节热身',
+  },
+  'wu-scap-pullup': {
+    enName: 'Scapular Pull-Up Depression',
+    videoQuery: '单杠肩胛下沉 肩胛引体 引体向上启动标准动作',
+  },
+  'wu-ankle-shortfoot': {
+    enName: 'Standing Short Foot Arch Activation',
+    videoQuery: '站姿短足激活 Short Foot 足弓发力 脚踝热身',
+  },
+  'wu-ankle-calf-raise': {
+    enName: 'Slow Bilateral Calf Raise Warmup',
+    videoQuery: '慢速双脚提踵 脚踝小腿热身 标准动作',
+  },
+  'wu-bw-bulgarian': {
+    enName: 'Bodyweight Bulgarian Split Squat',
+    videoQuery: '徒手保加利亚分腿蹲 找站距 标准动作教学',
+  },
+  'wu-bw-hip-hinge': {
+    enName: 'Bodyweight Hip Hinge Pattern Drill',
+    videoQuery: '徒手髋铰链 屈髋模式教学 臀腿热身标准动作',
+  },
+  'wu-bw-single-glute-bridge': {
+    enName: 'Bodyweight Single-Leg Glute Bridge',
+    videoQuery: '徒手单腿臀桥 臀大肌激活 热身标准动作',
+  },
+  'wu-bw-reverse-lunge': {
+    enName: 'Bodyweight Reverse Lunge',
+    videoQuery: '徒手后撤箭步蹲 护膝下肢热身 标准动作',
+  },
+  'wu-arm-shoulder-circles': {
+    enName: 'Standing Large Shoulder Circles',
+    videoQuery: '站姿绕肩 肩关节环绕热身 标准动作',
+  },
+  'st-half-kneeling-hip-flexor': {
+    enName: 'Half-Kneeling Hip Flexor Stretch',
+    videoQuery: '半跪姿髂腰肌拉伸 骨盆后倾 髋屈肌放松标准动作',
+  },
+  'st-standing-quad': {
+    enName: 'Standing Wall-Supported Quad Stretch',
+    videoQuery: '站姿扶墙股四头肌拉伸 大腿前侧放松 标准动作',
+  },
+  'st-calf-gastroc': {
+    enName: 'Wall Straight-Knee Gastrocnemius Stretch',
+    videoQuery: '靠墙直膝小腿拉伸 腓肠肌拉伸 标准动作',
+  },
+  'st-calf-soleus': {
+    enName: 'Wall Bent-Knee Soleus Calf Stretch',
+    videoQuery: '靠墙屈膝小腿拉伸 比目鱼肌拉伸 标准动作',
+  },
+  'rehab-slow-calf-raise-straight': {
+    enName: 'Slow Straight-Knee Bilateral Calf Raise',
+    videoQuery: '直膝双脚慢速提踵 腓肠肌跟腱康复 标准动作',
+  },
+  'rehab-slow-calf-raise-bent': {
+    enName: 'Slow Bent-Knee Bilateral Calf Raise',
+    videoQuery: '微屈膝双脚慢速提踵 比目鱼肌脚踝康复 标准动作',
+  },
+  'rehab-eccentric-straight-raise': {
+    enName: 'Straight-Knee Eccentric Heel Drop on Step',
+    videoQuery: '台阶直膝单脚离心提踵 Alfredson 跟腱康复标准动作',
+  },
+  'rehab-eccentric-bent-raise': {
+    enName: 'Bent-Knee Eccentric Heel Drop on Step',
+    videoQuery: '台阶微屈膝单脚离心提踵 比目鱼肌跟腱离心康复',
+  },
+  'rehab-heel-walk': {
+    enName: 'Heel Walking Tibialis Anterior Exercise',
+    videoQuery: '脚跟走 胫骨前肌强化 脚踝康复训练',
+  },
+  'rehab-toe-walk': {
+    enName: 'Toe Walking Calf Endurance Exercise',
+    videoQuery: '脚尖走 踮脚走 小腿耐力 脚踝稳定康复',
+  },
+  'rehab-sls-headturn': {
+    enName: 'Single-Leg Balance with Head Turns',
+    videoQuery: '单脚站立转头 脚踝本体感觉平衡康复 标准动作',
+  },
+  'rehab-sls-eyes-closed': {
+    enName: 'Single-Leg Balance Eyes Closed',
+    videoQuery: '闭眼单脚站立 脚踝本体感觉防扭伤康复',
+  },
 };

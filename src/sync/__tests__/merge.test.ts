@@ -210,6 +210,11 @@ describe('sync/merge (CRDT properties & seed-epoch guard)', () => {
         updatedAt: '2026-12-09T11:00:00.000Z',
         updatedBy: 'dev-mac',
       },
+      'kneeling-db-ohp': {
+        note: '纯文字攻略：核心绷紧，不挺腰',
+        updatedAt: '2026-12-09T11:30:00.000Z',
+        updatedBy: 'dev-mac',
+      },
     };
 
     const mergedAB = mergeStateFiles(phoneState, macState);
@@ -224,6 +229,13 @@ describe('sync/merge (CRDT properties & seed-epoch guard)', () => {
     );
     expect(mergedAB.exerciseVideos?.['wu-open-book']?.url).toBe(
       'https://www.xiaohongshu.com/explore/999999',
+    );
+    expect(mergedAB.exerciseVideos?.['kneeling-db-ohp']?.url).toBeUndefined();
+    expect(mergedAB.exerciseVideos?.['kneeling-db-ohp']?.note).toBe(
+      '纯文字攻略：核心绷紧，不挺腰',
+    );
+    expect(migrateState(mergedAB).exerciseVideos?.['kneeling-db-ohp']?.note).toBe(
+      '纯文字攻略：核心绷紧，不挺腰',
     );
   });
 });

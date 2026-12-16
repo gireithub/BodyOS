@@ -26,6 +26,7 @@ import type { ExerciseDef, RehabDraftPayload } from '../types/models';
 export function RehabRunner({ acute = false }: { acute?: boolean }) {
   const plans = useAppStore((s) => s.plans);
   const soundEnabled = useAppStore((s) => s.soundEnabled);
+  const voiceCueEnabled = useAppStore((s) => s.voiceCueEnabled);
   const activeRehabSlot = useAppStore((s) => s.activeRehabSlot);
   const draftRow = useAppStore((s) => {
     if (acute) return s.activeSessions.find((d) => d.slot === ACUTE_DRAFT_SLOT);
@@ -44,7 +45,7 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
   const slot = draftRow?.slot ?? (acute ? ACUTE_DRAFT_SLOT : activeRehabSlot ?? '');
   const payload = draftRow?.payload as RehabDraftPayload | undefined;
 
-  const audio = useAudioCues(soundEnabled);
+  const audio = useAudioCues(soundEnabled, voiceCueEnabled);
   const wakeLock = useWakeLock(Boolean(payload));
   const { flash, triggerFlash } = useVisualFlash();
 

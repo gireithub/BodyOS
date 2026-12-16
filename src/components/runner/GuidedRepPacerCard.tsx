@@ -57,6 +57,8 @@ export function GuidedRepPacerCard({
     playMetronomePhase: audio.playMetronomePhase,
     playSwitchSide: audio.playSwitchSide,
     playRestDone: audio.playRestDone,
+    playSetComplete: audio.playSetComplete,
+    playLastRepsCue: audio.playLastRepsCue,
     playRepTick: audio.playRepTick,
     autoStart,
     onAutoStartConsumed,

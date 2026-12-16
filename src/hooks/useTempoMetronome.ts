@@ -1,135 +1,238 @@
-import { useEffect, useRef, useState } from 'react';
-import { parseTempo } from '../domain/compose';
-import type { MetronomePhase } from './useAudioCues';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { FlashTone } from '../components/runner/RunnerShell';
+import {
+  createIdleEngineState,
+  getAlternatingSideLabel,
+  pauseMetronomeEngine,
+  resumeMetronomeEngine,
+  skipMetronomeWait,
+  startMetronomeEngine,
+  tickMetronomeEngine,
+  type MetronomeConfig,
+  type MetronomeEngineState,
+  type MetronomeEvent,
+  type MetronomePauseOrigin,
+  type MetronomeStatus,
+} from '../domain/metronomeEngine';
+import type { RepUnit } from '../types/models';
+import type { AudioCuesApi, MetronomePhase } from './useAudioCues';
 
-interface UseTempoMetronomeOptions {
+export interface UseTempoMetronomeOptions {
   enabled: boolean;
+  setKey: string;
   tempo: string;
   tempoStart: 'eccentric' | 'concentric';
-  playPrepBeat: (count: number) => void;
-  playMetronomePhase: (phase: MetronomePhase) => void;
+  targetReps: number;
+  repUnit: RepUnit;
+  toFailure: boolean;
+  switchSideSec: number;
+  audio: AudioCuesApi;
+  onFlash?: (tone?: FlashTone) => void;
 }
 
 export interface MetronomeDisplay {
+  status: MetronomeStatus;
+  pausedFrom: MetronomePauseOrigin | null;
   active: boolean;
-  label: string;
-  phase: 'prep' | MetronomePhase | 'idle';
-  visualPhase: 'idle' | 'start' | 'peak';
-  secLeft: number;
+  currentRep: number;
+  targetReps: number;
+  side: 1 | 2;
+  phase: MetronomePhase | 'idle';
+  phaseLabel: string;
+  phaseSecLeft: number;
+  prepSecLeft: number;
+  switchSecLeft: number;
+  targetReached: boolean;
+  alternatingSide: '左' | '右' | null;
+  pause: () => void;
+  resume: () => void;
+  restart: () => void;
+  skipWait: () => void;
 }
 
-const PHASE_LABEL: Record<MetronomePhase, string> = {
-  eccentric: '下放',
-  pause: '停顿',
-  concentric: '发力',
-};
-
 /**
- * 绝对时间戳防漂移节拍器（不因 iOS 低电量或切后台降频产生累计误差）。
+ * 绝对时间戳防漂移主训计次节拍器：
+ * - 支持目标计次、单侧换边缓冲（自重 4s / 负重 8s）、左右交替标注与力竭继续计数
+ * - 切动作 / 组休结束全自动 3-2-1 开跑；微调 targetReps 时不中断当前计次
  */
 export function useTempoMetronome({
   enabled,
+  setKey,
   tempo,
   tempoStart,
-  playPrepBeat,
-  playMetronomePhase,
+  targetReps,
+  repUnit,
+  toFailure,
+  switchSideSec,
+  audio,
+  onFlash,
 }: UseTempoMetronomeOptions): MetronomeDisplay {
-  const [display, setDisplay] = useState<MetronomeDisplay>({
-    active: false,
-    label: '',
-    phase: 'idle',
-    visualPhase: 'idle',
-    secLeft: 0,
+  const configRef = useRef<MetronomeConfig>({
+    tempo,
+    tempoStart,
+    targetReps,
+    repUnit,
+    toFailure,
+    switchSideSec,
   });
+  configRef.current = {
+    tempo,
+    tempoStart,
+    targetReps,
+    repUnit,
+    toFailure,
+    switchSideSec,
+  };
 
-  const prepRef = useRef(playPrepBeat);
-  const phaseRef = useRef(playMetronomePhase);
-  prepRef.current = playPrepBeat;
-  phaseRef.current = playMetronomePhase;
+  const cbRef = useRef({ audio, onFlash });
+  cbRef.current = { audio, onFlash };
 
+  const [engineState, setEngineState] = useState<MetronomeEngineState>(() =>
+    createIdleEngineState(configRef.current),
+  );
+  const stateRef = useRef<MetronomeEngineState>(engineState);
+
+  const dispatchEvents = useCallback((events: MetronomeEvent[]) => {
+    const { audio: a, onFlash: flash } = cbRef.current;
+    for (const e of events) {
+      switch (e.type) {
+        case 'prep-beat':
+          a.playPrepBeat(e.count);
+          break;
+        case 'phase':
+          a.playMetronomePhase(e.phase);
+          break;
+        case 'rep-tick':
+          a.playRepTick();
+          break;
+        case 'last-reps':
+          a.playLastRepsCue();
+          break;
+        case 'switch-side':
+          a.playSwitchSide();
+          flash?.('timer');
+          break;
+        case 'target-reached':
+          a.playTargetReached();
+          flash?.('accent');
+          break;
+        case 'set-complete':
+          a.playSetComplete();
+          flash?.('accent');
+          break;
+      }
+    }
+  }, []);
+
+  const commitState = useCallback((next: MetronomeEngineState) => {
+    stateRef.current = next;
+    setEngineState(next);
+  }, []);
+
+  const restart = useCallback(() => {
+    cbRef.current.audio.unlock();
+    const { state, events } = startMetronomeEngine(configRef.current, Date.now());
+    commitState(state);
+    dispatchEvents(events);
+  }, [commitState, dispatchEvents]);
+
+  const pause = useCallback(() => {
+    const next = pauseMetronomeEngine(stateRef.current, Date.now());
+    if (next !== stateRef.current) {
+      commitState(next);
+    }
+  }, [commitState]);
+
+  const resume = useCallback(() => {
+    cbRef.current.audio.unlock();
+    const next = resumeMetronomeEngine(stateRef.current, Date.now());
+    if (next !== stateRef.current) {
+      commitState(next);
+    }
+  }, [commitState]);
+
+  const skipWait = useCallback(() => {
+    cbRef.current.audio.unlock();
+    const { state, events } = skipMetronomeWait(stateRef.current, Date.now());
+    if (state !== stateRef.current) {
+      commitState(state);
+      dispatchEvents(events);
+    }
+  }, [commitState, dispatchEvents]);
+
+  // 开启、切组/切动作、或 tempo 变更时全自动从 3-2-1 开跑；关闭时回到 idle
   useEffect(() => {
     if (!enabled) {
-      setDisplay({ active: false, label: '', phase: 'idle', visualPhase: 'idle', secLeft: 0 });
+      const idle = createIdleEngineState(configRef.current);
+      commitState(idle);
+      return;
+    }
+    const { state, events } = startMetronomeEngine(configRef.current, Date.now());
+    commitState(state);
+    dispatchEvents(events);
+  }, [enabled, setKey, tempo, tempoStart, commitState, dispatchEvents]);
+
+  // 100ms 定时推进 + visibilitychange 切回前台立即同步
+  useEffect(() => {
+    if (
+      engineState.status !== 'prep' &&
+      engineState.status !== 'running' &&
+      engineState.status !== 'switch-side'
+    ) {
       return;
     }
 
-    const [ecc, pause, conc] = parseTempo(tempo);
-    const segments: Array<{ phase: MetronomePhase; duration: number }> =
-      tempoStart === 'eccentric'
-        ? [
-            ...(ecc > 0 ? [{ phase: 'eccentric' as const, duration: ecc }] : []),
-            ...(pause > 0 ? [{ phase: 'pause' as const, duration: pause }] : []),
-            ...(conc > 0 ? [{ phase: 'concentric' as const, duration: conc }] : []),
-          ]
-        : [
-            ...(conc > 0 ? [{ phase: 'concentric' as const, duration: conc }] : []),
-            ...(pause > 0 ? [{ phase: 'pause' as const, duration: pause }] : []),
-            ...(ecc > 0 ? [{ phase: 'eccentric' as const, duration: ecc }] : []),
-          ];
-
-    if (segments.length === 0) return;
-
-    const cycleSec = segments.reduce((sum, s) => sum + s.duration, 0);
-    const startMs = Date.now();
-    let lastBeatKey = '';
-
     const tick = () => {
-      const elapsedSec = Math.floor((Date.now() - startMs) / 1000);
-      if (elapsedSec < 3) {
-        const prepLeft = 3 - elapsedSec;
-        const key = `prep:${prepLeft}`;
-        if (lastBeatKey !== key) {
-          lastBeatKey = key;
-          prepRef.current(prepLeft);
-          setDisplay({
-            active: true,
-            label: `预备 ${prepLeft}`,
-            phase: 'prep',
-            visualPhase: 'start',
-            secLeft: prepLeft,
-          });
-        }
-        return;
+      const { state, events } = tickMetronomeEngine(
+        stateRef.current,
+        configRef.current,
+        Date.now(),
+      );
+      if (state !== stateRef.current) {
+        commitState(state);
       }
-
-      const workSec = elapsedSec - 3;
-      const repIdx = Math.floor(workSec / cycleSec);
-      let inCycle = workSec % cycleSec;
-      let segIdx = 0;
-      while (segIdx < segments.length - 1 && inCycle >= segments[segIdx].duration) {
-        inCycle -= segments[segIdx].duration;
-        segIdx += 1;
-      }
-
-      const seg = segments[segIdx];
-      const secLeft = seg.duration - inCycle;
-      const segKey = `seg:${repIdx}:${segIdx}`;
-      const tickKey = `${segKey}:${secLeft}`;
-
-      if (lastBeatKey !== tickKey) {
-        const enteredNewSeg = !lastBeatKey.startsWith(segKey);
-        lastBeatKey = tickKey;
-        if (enteredNewSeg) {
-          phaseRef.current(seg.phase);
-        }
-        const visualPhase =
-          seg.phase === 'pause' || (segIdx === 0 && inCycle >= Math.floor(seg.duration / 2))
-            ? 'peak'
-            : 'start';
-        setDisplay({
-          active: true,
-          label: `${PHASE_LABEL[seg.phase]} ${secLeft}s`,
-          phase: seg.phase,
-          visualPhase,
-          secLeft,
-        });
+      if (events.length > 0) {
+        dispatchEvents(events);
       }
     };
 
-    tick();
-    const id = window.setInterval(tick, 120);
-    return () => window.clearInterval(id);
-  }, [enabled, tempo, tempoStart]);
+    const id = window.setInterval(tick, 100);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [engineState.status, commitState, dispatchEvents]);
 
-  return display;
+  const alternatingSide = getAlternatingSideLabel(
+    repUnit,
+    engineState.currentRep,
+    engineState.status,
+  );
+
+  return {
+    status: engineState.status,
+    pausedFrom: engineState.pausedFrom,
+    active:
+      engineState.status === 'prep' ||
+      engineState.status === 'running' ||
+      engineState.status === 'switch-side',
+    currentRep: engineState.currentRep,
+    targetReps,
+    side: engineState.side,
+    phase: engineState.phase,
+    phaseLabel: engineState.phaseLabel,
+    phaseSecLeft: engineState.phaseSecLeft,
+    prepSecLeft: engineState.prepSecLeft,
+    switchSecLeft: engineState.switchSecLeft,
+    targetReached: engineState.targetReached,
+    alternatingSide,
+    pause,
+    resume,
+    restart,
+    skipWait,
+  };
 }

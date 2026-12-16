@@ -352,7 +352,7 @@ export function useUnifiedStepTimer({
             eng.status = 'done';
             setStatus('done');
             setBreath(null);
-            opts.audio.playRestDone();
+            opts.audio.playSetComplete();
             opts.onFlash?.('accent');
             opts.onComplete();
           }
@@ -384,7 +384,7 @@ export function useUnifiedStepTimer({
             } else {
               eng.status = 'done';
               setStatus('done');
-              opts.audio.playRestDone();
+              opts.audio.playSetComplete();
               opts.onFlash?.('accent');
               opts.onComplete();
             }

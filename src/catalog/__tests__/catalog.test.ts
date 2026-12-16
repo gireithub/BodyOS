@@ -95,4 +95,13 @@ describe('catalog & default templates integrity', () => {
       expect(isSeedUnit(unit)).toBe(true);
     }
   });
+
+  it('keeps bird-dog and dead-bug-cross-crunch as per-side across main and rehab, while archer-pushup stays alternating', () => {
+    expect(EXERCISE_MAP['bird-dog'].repUnit).toBe('per-side');
+    expect(EXERCISE_MAP['bird-dog'].perSide).toBe(true);
+    expect(EXERCISE_MAP['dead-bug-cross-crunch'].repUnit).toBe('per-side');
+    expect(EXERCISE_MAP['dead-bug-cross-crunch'].perSide).toBe(true);
+    expect(EXERCISE_MAP['archer-pushup'].repUnit).toBe('alternating');
+    expect(EXERCISE_MAP['archer-pushup'].perSide).toBeFalsy();
+  });
 });

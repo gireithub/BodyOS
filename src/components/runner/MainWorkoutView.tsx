@@ -5,10 +5,14 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  FastForward,
   History,
   Info,
   Minus,
+  Pause,
+  Play,
   Plus,
+  RotateCcw,
   SkipForward,
   SlidersHorizontal,
   Trash2,
@@ -16,6 +20,7 @@ import {
 } from 'lucide-react';
 import { EXERCISE_MAP } from '../../catalog/exercises';
 import { stepDumbbellWeight } from '../../domain/compose';
+import { resolveSwitchSideSec } from '../../domain/metronomeEngine';
 import { resolveExerciseMedia } from '../../domain/videoLinks';
 import type { AudioCuesApi } from '../../hooks/useAudioCues';
 import { useDriftFreeTimer } from '../../hooks/useDriftFreeTimer';
@@ -29,7 +34,7 @@ import type {
   RestTimerState,
   WorkoutLog,
 } from '../../types/models';
-import { formatClock } from './RunnerShell';
+import { formatClock, type FlashTone } from './RunnerShell';
 
 const TECHNIQUE_LABEL: Record<string, string> = {
   '1.5-rep': '1.5 次技术',
@@ -81,50 +86,210 @@ function findLastSessionSummary(
   return null;
 }
 
-/** 隔离节拍器时钟渲染，且组休期间自动暂停（彻底解决组休期间节拍器不停响） */
+/** 隔离节拍器时钟渲染（100ms 刷新局限在组件内），组休期间自动暂停，支持计次、换侧与完成提醒 */
 function MetronomeBar({
   enabled,
   isResting,
+  setKey,
+  setIdx,
+  hasPendingSet,
   tempo,
   tempoStart,
+  targetReps,
+  repUnit,
+  toFailure,
+  switchSideSec,
   audio,
+  onFlash,
 }: {
   enabled: boolean;
   isResting: boolean;
+  setKey: string;
+  setIdx: number;
+  hasPendingSet: boolean;
   tempo: string;
   tempoStart: 'eccentric' | 'concentric';
+  targetReps: number;
+  repUnit: DraftMainExercise['repUnit'];
+  toFailure: boolean;
+  switchSideSec: number;
   audio: AudioCuesApi;
+  onFlash?: (tone?: FlashTone) => void;
 }) {
-  const active = enabled && !isResting;
+  const active = enabled && !isResting && hasPendingSet;
   const display = useTempoMetronome({
     enabled: active,
+    setKey,
     tempo,
     tempoStart,
-    playPrepBeat: audio.playPrepBeat,
-    playMetronomePhase: audio.playMetronomePhase,
+    targetReps,
+    repUnit,
+    toFailure,
+    switchSideSec,
+    audio,
+    onFlash,
   });
 
   if (!enabled) return null;
 
+  if (isResting) {
+    return (
+      <div className="flex items-center justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--text-secondary)]">
+        <div className="flex items-center gap-2 font-bold">
+          <Activity className="h-4 w-4" />
+          <span>节拍器已随组休自动暂停</span>
+        </div>
+        <span className="font-mono text-[11px] opacity-80">{tempo}</span>
+      </div>
+    );
+  }
+
+  if (!hasPendingSet) {
+    return (
+      <div className="flex items-center justify-between rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-soft)]/60 px-3.5 py-2 text-xs text-[var(--accent)]">
+        <div className="flex items-center gap-2 font-bold">
+          <Check className="h-4 w-4" />
+          <span>本动作全部组次已完成</span>
+        </div>
+        <span className="font-mono text-[11px] opacity-80">{tempo}</span>
+      </div>
+    );
+  }
+
+  const isWaitState =
+    display.status === 'prep' ||
+    display.status === 'switch-side' ||
+    (display.status === 'paused' &&
+      (display.pausedFrom === 'prep' || display.pausedFrom === 'switch-side'));
+  const isSwitchTone =
+    display.status === 'switch-side' ||
+    (display.status === 'paused' && display.pausedFrom === 'switch-side');
+  const isDone = display.status === 'done';
+  const progressPct =
+    display.targetReps > 0
+      ? Math.min(100, Math.round((display.currentRep / display.targetReps) * 100))
+      : 0;
+
   return (
     <div
-      className={`flex items-center justify-between rounded-2xl border px-3.5 py-2 text-xs ${
-        isResting
-          ? 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
-          : 'border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)]'
+      className={`space-y-2 rounded-2xl border px-3.5 py-2.5 text-xs transition-colors ${
+        isSwitchTone
+          ? 'border-[var(--timer)]/50 bg-[var(--timer-soft)] text-[var(--timer)]'
+          : isDone
+            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+            : 'border-[var(--accent)]/40 bg-[var(--accent-soft)]/80 text-[var(--accent)]'
       }`}
     >
-      <div className="flex items-center gap-2 font-bold">
-        <Activity className={`h-4 w-4 ${!isResting ? 'animate-pulse' : ''}`} />
-        <span>
-          {isResting
-            ? '节拍器已随组休自动暂停'
-            : display.active
-              ? display.label
-              : `节拍 ${tempo}`}
-        </span>
+      {/* 第一行：阶段状态 + 侧别提示 + 大号计次 */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5 font-bold">
+          <Activity
+            className={`h-4 w-4 shrink-0 ${display.active ? 'animate-pulse' : ''}`}
+          />
+          {display.status === 'prep' ? (
+            <span className="truncate text-sm font-black">预备 {display.prepSecLeft}s</span>
+          ) : display.status === 'switch-side' ? (
+            <span className="truncate text-sm font-black">
+              换另一侧 {display.switchSecLeft}s
+            </span>
+          ) : display.status === 'paused' ? (
+            <span className="truncate text-sm font-black">
+              已暂停
+              {display.pausedFrom === 'switch-side'
+                ? ` · 换侧 ${display.switchSecLeft}s`
+                : display.pausedFrom === 'prep'
+                  ? ` · 预备 ${display.prepSecLeft}s`
+                  : ''}
+            </span>
+          ) : isDone ? (
+            <span className="truncate text-sm font-black">本组已做完 · 请点下方打勾</span>
+          ) : (
+            <span className="truncate text-sm font-black">
+              {display.phaseLabel} {display.phaseSecLeft}s
+            </span>
+          )}
+
+          {display.alternatingSide && (
+            <span className="shrink-0 rounded-lg bg-[var(--bg-card)]/90 px-1.5 py-0.5 text-[11px] font-black text-[var(--text-primary)]">
+              {display.alternatingSide}侧
+            </span>
+          )}
+          {toFailure && display.targetReached && (
+            <span className="shrink-0 rounded-lg bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-black text-[var(--accent-fg)]">
+              已达标
+            </span>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-baseline gap-1.5">
+          {repUnit === 'per-side' && (
+            <span className="rounded-lg bg-[var(--bg-card)]/85 px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--text-primary)]">
+              第 {display.side}/2 侧
+            </span>
+          )}
+          <span className="tabular-nums text-lg leading-none font-black text-[var(--text-primary)]">
+            {display.currentRep}
+            <span className="text-xs font-bold text-[var(--text-secondary)]">
+              /{toFailure ? `≥${display.targetReps}` : display.targetReps}
+            </span>
+          </span>
+        </div>
       </div>
-      <span className="font-mono text-[11px] opacity-80">{tempo}</span>
+
+      {/* 第二行：进度条 + 组号/tempo + 紧凑控制按钮 */}
+      <div className="flex items-center gap-2.5">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-card)]/80">
+            <div
+              className="h-full rounded-full transition-all duration-150"
+              style={{
+                width: `${progressPct}%`,
+                backgroundColor: isSwitchTone ? 'var(--timer)' : 'var(--accent)',
+              }}
+            />
+          </div>
+          <div className="flex items-center justify-between text-[10px] font-semibold text-[var(--text-secondary)]">
+            <span>第 {setIdx + 1} 组</span>
+            <span className="font-mono">{tempo}</span>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isWaitState && (
+            <button
+              type="button"
+              onClick={display.skipWait}
+              className="tap-scale inline-flex h-8 items-center gap-1 rounded-xl bg-[var(--bg-card)] px-2.5 text-[11px] font-black text-[var(--text-primary)] shadow-xs"
+            >
+              <FastForward className="h-3.5 w-3.5" />
+              <span>立刻开始</span>
+            </button>
+          )}
+          {!isDone && (
+            <button
+              type="button"
+              onClick={display.status === 'paused' ? display.resume : display.pause}
+              aria-label={display.status === 'paused' ? '继续节拍器' : '暂停节拍器'}
+              className="tap-scale inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs"
+            >
+              {display.status === 'paused' ? (
+                <Play className="h-3.5 w-3.5 fill-current" />
+              ) : (
+                <Pause className="h-3.5 w-3.5" />
+              )}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={display.restart}
+            aria-label="重新开始本组节拍"
+            className="tap-scale inline-flex h-8 items-center gap-1 rounded-xl bg-[var(--bg-card)] px-2 text-[11px] font-bold text-[var(--text-secondary)] shadow-xs"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            {isDone && <span>重来</span>}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -502,6 +667,7 @@ export interface MainWorkoutViewProps {
   restTimer: RestTimerState | undefined;
   metronomeOn: boolean;
   audio: AudioCuesApi;
+  onFlash?: (tone?: FlashTone) => void;
   onSelectExercise: (idx: number) => void;
   onToggleSet: (exIdx: number, setIdx: number) => void;
   onAdjustSet: (
@@ -523,6 +689,7 @@ export function MainWorkoutView({
   restTimer,
   metronomeOn,
   audio,
+  onFlash,
   onSelectExercise,
   onToggleSet,
   onAdjustSet,
@@ -564,6 +731,12 @@ export function MainWorkoutView({
   if (!current) return null;
 
   const firstTempo = current.sets[0]?.tempo ?? '2-0-1';
+  const activeSet = nextPendingIdx >= 0 ? current.sets[nextPendingIdx] : undefined;
+  const activeTempo = activeSet?.tempo ?? firstTempo;
+  const metronomeSetKey = activeSet
+    ? `${safeIdx}-${current.exerciseId}-${nextPendingIdx}`
+    : `${safeIdx}-${current.exerciseId}-done`;
+  const switchSideSec = resolveSwitchSideSec(current.loadMode);
 
   return (
     <div className="space-y-3 pb-3">
@@ -685,13 +858,21 @@ export function MainWorkoutView({
         )}
       </div>
 
-      {/* 节拍器运行提示条（组休期间自动暂停） */}
+      {/* 节拍器计次卡片（组休期间自动暂停，支持换侧与完成提醒） */}
       <MetronomeBar
         enabled={metronomeOn}
         isResting={isResting}
-        tempo={firstTempo}
+        setKey={metronomeSetKey}
+        setIdx={nextPendingIdx >= 0 ? nextPendingIdx : 0}
+        hasPendingSet={Boolean(activeSet)}
+        tempo={activeTempo}
         tempoStart={current.tempoStart}
+        targetReps={activeSet?.actualReps ?? current.sets[0]?.actualReps ?? 10}
+        repUnit={current.repUnit}
+        toFailure={current.toFailure}
+        switchSideSec={switchSideSec}
         audio={audio}
+        onFlash={onFlash}
       />
 
       {/* 组次卡片列表：当前待做组自动高亮放大，点参数弹大触控微调板 */}

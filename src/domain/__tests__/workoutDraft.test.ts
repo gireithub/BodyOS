@@ -49,6 +49,11 @@ describe('domain/workoutDraft', () => {
     const payload = draft.payload as WorkoutDraftPayload;
     expect(payload.prependSkippableIfRehabDoneId).toBe('right-ankle');
     expect(payload.warmupItems.filter((i) => i.isPrepended).length).toBe(3);
+
+    const birdDog = payload.mainExercises.find((e) => e.exerciseId === 'bird-dog');
+    const crossCrunch = payload.mainExercises.find((e) => e.exerciseId === 'dead-bug-cross-crunch');
+    expect(birdDog?.repUnit).toBe('per-side');
+    expect(crossCrunch?.repUnit).toBe('per-side');
   });
 
   it('summarizes <50% completion and converts draft to WorkoutLog snapshot cleanly', () => {

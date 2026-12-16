@@ -16,6 +16,8 @@ interface UseGuidedRepPacerOptions {
   playMetronomePhase: (phase: MetronomePhase) => void;
   playSwitchSide: () => void;
   playRestDone: () => void;
+  playSetComplete?: () => void;
+  playLastRepsCue?: () => void;
   playRepTick?: () => void;
   autoStart?: boolean;
   onAutoStartConsumed?: () => void;
@@ -59,6 +61,8 @@ export function useGuidedRepPacer({
   playMetronomePhase,
   playSwitchSide,
   playRestDone,
+  playSetComplete,
+  playLastRepsCue,
   playRepTick,
   autoStart = false,
   onAutoStartConsumed,
@@ -109,6 +113,8 @@ export function useGuidedRepPacer({
     playMetronomePhase,
     playSwitchSide,
     playRestDone,
+    playSetComplete,
+    playLastRepsCue,
     playRepTick,
     segments,
     targetReps,
@@ -122,6 +128,8 @@ export function useGuidedRepPacer({
     playMetronomePhase,
     playSwitchSide,
     playRestDone,
+    playSetComplete,
+    playLastRepsCue,
     playRepTick,
     segments,
     targetReps,
@@ -302,13 +310,21 @@ export function useGuidedRepPacer({
             cb.playSwitchSide();
             return;
           }
-          cb.playRestDone();
+          if (cb.playSetComplete) {
+            cb.playSetComplete();
+          } else {
+            cb.playRestDone();
+          }
           stop();
           cb.onSetComplete();
           return;
         }
 
-        cb.playRepTick?.();
+        if (cb.targetReps >= 6 && cb.targetReps - nextRep === 3 && cb.playLastRepsCue) {
+          cb.playLastRepsCue();
+        } else {
+          cb.playRepTick?.();
+        }
         enterSeg(0);
       }
     };

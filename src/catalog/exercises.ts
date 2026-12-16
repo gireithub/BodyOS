@@ -229,7 +229,8 @@ const RAW_EXERCISES: ExerciseDef[] = [
     kind: 'bodyweight',
     loadMode: 'bodyweight',
     measure: 'reps',
-    repUnit: 'alternating',
+    repUnit: 'per-side',
+    perSide: true,
     tempoStart: 'concentric',
     maxTier: 3,
     tierOverrides: {
@@ -244,7 +245,8 @@ const RAW_EXERCISES: ExerciseDef[] = [
     kind: 'bodyweight',
     loadMode: 'bodyweight',
     measure: 'reps',
-    repUnit: 'alternating',
+    repUnit: 'per-side',
+    perSide: true,
     tempoStart: 'concentric',
     maxTier: 3,
     tierOverrides: {

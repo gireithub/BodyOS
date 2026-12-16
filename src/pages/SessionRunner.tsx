@@ -81,6 +81,7 @@ export function SessionRunner() {
   const state = useAppStore((s) => s.state);
   const rehabLogs = useAppStore((s) => s.rehabLogs);
   const soundEnabled = useAppStore((s) => s.soundEnabled);
+  const voiceCueEnabled = useAppStore((s) => s.voiceCueEnabled);
   const workoutDraftRow = useAppStore((s) =>
     s.activeSessions.find((d) => d.slot === WORKOUT_DRAFT_SLOT),
   );
@@ -91,7 +92,7 @@ export function SessionRunner() {
 
   const payload = workoutDraftRow?.payload as WorkoutDraftPayload | undefined;
 
-  const audio = useAudioCues(soundEnabled);
+  const audio = useAudioCues(soundEnabled, voiceCueEnabled);
   const wakeLock = useWakeLock(Boolean(payload));
   const { flash, triggerFlash } = useVisualFlash();
 
@@ -553,6 +554,7 @@ export function SessionRunner() {
             restTimer={activeRestTimer}
             metronomeOn={metronomeOn}
             audio={audio}
+            onFlash={triggerFlash}
             onSelectExercise={(idx) =>
               void updateWorkoutDraft((p) => ({ ...p, activeExerciseIdx: idx }))
             }

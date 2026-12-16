@@ -120,6 +120,8 @@ export function WarmupPacerPanel({
     playMetronomePhase: audio.playMetronomePhase,
     playSwitchSide: audio.playSwitchSide,
     playRestDone: audio.playRestDone,
+    playSetComplete: audio.playSetComplete,
+    playLastRepsCue: audio.playLastRepsCue,
     playRepTick: audio.playRepTick,
     autoStart: !isTimed && autoStartForKey === currentStepKey,
     onAutoStartConsumed: () => setAutoStartForKey(null),

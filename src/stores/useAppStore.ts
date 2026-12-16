@@ -146,6 +146,7 @@ interface AppStoreState {
   deviceId: string;
   theme: ThemeMode;
   soundEnabled: boolean;
+  voiceCueEnabled: boolean;
   visualFlashEnabled: boolean;
   stretchBreathAudio: boolean;
   onboardingDone: boolean;
@@ -176,6 +177,7 @@ interface AppStoreState {
   reloadData: () => Promise<void>;
   setTheme: (theme: ThemeMode) => Promise<void>;
   setSoundEnabled: (enabled: boolean) => Promise<void>;
+  setVoiceCueEnabled: (enabled: boolean) => Promise<void>;
   setVisualFlashEnabled: (enabled: boolean) => Promise<void>;
   setStretchBreathAudio: (enabled: boolean) => Promise<void>;
   setMetronomeDefault: (enabled: boolean) => Promise<void>;
@@ -298,6 +300,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   deviceId: '',
   theme: 'dark',
   soundEnabled: true,
+  voiceCueEnabled: true,
   visualFlashEnabled: true,
   stretchBreathAudio: true,
   onboardingDone: true,
@@ -359,6 +362,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         deviceId,
         savedTheme,
         savedSound,
+        savedVoiceCue,
         savedFlash,
         savedBreathAudio,
         resolvedGithub,
@@ -368,6 +372,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         getOrCreateDeviceId(db),
         getLocalSetting<ThemeMode>(db, 'theme'),
         getLocalSetting<boolean>(db, 'soundEnabled'),
+        getLocalSetting<boolean>(db, 'voiceCueEnabled'),
         getLocalSetting<boolean>(db, 'visualFlashEnabled'),
         getLocalSetting<boolean>(db, 'stretchBreathAudio'),
         resolveInitialGitHubConfig(db),
@@ -385,6 +390,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
         deviceId,
         theme,
         soundEnabled: savedSound ?? true,
+        voiceCueEnabled: savedVoiceCue ?? true,
         visualFlashEnabled: savedFlash ?? true,
         stretchBreathAudio: savedBreathAudio ?? true,
         githubConfig: resolvedGithub.config,
@@ -454,6 +460,11 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
   setSoundEnabled: async (enabled) => {
     await setLocalSetting(db, 'soundEnabled', enabled);
     set({ soundEnabled: enabled });
+  },
+
+  setVoiceCueEnabled: async (enabled) => {
+    await setLocalSetting(db, 'voiceCueEnabled', enabled);
+    set({ voiceCueEnabled: enabled });
   },
 
   setVisualFlashEnabled: async (enabled) => {
@@ -834,7 +845,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
           ...(item.reps !== undefined ? { reps: item.reps } : {}),
           ...(item.durationSec !== undefined ? { durationSec: item.durationSec } : {}),
           ...(ex.holdSecPerRep !== undefined ? { holdSecPerRep: ex.holdSecPerRep } : {}),
-          perSide: Boolean(ex.perSide),
+          perSide: Boolean(ex.perSide || ex.repUnit === 'per-side'),
           ...(item.sideLabel ? { sideLabel: item.sideLabel } : {}),
           cues: ex.cues,
           targetTags: ex.targetTags,
@@ -911,7 +922,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
           ...(item.reps !== undefined ? { reps: item.reps } : {}),
           ...(item.durationSec !== undefined ? { durationSec: item.durationSec } : {}),
           ...(ex.holdSecPerRep !== undefined ? { holdSecPerRep: ex.holdSecPerRep } : {}),
-          perSide: Boolean(ex.perSide),
+          perSide: Boolean(ex.perSide || ex.repUnit === 'per-side'),
           ...(item.sideLabel ? { sideLabel: item.sideLabel } : {}),
           cues: ex.cues,
           targetTags: ex.targetTags,
@@ -1077,7 +1088,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
             ...(item.reps !== undefined ? { reps: item.reps } : {}),
             ...(item.durationSec !== undefined ? { durationSec: item.durationSec } : {}),
             ...(ex.holdSecPerRep !== undefined ? { holdSecPerRep: ex.holdSecPerRep } : {}),
-            perSide: Boolean(ex.perSide),
+            perSide: Boolean(ex.perSide || ex.repUnit === 'per-side'),
             cues: ex.cues,
             targetTags: ex.targetTags,
             completedSets: 0,

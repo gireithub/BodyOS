@@ -97,6 +97,46 @@ class BodyOSAudioController {
       schedule();
     }
   }
+
+  /**
+   * 关键节点中文语音播报（安全容错：SSR/Node/受限浏览器自动静默降级）。
+   */
+  speak(text: string): void {
+    if (
+      typeof window === 'undefined' ||
+      !('speechSynthesis' in window) ||
+      typeof SpeechSynthesisUtterance === 'undefined'
+    ) {
+      return;
+    }
+    try {
+      const synth = window.speechSynthesis;
+      synth.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'zh-CN';
+      utterance.rate = 1.08;
+      utterance.volume = 1;
+      const voices = synth.getVoices();
+      const zhVoice =
+        voices.find((v) => v.lang.toLowerCase() === 'zh-cn') ??
+        voices.find((v) => v.lang.toLowerCase().startsWith('zh'));
+      if (zhVoice) {
+        utterance.voice = zhVoice;
+      }
+      synth.speak(utterance);
+    } catch {
+      // Ignore speech synthesis errors on restricted devices
+    }
+  }
+
+  cancelSpeech(): void {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore
+    }
+  }
 }
 
 export const audioController = new BodyOSAudioController();

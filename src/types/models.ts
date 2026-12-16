@@ -484,6 +484,7 @@ export interface LocalSettingRow {
 export interface LocalUiPrefs {
   theme: 'dark' | 'light';
   soundEnabled: boolean;
+  voiceCueEnabled: boolean;
   visualFlashEnabled: boolean;
   stretchBreathAudio: boolean;
 }

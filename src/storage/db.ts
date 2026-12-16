@@ -870,6 +870,7 @@ export async function resetAllLocalData(
   const savedGithub = keepGithub ? await getLocalSetting(database, 'githubConfig') : undefined;
   const savedTheme = await getLocalSetting(database, 'theme');
   const savedSound = await getLocalSetting(database, 'soundEnabled');
+  const savedVoice = await getLocalSetting(database, 'voiceCueEnabled');
   const savedFlash = await getLocalSetting(database, 'visualFlashEnabled');
   const savedBreath = await getLocalSetting(database, 'stretchBreathAudio');
 
@@ -909,6 +910,7 @@ export async function resetAllLocalData(
   if (savedGithub !== undefined) await setLocalSetting(database, 'githubConfig', savedGithub);
   if (savedTheme !== undefined) await setLocalSetting(database, 'theme', savedTheme);
   if (savedSound !== undefined) await setLocalSetting(database, 'soundEnabled', savedSound);
+  if (savedVoice !== undefined) await setLocalSetting(database, 'voiceCueEnabled', savedVoice);
   if (savedFlash !== undefined) await setLocalSetting(database, 'visualFlashEnabled', savedFlash);
   if (savedBreath !== undefined) await setLocalSetting(database, 'stretchBreathAudio', savedBreath);
   await setLocalSetting(database, 'onboardingDone', true);

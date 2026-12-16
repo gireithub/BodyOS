@@ -49,7 +49,7 @@ function resolveFlowSteps(
       completedSets: 0,
       reps: item.reps,
       durationSec: item.durationSec,
-      perSide: Boolean(ex.perSide),
+      perSide: Boolean(ex.perSide || ex.repUnit === 'per-side'),
       warmupWeightKg,
       isPrepended,
       cues: ex.cues,

@@ -2,7 +2,7 @@
 
 > 本文件由 `npm run anatomy:sync` 根据 [anatomy-specs.mjs](../scripts/anatomy-specs.mjs) 自动生成。
 
-当前进度：**69 / 91** 张独立图已入库（覆盖 **75 / 97** 个动作位，含 6 项精确动作复用）。
+当前进度：**78 / 91** 张独立图已入库（覆盖 **84 / 97** 个动作位，含 6 项精确动作复用）。
 
 ## 一、Antigravity 一键续跑指令（直接复制发送）
 
@@ -60,9 +60,9 @@ STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #0909
 | 批次 | 已入库 / 总独立图 | 说明 |
 | :--- | :---: | :--- |
 | Batch 1 · 主训力量与 L4 变式 | **28 / 28** | 28 双格 · 0 单格特写 |
-| Batch 2 · 脚踝康复、护腰核心与开车急救 | **22 / 29** | 19 双格 · 10 单格特写 |
+| Batch 2 · 脚踝康复、护腰核心与开车急救 | **29 / 29** | 19 双格 · 10 单格特写 |
 | Batch 3 · 动态热身 | **8 / 19** | 18 双格 · 1 单格特写 |
-| Batch 4 · 静态拉伸 | **11 / 15** | 0 双格 · 15 单格特写 |
+| Batch 4 · 静态拉伸 | **13 / 15** | 0 双格 · 15 单格特写 |
 
 ---
 
@@ -1078,7 +1078,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成（当前使用 `rehab-slow-calf-raise.jpg` 兜底） `rehab-slow-calf-raise-straight.jpg` · 直膝双脚慢速提踵
+### ✅ 已入库 `rehab-slow-calf-raise-straight.jpg` · 直膝双脚慢速提踵
 
 - **动作 ID**：`rehab-slow-calf-raise-straight` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/rehab-slow-calf-raise-straight.png`（或 `.jpg`）
@@ -1108,7 +1108,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成（当前使用 `rehab-slow-calf-raise.jpg` 兜底） `rehab-slow-calf-raise-bent.jpg` · 微屈膝双脚慢速提踵
+### ✅ 已入库 `rehab-slow-calf-raise-bent.jpg` · 微屈膝双脚慢速提踵
 
 - **动作 ID**：`rehab-slow-calf-raise-bent` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/rehab-slow-calf-raise-bent.png`（或 `.jpg`）
@@ -1199,7 +1199,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成（当前使用 `rehab-eccentric-step-raise.jpg` 兜底） `rehab-eccentric-straight-raise.jpg` · 台阶直膝单脚离心提踵
+### ✅ 已入库 `rehab-eccentric-straight-raise.jpg` · 台阶直膝单脚离心提踵
 
 - **动作 ID**：`rehab-eccentric-straight-raise` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-eccentric-straight-raise.png`（或 `.jpg`）
@@ -1292,7 +1292,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成（当前使用 `rehab-sls-headturn-closed.jpg` 兜底） `rehab-sls-headturn.jpg` · 睁眼转头单脚站立
+### ✅ 已入库 `rehab-sls-headturn.jpg` · 睁眼转头单脚站立
 
 - **动作 ID**：`rehab-sls-headturn` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-sls-headturn.png`（或 `.jpg`）
@@ -1322,7 +1322,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成（当前使用 `rehab-sls-headturn-closed.jpg` 兜底） `rehab-sls-eyes-closed.jpg` · 闭眼单脚站立
+### ✅ 已入库 `rehab-sls-eyes-closed.jpg` · 闭眼单脚站立
 
 - **动作 ID**：`rehab-sls-eyes-closed` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/rehab-sls-eyes-closed.png`（或 `.jpg`）
@@ -1352,7 +1352,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成（当前使用 `rehab-heel-toe-walk.jpg` 兜底） `rehab-heel-walk.jpg` · 脚跟慢走
+### ✅ 已入库 `rehab-heel-walk.jpg` · 脚跟慢走
 
 - **动作 ID**：`rehab-heel-walk` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/rehab-heel-walk.png`（或 `.jpg`）
@@ -1382,7 +1382,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成（当前使用 `rehab-heel-toe-walk.jpg` 兜底） `rehab-toe-walk.jpg` · 脚尖慢走
+### ✅ 已入库 `rehab-toe-walk.jpg` · 脚尖慢走
 
 - **动作 ID**：`rehab-toe-walk` ｜ **版式**：16:9 左右双格
 - **收件箱命名**：`assets/anatomy-inbox/rehab-toe-walk.png`（或 `.jpg`）
@@ -2623,7 +2623,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成（当前使用 `st-quad-hip-flexor.jpg` 兜底） `st-half-kneeling-hip-flexor.jpg` · 半跪髂腰肌拉伸
+### ✅ 已入库 `st-half-kneeling-hip-flexor.jpg` · 半跪髂腰肌拉伸
 
 - **动作 ID**：`st-half-kneeling-hip-flexor` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/st-half-kneeling-hip-flexor.png`（或 `.jpg`）
@@ -2653,7 +2653,7 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ⬜ 待生成（当前使用 `st-quad-hip-flexor.jpg` 兜底） `st-standing-quad.jpg` · 站姿扶墙股四头肌拉伸
+### ✅ 已入库 `st-standing-quad.jpg` · 站姿扶墙股四头肌拉伸
 
 - **动作 ID**：`st-standing-quad` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/st-standing-quad.png`（或 `.jpg`）

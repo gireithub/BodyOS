@@ -1632,13 +1632,14 @@ export const ANATOMY_SPECS = [
     enName: 'Doorway Pectoralis Major & Minor Stretch',
     layout: 'single-closeup',
     thumbFocus: 'center',
+    unilateral: true,
     camera: '3/4 front-side view',
     equipment: 'a clean minimalist vertical doorframe structure',
     pose:
-      'Athlete standing in a gentle split stance inside a minimalist doorframe with forearms and elbows bent 90 degrees braced against both vertical door jambs at shoulder height, leaning the chest gently forward through the doorway with ribs tucked and shoulders down.',
-    primaryMuscles: 'pectoralis major and pectoralis minor across the front chest',
-    secondaryMuscles: 'anterior deltoids',
-    arrow: 'a crisp electric lime green dashed gentle forward arrow at the sternum showing the chest opening',
+      'Athlete standing at the side of a minimalist doorframe in a split stance, with ONLY the right forearm and palm braced against the right vertical door jamb, elbow bent 90 degrees at shoulder height. The left arm hangs relaxed at the side and does NOT touch the doorframe. Same-side right foot forward, torso gently stepping forward and rotating slightly away from the jamb, ribs tucked and shoulders down, to open the right chest.',
+    primaryMuscles: 'working right pectoralis major and right pectoralis minor only',
+    secondaryMuscles: 'right anterior deltoid',
+    arrow: 'a crisp electric lime green dashed arrow showing the torso stepping forward and rotating away from the braced right arm',
   },
   {
     key: 'st-overhead-triceps',

@@ -2388,7 +2388,7 @@ BIOMECHANICS & COMPOSITION:
 
 ### ✅ 已入库 `st-doorway-pec.jpg` · 门框胸大肌 / 胸小肌拉伸
 
-- **动作 ID**：`st-doorway-pec` ｜ **版式**：16:9 单格特写
+- **动作 ID**：`st-doorway-pec` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
 - **收件箱命名**：`assets/anatomy-inbox/st-doorway-pec.png`（或 `.jpg`）
 
 ```text
@@ -2403,15 +2403,16 @@ STRICT ART DIRECTION (must follow exactly):
 - Secondary / stabilizer muscles softly highlighted in warm coral-orange (#fb923c) at lower intensity.
 - Clean geometric minimalist equipment lines in muted light slate gray (#71717a), and crisp electric lime green (#a3e635) dashed directional motion/tension arrows.
 - ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
+- STRICT UNILATERAL RULE: Highlight ONLY the primary working side's target muscles in electric lime green (#a3e635). Keep the non-working / support limb strictly matte dark graphite (#2c2c34) with NO lime green shading.
 
 BIOMECHANICS & COMPOSITION:
 - Camera angle: 3/4 front-side view.
 - Equipment & environment: a clean minimalist vertical doorframe structure.
-- Primary muscles (#a3e635 electric lime green): pectoralis major and pectoralis minor across the front chest.
-- Secondary / stabilizer muscles (#fb923c warm coral-orange): anterior deltoids.
+- Primary muscles (#a3e635 electric lime green): working right pectoralis major and right pectoralis minor only.
+- Secondary / stabilizer muscles (#fb923c warm coral-orange): right anterior deltoid.
 - Layout: Single centered 16:9 focal anatomical close-up composition (NO center split divider) giving maximum clarity to the held posture and muscle tension:
-  - CENTER POSE: Athlete standing in a gentle split stance inside a minimalist doorframe with forearms and elbows bent 90 degrees braced against both vertical door jambs at shoulder height, leaning the chest gently forward through the doorway with ribs tucked and shoulders down.
-- Motion / tension arrow: Add a crisp electric lime green dashed gentle forward arrow at the sternum showing the chest opening.
+  - CENTER POSE: Athlete standing at the side of a minimalist doorframe in a split stance, with ONLY the right forearm and palm braced against the right vertical door jamb, elbow bent 90 degrees at shoulder height. The left arm hangs relaxed at the side and does NOT touch the doorframe. Same-side right foot forward, torso gently stepping forward and rotating slightly away from the jamb, ribs tucked and shoulders down, to open the right chest.
+- Motion / tension arrow: Add a crisp electric lime green dashed arrow showing the torso stepping forward and rotating away from the braced right arm.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 

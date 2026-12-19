@@ -48,7 +48,7 @@ export function findNextIncompleteIndex<T>(
 export function resolveWarmupStepOutcome(
   items: readonly DraftFlowStep[],
   currentIdx: number,
-  source: CompletionSource,
+  _source: CompletionSource,
 ): WarmupStepOutcome {
   const current = items[currentIdx];
   if (!current) {
@@ -62,7 +62,7 @@ export function resolveWarmupStepOutcome(
 
   const nextIdx = findNextIncompleteIndex(items, currentIdx, (it) => it.completed);
   if (nextIdx >= 0) {
-    return { kind: 'next-step', nextIdx, autoStart: source === 'guided' };
+    return { kind: 'next-step', nextIdx, autoStart: false };
   }
   return { kind: 'enter-main' };
 }
@@ -110,7 +110,7 @@ export function resolveMainSetCompletion(
 export function resolveStretchStepOutcome(
   payload: WorkoutDraftPayload,
   currentIdx: number,
-  source: CompletionSource,
+  _source: CompletionSource,
 ): StretchStepOutcome {
   const current = payload.stretchItems[currentIdx];
   if (current) {
@@ -127,7 +127,7 @@ export function resolveStretchStepOutcome(
     (it) => it.completed,
   );
   if (nextIdx >= 0) {
-    return { kind: 'next-step', nextIdx, autoStart: source === 'guided' };
+    return { kind: 'next-step', nextIdx, autoStart: false };
   }
 
   const progress = summarizeDraftProgress(payload);
@@ -146,7 +146,7 @@ export function resolveRehabStepOutcome(
   currentIdx: number,
   nextCompletedSets: number,
   hasCriteria: boolean,
-  source: CompletionSource,
+  _source: CompletionSource,
 ): RehabStepOutcome {
   const current = steps[currentIdx];
   if (!current || nextCompletedSets < current.sets) {
@@ -159,7 +159,7 @@ export function resolveRehabStepOutcome(
     (s) => s.completedSets >= s.sets,
   );
   if (nextIdx >= 0) {
-    return { kind: 'next-step', nextIdx, autoStart: source === 'guided' };
+    return { kind: 'next-step', nextIdx, autoStart: false };
   }
 
   const allStepsDone = steps.every((s, idx) =>

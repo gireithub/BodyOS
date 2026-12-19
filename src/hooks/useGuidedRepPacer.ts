@@ -17,11 +17,12 @@ interface UseGuidedRepPacerOptions {
   playMetronomePhase: (phase: MetronomePhase) => void;
   playSwitchSide: () => void;
   playRestDone: () => void;
-  playSetComplete?: () => void;
+  playSetComplete?: (nextStepName?: string) => void;
   playLastRepsCue?: () => void;
   playRepTick?: () => void;
   autoStart?: boolean;
   onAutoStartConsumed?: () => void;
+  nextStepName?: string;
 }
 
 export interface GuidedRepPacerState {
@@ -67,6 +68,7 @@ export function useGuidedRepPacer({
   playRepTick,
   autoStart = false,
   onAutoStartConsumed,
+  nextStepName,
 }: UseGuidedRepPacerOptions): GuidedRepPacerState {
   const [status, setStatus] = useState<PacerStatus>('idle');
   const [currentRep, setCurrentRep] = useState(0);
@@ -122,6 +124,7 @@ export function useGuidedRepPacer({
     perSide,
     autoStart,
     onAutoStartConsumed,
+    nextStepName,
   });
   cbRef.current = {
     onSetComplete,
@@ -137,6 +140,7 @@ export function useGuidedRepPacer({
     perSide,
     autoStart,
     onAutoStartConsumed,
+    nextStepName,
   };
 
   const stop = useCallback(() => {
@@ -332,7 +336,7 @@ export function useGuidedRepPacer({
             return;
           }
           if (cb.playSetComplete) {
-            cb.playSetComplete();
+            cb.playSetComplete(cb.nextStepName);
           } else {
             cb.playRestDone();
           }

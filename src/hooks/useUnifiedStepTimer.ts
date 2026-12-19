@@ -29,6 +29,8 @@ export interface UnifiedStepTimerOptions {
   /** 切换至新 stepKey 后是否自动进入 3 秒预备并开始计时 */
   autoStart?: boolean;
   onAutoStartConsumed?: () => void;
+  /** 本项完成后若自动切到下一项，合并播报下一项名称 */
+  nextStepName?: string;
 }
 
 export interface UnifiedStepTimerApi {
@@ -78,6 +80,7 @@ export function useUnifiedStepTimer({
   onComplete,
   autoStart = false,
   onAutoStartConsumed,
+  nextStepName,
 }: UnifiedStepTimerOptions): UnifiedStepTimerApi {
   const [status, setStatus] = useState<StepTimerStatus>('idle');
   const [side, setSide] = useState<1 | 2>(1);
@@ -104,6 +107,7 @@ export function useUnifiedStepTimer({
     onComplete,
     autoStart,
     onAutoStartConsumed,
+    nextStepName,
   });
   optsRef.current = {
     mode,
@@ -118,6 +122,7 @@ export function useUnifiedStepTimer({
     onComplete,
     autoStart,
     onAutoStartConsumed,
+    nextStepName,
   };
 
   // 所有计时基准使用绝对时间戳（毫秒）
@@ -363,7 +368,7 @@ export function useUnifiedStepTimer({
             eng.status = 'done';
             setStatus('done');
             setBreath(null);
-            opts.audio.playSetComplete();
+            opts.audio.playSetComplete(opts.nextStepName);
             opts.onFlash?.('accent');
             opts.onComplete();
           }
@@ -395,7 +400,7 @@ export function useUnifiedStepTimer({
             } else {
               eng.status = 'done';
               setStatus('done');
-              opts.audio.playSetComplete();
+              opts.audio.playSetComplete(opts.nextStepName);
               opts.onFlash?.('accent');
               opts.onComplete();
             }

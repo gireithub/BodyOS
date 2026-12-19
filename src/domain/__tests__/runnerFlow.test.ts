@@ -128,7 +128,7 @@ describe('resolveWarmupStepOutcome', () => {
     });
   });
 
-  it('advances to next incomplete warmup step with autoStart=true for guided and false for manual', () => {
+  it('advances to next incomplete warmup step with autoStart=false for both guided and manual', () => {
     const items = [
       makeFlowStep({ id: 'wu-1', sets: 1 }),
       makeFlowStep({ id: 'wu-2', sets: 1, completed: true }),
@@ -137,7 +137,7 @@ describe('resolveWarmupStepOutcome', () => {
     expect(resolveWarmupStepOutcome(items, 0, 'guided')).toEqual({
       kind: 'next-step',
       nextIdx: 2,
-      autoStart: true,
+      autoStart: false,
     });
     expect(resolveWarmupStepOutcome(items, 0, 'manual')).toEqual({
       kind: 'next-step',
@@ -216,12 +216,12 @@ describe('resolveMainSetCompletion', () => {
 });
 
 describe('resolveStretchStepOutcome', () => {
-  it('advances to next incomplete stretch with autoStart=true for guided and false for manual', () => {
+  it('advances to next incomplete stretch with autoStart=false for both guided and manual', () => {
     const payload = makeWorkoutPayload();
     expect(resolveStretchStepOutcome(payload, 0, 'guided')).toEqual({
       kind: 'next-step',
       nextIdx: 1,
-      autoStart: true,
+      autoStart: false,
     });
     expect(resolveStretchStepOutcome(payload, 0, 'manual')).toEqual({
       kind: 'next-step',
@@ -295,7 +295,7 @@ describe('resolveRehabStepOutcome', () => {
     expect(resolveRehabStepOutcome(steps, 0, 2, false, 'manual')).toEqual({ kind: 'stay' });
   });
 
-  it('advances to next incomplete step when final set completes (autoStart only for guided)', () => {
+  it('advances to next incomplete step when final set completes with autoStart=false for both guided and manual', () => {
     const steps = [
       makeRehabStep({ itemId: 'r-1', sets: 2, completedSets: 1 }),
       makeRehabStep({ itemId: 'r-2', sets: 2, completedSets: 2 }),
@@ -304,7 +304,7 @@ describe('resolveRehabStepOutcome', () => {
     expect(resolveRehabStepOutcome(steps, 0, 2, false, 'guided')).toEqual({
       kind: 'next-step',
       nextIdx: 2,
-      autoStart: true,
+      autoStart: false,
     });
     expect(resolveRehabStepOutcome(steps, 0, 2, false, 'manual')).toEqual({
       kind: 'next-step',

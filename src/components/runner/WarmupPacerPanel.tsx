@@ -65,11 +65,13 @@ export function WarmupPacerPanel({
   const isTimed = Boolean(current?.durationSec && !current?.reps);
 
   const [timerVisualPhase, setTimerVisualPhase] = useState<'idle' | 'start' | 'peak'>('idle');
-  const [autoStartForKey, setAutoStartForKey] = useState<string | null>(null);
   const activePillRef = useRef<HTMLButtonElement | null>(null);
 
   const currentCompletedSets = current ? getFlowStepCompletedSets(current) : 0;
   const currentStepKey = current ? `${current.id}-${safeIdx}-${currentCompletedSets}` : 'none';
+  const guidedNextOutcome = resolveWarmupStepOutcome(items, safeIdx, 'guided');
+  const guidedNextStepName =
+    guidedNextOutcome.kind === 'next-step' ? items[guidedNextOutcome.nextIdx]?.name : undefined;
 
   const handleStepComplete = useCallback(
     (source: CompletionSource) => {
@@ -82,7 +84,6 @@ export function WarmupPacerPanel({
           onToggleStep(safeIdx, true);
         }
         onFlash('accent');
-        setAutoStartForKey(null);
         return;
       }
 
@@ -90,16 +91,10 @@ export function WarmupPacerPanel({
       onFlash('accent');
 
       if (outcome.kind === 'next-step') {
-        const nextItem = items[outcome.nextIdx];
-        const nextKey = nextItem
-          ? `${nextItem.id}-${outcome.nextIdx}-${getFlowStepCompletedSets(nextItem)}`
-          : null;
-        setAutoStartForKey(outcome.autoStart ? nextKey : null);
         onSelectIdx(outcome.nextIdx);
         return;
       }
 
-      setAutoStartForKey(null);
       onFinishWarmup();
     },
     [current, items, onCompleteSet, onFinishWarmup, onFlash, onSelectIdx, onToggleStep, safeIdx],
@@ -126,8 +121,7 @@ export function WarmupPacerPanel({
     playSetComplete: audio.playSetComplete,
     playLastRepsCue: audio.playLastRepsCue,
     playRepTick: audio.playRepTick,
-    autoStart: !isTimed && autoStartForKey === currentStepKey,
-    onAutoStartConsumed: () => setAutoStartForKey(null),
+    nextStepName: guidedNextStepName,
   });
 
   const activePhase = isTimed ? timerVisualPhase : pacer.visualPhase;
@@ -143,7 +137,6 @@ export function WarmupPacerPanel({
           <button
             type="button"
             onClick={() => {
-              setAutoStartForKey(null);
               pacer.stop();
               onSkipAnklePre();
             }}
@@ -164,7 +157,6 @@ export function WarmupPacerPanel({
               ref={isActive ? activePillRef : null}
               type="button"
               onClick={() => {
-                setAutoStartForKey(null);
                 onSelectIdx(idx);
               }}
               className={`tap-scale inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
@@ -250,8 +242,7 @@ export function WarmupPacerPanel({
               onFlash={onFlash}
               onVisualPhaseChange={setTimerVisualPhase}
               onComplete={() => handleStepComplete('guided')}
-              autoStart={isTimed && autoStartForKey === currentStepKey}
-              onAutoStartConsumed={() => setAutoStartForKey(null)}
+              nextStepName={guidedNextStepName}
             />
           ) : (
             <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-3.5">
@@ -357,7 +348,6 @@ export function WarmupPacerPanel({
                     audio.playCheck();
                     if (current.completed) {
                       onToggleStep(safeIdx, false);
-                      setAutoStartForKey(null);
                     } else {
                       pacer.stop();
                       handleStepComplete('manual');
@@ -389,7 +379,6 @@ export function WarmupPacerPanel({
           <button
             type="button"
             onClick={() => {
-              setAutoStartForKey(null);
               pacer.stop();
               onFinishWarmup();
             }}
@@ -407,7 +396,6 @@ export function WarmupPacerPanel({
                 <button
                   type="button"
                   onClick={() => {
-                    setAutoStartForKey(null);
                     onSelectIdx(idx);
                   }}
                   className="flex min-w-0 flex-1 items-center gap-2.5 text-left"

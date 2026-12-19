@@ -102,7 +102,6 @@ export function SessionRunner() {
     () => state?.syncedPrefs.metronomeDefault ?? false,
   );
   const [stretchVisualPhase, setStretchVisualPhase] = useState<'idle' | 'start' | 'peak'>('idle');
-  const [stretchAutoStartKey, setStretchAutoStartKey] = useState<string | null>(null);
   const [finishModalOpen, setFinishModalOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [noteInput, setNoteInput] = useState('');
@@ -118,10 +117,6 @@ export function SessionRunner() {
     displayNameOverride?: string;
     cuesOverride?: [string, string, string];
   } | null>(null);
-
-  useEffect(() => {
-    setStretchAutoStartKey(null);
-  }, [payload?.phase]);
 
   useEffect(() => {
     if (payload?.phase === 'stretch') {
@@ -335,6 +330,13 @@ export function SessionRunner() {
   const currentStretchStepKey = currentStretch
     ? `${currentStretch.id}-${payload.activeStretchIdx}-${currentStretchCompletedSets}`
     : 'none';
+  const stretchNextOutcome = currentStretch
+    ? resolveStretchStepOutcome(payload, payload.activeStretchIdx, 'guided')
+    : null;
+  const stretchNextStepName =
+    stretchNextOutcome?.kind === 'next-step'
+      ? payload.stretchItems[stretchNextOutcome.nextIdx]?.name
+      : undefined;
 
   const completeStretchStep = async (idx: number, source: CompletionSource) => {
     if (autoFinishingRef.current) return;
@@ -345,9 +347,6 @@ export function SessionRunner() {
     const outcome = resolveStretchStepOutcome(latestPayload, idx, source);
 
     if (outcome.kind === 'increment-set') {
-      const curr = latestPayload.stretchItems[idx];
-      const nextKey = curr ? `${curr.id}-${idx}-${outcome.nextCompletedSets}` : null;
-      setStretchAutoStartKey(source === 'guided' ? nextKey : null);
       void updateWorkoutDraft((p) => ({
         ...p,
         stretchItems: p.stretchItems.map((it, i) =>
@@ -360,11 +359,6 @@ export function SessionRunner() {
     }
 
     if (outcome.kind === 'next-step') {
-      const nextItem = latestPayload.stretchItems[outcome.nextIdx];
-      const nextKey = nextItem
-        ? `${nextItem.id}-${outcome.nextIdx}-${getFlowStepCompletedSets(nextItem)}`
-        : null;
-      setStretchAutoStartKey(outcome.autoStart ? nextKey : null);
       void updateWorkoutDraft((p) => ({
         ...p,
         stretchItems: p.stretchItems.map((it, i) =>
@@ -376,7 +370,6 @@ export function SessionRunner() {
     }
 
     if (outcome.kind === 'open-finish-modal') {
-      setStretchAutoStartKey(null);
       void updateWorkoutDraft((p) => ({
         ...p,
         stretchItems: p.stretchItems.map((it, i) =>
@@ -391,7 +384,6 @@ export function SessionRunner() {
     }
 
     autoFinishingRef.current = true;
-    setStretchAutoStartKey(null);
     try {
       await updateWorkoutDraft((p) => ({
         ...p,
@@ -636,7 +628,6 @@ export function SessionRunner() {
                     ref={isActive ? activeStretchPillRef : null}
                     type="button"
                     onClick={() => {
-                      setStretchAutoStartKey(null);
                       void updateWorkoutDraft((p) => ({ ...p, activeStretchIdx: idx }));
                     }}
                     className={`tap-scale inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${
@@ -714,8 +705,7 @@ export function SessionRunner() {
                     onFlash={triggerFlash}
                     onVisualPhaseChange={setStretchVisualPhase}
                     onComplete={() => void completeStretchStep(payload.activeStretchIdx, 'guided')}
-                    autoStart={stretchAutoStartKey === currentStretchStepKey}
-                    onAutoStartConsumed={() => setStretchAutoStartKey(null)}
+                    nextStepName={stretchNextStepName}
                   />
                 ) : (
                   <GuidedTimerCard
@@ -729,8 +719,7 @@ export function SessionRunner() {
                     onFlash={triggerFlash}
                     onVisualPhaseChange={setStretchVisualPhase}
                     onComplete={() => void completeStretchStep(payload.activeStretchIdx, 'guided')}
-                    autoStart={stretchAutoStartKey === currentStretchStepKey}
-                    onAutoStartConsumed={() => setStretchAutoStartKey(null)}
+                    nextStepName={stretchNextStepName}
                   />
                 )}
 
@@ -741,7 +730,6 @@ export function SessionRunner() {
                     audio.playCheck();
                     const idx = payload.activeStretchIdx;
                     if (currentStretch.completed) {
-                      setStretchAutoStartKey(null);
                       void updateWorkoutDraft((p) => ({
                         ...p,
                         stretchItems: p.stretchItems.map((it, i) =>

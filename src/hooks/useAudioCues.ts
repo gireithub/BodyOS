@@ -8,7 +8,7 @@ export interface AudioCuesApi {
   cancelSpeech: () => void;
   playCheck: () => void;
   playRestDone: () => void;
-  playSetComplete: () => void;
+  playSetComplete: (nextStepName?: string) => void;
   playTargetReached: () => void;
   playLastRepsCue: () => void;
   playSwitchSide: () => void;
@@ -53,12 +53,12 @@ export function useAudioCues(enabled: boolean, voiceEnabled = true): AudioCuesAp
           audioController.beep(880, 0.16, 0.24, 0, 'triangle');
           audioController.beep(1174.66, 0.26, 0.26, 0.18, 'triangle');
         }),
-      playSetComplete: () =>
+      playSetComplete: (nextStepName?: string) =>
         run(() => {
           audioController.beep(880, 0.14, 0.22, 0, 'triangle');
           audioController.beep(1174.66, 0.16, 0.24, 0.14, 'triangle');
           audioController.beep(1318.51, 0.28, 0.26, 0.28, 'triangle');
-          speak('本组完成');
+          speak(nextStepName ? `本组完成，下一项：${nextStepName}` : '本组完成');
         }),
       playTargetReached: () =>
         run(() => {

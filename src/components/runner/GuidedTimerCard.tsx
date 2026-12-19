@@ -28,6 +28,7 @@ export interface GuidedTimerCardProps {
   onComplete: () => void;
   autoStart?: boolean;
   onAutoStartConsumed?: () => void;
+  nextStepName?: string;
 }
 
 /**
@@ -49,6 +50,7 @@ export function GuidedTimerCard({
   onComplete,
   autoStart = false,
   onAutoStartConsumed,
+  nextStepName,
 }: GuidedTimerCardProps) {
   const stretchBreathAudio = useAppStore((s) => s.stretchBreathAudio);
   const setStretchBreathAudio = useAppStore((s) => s.setStretchBreathAudio);
@@ -67,6 +69,7 @@ export function GuidedTimerCard({
     onComplete,
     autoStart,
     onAutoStartConsumed,
+    nextStepName,
   });
 
   useEffect(() => {

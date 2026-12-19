@@ -18,6 +18,7 @@ export interface GuidedRepPacerCardProps {
   onComplete: () => void;
   autoStart?: boolean;
   onAutoStartConsumed?: () => void;
+  nextStepName?: string;
 }
 
 const SPEED_OPTIONS: Array<{ value: PacerSpeed; label: string }> = [
@@ -43,6 +44,7 @@ export function GuidedRepPacerCard({
   onComplete,
   autoStart = false,
   onAutoStartConsumed,
+  nextStepName,
 }: GuidedRepPacerCardProps) {
   const pacer = useGuidedRepPacer({
     stepKey,
@@ -62,6 +64,7 @@ export function GuidedRepPacerCard({
     playRepTick: audio.playRepTick,
     autoStart,
     onAutoStartConsumed,
+    nextStepName,
   });
 
   useEffect(() => {

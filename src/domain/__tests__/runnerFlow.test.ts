@@ -230,19 +230,41 @@ describe('resolveStretchStepOutcome', () => {
     });
   });
 
-  it('auto-finishes workout on last stretch for regular session with >=50% main sets done', () => {
-    const payload = makeWorkoutPayload({
-      mainExercises: [makeMainEx('ex-1', [true, true, false, false])], // exactly 50%
+  it('increments set for multi-set stretch and auto-finishes only when 100% main sets and stretches are done', () => {
+    const multiSetPayload = makeWorkoutPayload({
+      mainExercises: [makeMainEx('ex-1', [true, true])],
+      stretchItems: [makeFlowStep({ id: 'st-1', sets: 2, completedSets: 0, completed: false })],
+    });
+    expect(resolveStretchStepOutcome(multiSetPayload, 0, 'guided')).toEqual({
+      kind: 'increment-set',
+      nextCompletedSets: 1,
+    });
+
+    // 100% main sets + all earlier stretches completed -> auto-finish
+    const fullPayload = makeWorkoutPayload({
+      mainExercises: [makeMainEx('ex-1', [true, true, true, true])],
       stretchItems: [
-        makeFlowStep({ id: 'st-1', completed: false }), // skipped earlier
+        makeFlowStep({ id: 'st-1', completed: true }),
         makeFlowStep({ id: 'st-2', completed: false }),
       ],
     });
-    expect(resolveStretchStepOutcome(payload, 1, 'guided')).toEqual({
+    expect(resolveStretchStepOutcome(fullPayload, 1, 'guided')).toEqual({
       kind: 'auto-finish-workout',
     });
-    expect(resolveStretchStepOutcome(payload, 1, 'manual')).toEqual({
+    expect(resolveStretchStepOutcome(fullPayload, 1, 'manual')).toEqual({
       kind: 'auto-finish-workout',
+    });
+
+    // Partial main sets (50%) -> open finish modal instead of silently auto-finishing
+    const partialPayload = makeWorkoutPayload({
+      mainExercises: [makeMainEx('ex-1', [true, true, false, false])],
+      stretchItems: [
+        makeFlowStep({ id: 'st-1', completed: true }),
+        makeFlowStep({ id: 'st-2', completed: false }),
+      ],
+    });
+    expect(resolveStretchStepOutcome(partialPayload, 1, 'guided')).toEqual({
+      kind: 'open-finish-modal',
     });
   });
 
@@ -291,13 +313,21 @@ describe('resolveRehabStepOutcome', () => {
     });
   });
 
-  it('auto-finishes rehab when last step completes without upgrade criteria', () => {
-    const steps = [
-      makeRehabStep({ itemId: 'r-1', sets: 2, completedSets: 0 }), // skipped earlier
+  it('auto-finishes rehab when all steps complete without upgrade criteria, and opens modal if earlier steps were skipped', () => {
+    const allDoneSteps = [
+      makeRehabStep({ itemId: 'r-1', sets: 2, completedSets: 2 }),
       makeRehabStep({ itemId: 'r-2', sets: 2, completedSets: 1 }),
     ];
-    expect(resolveRehabStepOutcome(steps, 1, 2, false, 'guided')).toEqual({
+    expect(resolveRehabStepOutcome(allDoneSteps, 1, 2, false, 'guided')).toEqual({
       kind: 'auto-finish-rehab',
+    });
+
+    const skippedSteps = [
+      makeRehabStep({ itemId: 'r-1', sets: 2, completedSets: 0 }),
+      makeRehabStep({ itemId: 'r-2', sets: 2, completedSets: 1 }),
+    ];
+    expect(resolveRehabStepOutcome(skippedSteps, 1, 2, false, 'guided')).toEqual({
+      kind: 'open-finish-modal',
     });
   });
 

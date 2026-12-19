@@ -89,9 +89,17 @@ class BodyOSAudioController {
 
     const state = ctx.state as AudioContextState | 'interrupted';
     if (state === 'suspended' || state === 'interrupted') {
+      const requestedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
       void ctx
         .resume()
-        .then(schedule)
+        .then(() => {
+          const nowTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          // 超过 250ms 才恢复的旧提示音直接丢弃，防止挂起期间积压的 beep 在下次点击瞬间爆音
+          if (nowTs - requestedAt > 250) return;
+          if (ctx.state === 'running') {
+            schedule();
+          }
+        })
         .catch(() => {});
     } else {
       schedule();

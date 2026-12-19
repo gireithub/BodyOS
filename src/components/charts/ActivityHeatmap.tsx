@@ -16,7 +16,8 @@ const LEVEL_FILL: Record<HeatmapCell['level'], string> = {
 const DAY_LABELS = ['一', '', '三', '', '五', '', '日'];
 
 export function ActivityHeatmap({ cells, weeks }: ActivityHeatmapProps) {
-  const [selected, setSelected] = useState<HeatmapCell | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const selected = selectedDate ? cells.find((c) => c.date === selectedDate) ?? null : null;
 
   const cellSize = 14;
   const gap = 3;
@@ -74,7 +75,7 @@ export function ActivityHeatmap({ cells, weeks }: ActivityHeatmapProps) {
                 stroke={isSel ? 'var(--text-primary)' : 'none'}
                 strokeWidth={isSel ? 1.5 : 0}
                 className="cursor-pointer"
-                onClick={() => setSelected(cell)}
+                onClick={() => setSelectedDate(cell.date)}
               />
             );
           })}
@@ -89,6 +90,7 @@ export function ActivityHeatmap({ cells, weeks }: ActivityHeatmapProps) {
             selected.hasWorkout ? '力量主训' : null,
             selected.hasAnkle ? '脚踝康复' : null,
             selected.hasCore ? '核心护腰' : null,
+            selected.hasCustomRehab ? '其他康复' : null,
             selected.hasCheckIn ? '微日志' : null,
           ]
             .filter(Boolean)

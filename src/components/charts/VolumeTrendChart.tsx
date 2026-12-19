@@ -6,7 +6,7 @@ import type { ExerciseDef, StateFile, WorkoutLog } from '../../types/models';
 interface VolumeTrendChartProps {
   workouts: WorkoutLog[];
   state: StateFile;
-  customExercises?: Record<string, ExerciseDef>;
+  customExercises?: Record<string, ExerciseDef & { deletedAt?: string }>;
 }
 
 export function VolumeTrendChart({
@@ -18,7 +18,10 @@ export function VolumeTrendChart({
 
   const recent = [...workouts]
     .filter((w) => !w.deletedAt)
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+    .sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return a.endedAt < b.endedAt ? -1 : a.endedAt > b.endedAt ? 1 : 0;
+    })
     .slice(-12);
 
   const series = recent.map((w) => ({
@@ -47,7 +50,9 @@ export function VolumeTrendChart({
 
   const tierEntries = Object.entries(state.exerciseResistance)
     .map(([id, res]) => {
-      const ex = EXERCISE_MAP[id] ?? customExercises[id];
+      if (res.deletedAt) return null;
+      const customEx = customExercises[id];
+      const ex = EXERCISE_MAP[id] ?? (customEx && !customEx.deletedAt ? customEx : undefined);
       return ex ? { id, name: ex.name, res } : null;
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);

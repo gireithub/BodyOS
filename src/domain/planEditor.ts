@@ -1,5 +1,6 @@
 import { EXERCISES } from '../catalog/exercises';
 import { makeSeedUnit } from '../sync/clock';
+import { isValidTempo } from './compose';
 import type {
   CycleConfig,
   ExerciseDef,
@@ -112,7 +113,9 @@ function cleanRehabCriterion(c: RehabCriterion): RehabCriterion {
 }
 
 function cleanRehabStage(stage: RehabStage, index: number): RehabStage {
-  const items = stage.items.map(cleanRehabItem);
+  const items = stage.items
+    .map(cleanRehabItem)
+    .filter((i) => i.id.length > 0 && i.exerciseId.length > 0);
   const validIds = new Set(items.map((i) => i.id));
   const protectiveItems = stage.protectiveItems
     ?.map((id) => id.trim())
@@ -121,16 +124,27 @@ function cleanRehabStage(stage: RehabStage, index: number): RehabStage {
     .map(cleanRehabCriterion)
     .filter((c) => c.id.length > 0 && c.label.length > 0);
   const upgradeRule = stage.upgradeRule
-    ? {
-        windowDays: Math.max(1, Math.trunc(stage.upgradeRule.windowDays)),
-        requiredPassDays: Math.max(1, Math.trunc(stage.upgradeRule.requiredPassDays)),
-        minCheckInDays: Math.max(0, Math.trunc(stage.upgradeRule.minCheckInDays)),
-        maxPainNextDay: Math.min(10, Math.max(0, stage.upgradeRule.maxPainNextDay)),
-      }
+    ? (() => {
+        const rawW = stage.upgradeRule.windowDays;
+        const windowDays = Number.isFinite(rawW) ? Math.max(1, Math.trunc(rawW)) : 7;
+        const rawPass = stage.upgradeRule.requiredPassDays;
+        const requiredPassDays = Number.isFinite(rawPass)
+          ? Math.min(windowDays, Math.max(1, Math.trunc(rawPass)))
+          : Math.min(windowDays, 5);
+        const rawCheck = stage.upgradeRule.minCheckInDays;
+        const minCheckInDays = Number.isFinite(rawCheck)
+          ? Math.min(windowDays, Math.max(0, Math.trunc(rawCheck)))
+          : Math.min(windowDays, 3);
+        const rawPain = stage.upgradeRule.maxPainNextDay;
+        const maxPainNextDay = Number.isFinite(rawPain)
+          ? Math.min(10, Math.max(0, rawPain))
+          : 2;
+        return { windowDays, requiredPassDays, minCheckInDays, maxPainNextDay };
+      })()
     : undefined;
 
   return {
-    stage: Number.isInteger(stage.stage) && stage.stage > 0 ? stage.stage : index + 1,
+    stage: index + 1,
     title: stage.title.trim(),
     summary: stage.summary.trim(),
     items,
@@ -258,9 +272,13 @@ export function applyCycleAndTierRulesEdit(
   if (!Number.isFinite(weeks) || weeks < 1) {
     throw new Error('周期总周数必须为正整数');
   }
-  const days = nextCycle.days.map((d) => d.trim()).filter(Boolean);
+  const rawDays = nextCycle.days.map((d) => d.trim()).filter(Boolean);
+  const days = Array.from(new Set(rawDays)).filter((d) => {
+    const sess = plans.sessions[d];
+    return Boolean(sess && !sess.deletedAt);
+  });
   if (days.length === 0) {
-    throw new Error('周期至少保留 1 个训练日');
+    throw new Error('周期至少保留 1 个有效训练日');
   }
   const daySet = new Set(days);
 
@@ -345,10 +363,10 @@ export function applyCycleAndTierRulesEdit(
     tierRules: {
       ...plans.tierRules,
       tempo: {
-        1: nextTierRules.tempo[1]?.trim() || '2-0-1',
-        2: nextTierRules.tempo[2]?.trim() || '3-0-1',
-        3: nextTierRules.tempo[3]?.trim() || '3-1-1',
-        4: nextTierRules.tempo[4]?.trim() || '2-0-1',
+        1: isValidTempo(nextTierRules.tempo[1]) ? nextTierRules.tempo[1].trim() : '2-0-1',
+        2: isValidTempo(nextTierRules.tempo[2]) ? nextTierRules.tempo[2].trim() : '3-1-1',
+        3: isValidTempo(nextTierRules.tempo[3]) ? nextTierRules.tempo[3].trim() : '4-2-1',
+        4: isValidTempo(nextTierRules.tempo[4]) ? nextTierRules.tempo[4].trim() : '2-0-1',
       },
       restCapSec,
       passRate,
@@ -365,11 +383,12 @@ export function addTrainingDayToPlans(
     throw new Error('请输入训练日名称');
   }
 
+  const usedDaySet = new Set([...plans.cycle.days, ...Object.keys(plans.sessions)]);
   const activeDaySet = new Set(plans.cycle.days);
   let dayId = opts.dayId?.trim() ?? '';
   if (!dayId) {
     let idx = plans.cycle.days.length + 1;
-    while (activeDaySet.has(`D${idx}`)) {
+    while (usedDaySet.has(`D${idx}`)) {
       idx += 1;
     }
     dayId = `D${idx}`;
@@ -489,14 +508,26 @@ export function upsertFlowInPlans(
   flow: Omit<FlowTemplate, keyof Unit>,
 ): PlansFile {
   const id = flow.id.trim();
+  const name = trimOptional(flow.name);
   const existing = plans.flows[id];
-  const prependFlowIds = flow.prependFlowIds
-    ?.map((fid) => fid.trim())
-    .filter((fid) => fid.length > 0 && fid !== id);
-  const prependSkippable = trimOptional(flow.prependSkippableIfRehabDoneId);
+  const prependFlowIds =
+    flow.kind === 'warmup' && flow.prependFlowIds
+      ? Array.from(
+          new Set(
+            flow.prependFlowIds
+              .map((fid) => fid.trim())
+              .filter((fid) => fid.length > 0 && fid !== id),
+          ),
+        )
+      : undefined;
+  const prependSkippable =
+    flow.kind === 'warmup' && prependFlowIds && prependFlowIds.length > 0
+      ? trimOptional(flow.prependSkippableIfRehabDoneId)
+      : undefined;
 
   const basePayload: Omit<FlowTemplate, keyof Unit> = {
     id,
+    ...(name ? { name } : {}),
     kind: flow.kind,
     items: flow.items.map(cleanFlowItem),
     ...(prependFlowIds && prependFlowIds.length > 0 ? { prependFlowIds } : {}),

@@ -10,7 +10,7 @@ import {
   SkipForward,
 } from 'lucide-react';
 import { EXERCISE_MAP } from '../../catalog/exercises';
-import { getWarmupCadence } from '../../domain/flowGuidance';
+import { getFlowStepCompletedSets, getWarmupCadence } from '../../domain/flowGuidance';
 import { resolveWarmupStepOutcome, type CompletionSource } from '../../domain/runnerFlow';
 import { resolveExerciseMedia } from '../../domain/videoLinks';
 import { useGuidedRepPacer, type PacerSpeed } from '../../hooks/useGuidedRepPacer';
@@ -68,7 +68,8 @@ export function WarmupPacerPanel({
   const [autoStartForKey, setAutoStartForKey] = useState<string | null>(null);
   const activePillRef = useRef<HTMLButtonElement | null>(null);
 
-  const currentStepKey = current ? `${current.id}-${safeIdx}` : 'none';
+  const currentCompletedSets = current ? getFlowStepCompletedSets(current) : 0;
+  const currentStepKey = current ? `${current.id}-${safeIdx}-${currentCompletedSets}` : 'none';
 
   const handleStepComplete = useCallback(
     (source: CompletionSource) => {
@@ -90,7 +91,9 @@ export function WarmupPacerPanel({
 
       if (outcome.kind === 'next-step') {
         const nextItem = items[outcome.nextIdx];
-        const nextKey = nextItem ? `${nextItem.id}-${outcome.nextIdx}` : null;
+        const nextKey = nextItem
+          ? `${nextItem.id}-${outcome.nextIdx}-${getFlowStepCompletedSets(nextItem)}`
+          : null;
         setAutoStartForKey(outcome.autoStart ? nextKey : null);
         onSelectIdx(outcome.nextIdx);
         return;

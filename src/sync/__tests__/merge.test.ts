@@ -238,4 +238,20 @@ describe('sync/merge (CRDT properties & seed-epoch guard)', () => {
       '纯文字攻略：核心绷紧，不挺腰',
     );
   });
+
+  it('diffAndStampPlans preserves explicit deletedAt tombstones instead of resurrecting deleted units', () => {
+    const base = createDefaultPlans();
+    const next = structuredClone(base);
+    next.flows['warmup-d5'] = {
+      ...next.flows['warmup-d5'],
+      deletedAt: '2026-12-10T10:00:00.000Z',
+    };
+    const { plans: stamped } = diffAndStampPlans(
+      base,
+      next,
+      '2026-12-10T12:00:00.000Z',
+      'dev-mac',
+    );
+    expect(stamped.flows['warmup-d5'].deletedAt).toBe('2026-12-10T10:00:00.000Z');
+  });
 });

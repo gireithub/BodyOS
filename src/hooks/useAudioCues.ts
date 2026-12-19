@@ -1,10 +1,11 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { audioController, type MetronomePhase } from '../core/audioController';
 
 export type { MetronomePhase };
 
 export interface AudioCuesApi {
   unlock: () => void;
+  cancelSpeech: () => void;
   playCheck: () => void;
   playRestDone: () => void;
   playSetComplete: () => void;
@@ -12,7 +13,7 @@ export interface AudioCuesApi {
   playLastRepsCue: () => void;
   playSwitchSide: () => void;
   playPrepBeat: (count: number) => void;
-  playMetronomePhase: (phase: MetronomePhase) => void;
+  playMetronomePhase: (phase: MetronomePhase, offsetSec?: number) => void;
   playBreathCue: (phase: 'inhale' | 'exhale') => void;
   playRepTick: () => void;
 }
@@ -26,6 +27,12 @@ export function useAudioCues(enabled: boolean, voiceEnabled = true): AudioCuesAp
   enabledRef.current = enabled;
   voiceEnabledRef.current = voiceEnabled;
 
+  useEffect(() => {
+    if (!enabled || !voiceEnabled) {
+      audioController.cancelSpeech();
+    }
+  }, [enabled, voiceEnabled]);
+
   return useMemo<AudioCuesApi>(() => {
     const run = (fn: () => void) => {
       if (!enabledRef.current) return;
@@ -37,7 +44,9 @@ export function useAudioCues(enabled: boolean, voiceEnabled = true): AudioCuesAp
     };
 
     return {
-      unlock: () => run(() => audioController.unlock()),
+      // 无条件解锁 AudioContext，确保静音起步后解除静音也能立即发声
+      unlock: () => audioController.unlock(),
+      cancelSpeech: () => audioController.cancelSpeech(),
       playCheck: () => run(() => audioController.beep(880, 0.09, 0.16)),
       playRestDone: () =>
         run(() => {
@@ -72,14 +81,14 @@ export function useAudioCues(enabled: boolean, voiceEnabled = true): AudioCuesAp
         run(() => {
           audioController.beep(count === 1 ? 784 : 523.25, 0.11, 0.18);
         }),
-      playMetronomePhase: (phase: MetronomePhase) =>
+      playMetronomePhase: (phase: MetronomePhase, offsetSec = 0) =>
         run(() => {
           if (phase === 'eccentric') {
-            audioController.beep(392, 0.12, 0.18, 0, 'sine');
+            audioController.beep(392, 0.12, 0.18, offsetSec, 'sine');
           } else if (phase === 'pause') {
-            audioController.beep(523.25, 0.08, 0.14, 0, 'triangle');
+            audioController.beep(523.25, 0.08, 0.14, offsetSec, 'triangle');
           } else {
-            audioController.beep(784, 0.13, 0.22, 0, 'triangle');
+            audioController.beep(784, 0.13, 0.22, offsetSec, 'triangle');
           }
         }),
       playBreathCue: (phase: 'inhale' | 'exhale') =>

@@ -52,9 +52,13 @@ export function isRemoteVersionNewer(
   return remote.version !== current.version;
 }
 
-export async function fetchRemoteVersionManifest(
+export type RemoteVersionResult =
+  | { ok: true; manifest: AppVersionManifest }
+  | { ok: false; error: string };
+
+export async function fetchRemoteVersionManifestResult(
   fetchImpl: typeof fetch = fetch,
-): Promise<AppVersionManifest | null> {
+): Promise<RemoteVersionResult> {
   try {
     const baseHref =
       typeof window !== 'undefined' && window.location?.href
@@ -66,10 +70,26 @@ export async function fetchRemoteVersionManifest(
       cache: 'no-store',
       headers: { Accept: 'application/json' },
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      return { ok: false, error: `版本清单获取失败（HTTP ${res.status}）` };
+    }
     const data: unknown = await res.json();
-    return parseVersionManifest(data);
-  } catch {
-    return null;
+    const manifest = parseVersionManifest(data);
+    if (!manifest) {
+      return { ok: false, error: '版本清单格式无效' };
+    }
+    return { ok: true, manifest };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : '网络异常，无法检查更新',
+    };
   }
+}
+
+export async function fetchRemoteVersionManifest(
+  fetchImpl: typeof fetch = fetch,
+): Promise<AppVersionManifest | null> {
+  const res = await fetchRemoteVersionManifestResult(fetchImpl);
+  return res.ok ? res.manifest : null;
 }

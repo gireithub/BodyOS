@@ -300,4 +300,57 @@ describe('sync/githubSync & backup', () => {
 
     await testDb.delete();
   });
+
+  it('does not persist directory ETag when a file pull fails and records lastError for self-healing', async () => {
+    const testDb = new BodyOSDB(`BodyOS_etag_fail_${Math.random().toString(36).slice(2)}`);
+    await ensureSeeded(testDb);
+
+    let failStatePull = true;
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes('/contents?ref=')) {
+        return new Response(
+          JSON.stringify([{ name: 'state.json', path: 'state.json', sha: 'sha-s1', type: 'file' }]),
+          { status: 200, headers: { 'Content-Type': 'application/json', etag: '"etag-root-1"' } },
+        );
+      }
+      if (url.includes('/contents/logs?ref=')) {
+        return jsonRes(404, {});
+      }
+      if (url.includes('/contents/state.json')) {
+        if (failStatePull) {
+          return jsonRes(500, { message: 'boom' });
+        }
+        const remoteState = createDefaultState();
+        remoteState.profile = {
+          bodyWeightKg: 72,
+          updatedAt: '2026-12-18T10:00:00.000Z',
+          updatedBy: 'dev-remote',
+        };
+        return jsonRes(200, {
+          path: 'state.json',
+          sha: 'sha-s1',
+          content: utf8ToBase64(canonicalizeJson(remoteState)),
+          encoding: 'base64',
+        });
+      }
+      return jsonRes(200, { content: { sha: 'sha-ok' } });
+    };
+
+    const engine = new GitHubSyncEngine(testDb, mockFetch);
+    const res1 = await engine.syncNow(CONFIG);
+    expect(res1.ok).toBe(false);
+    // Root ETag must NOT have been persisted since state.json pull failed
+    expect(await testDb.syncDirs.get('')).toBeUndefined();
+    expect((await testDb.syncFiles.get('state.json'))?.lastError).toBeTruthy();
+
+    // Next sync after recovery pulls cleanly and persists ETag
+    failStatePull = false;
+    const res2 = await engine.syncNow(CONFIG);
+    expect(res2.ok).toBe(true);
+    expect(res2.pulledPaths).toContain('state.json');
+    expect((await testDb.syncDirs.get(''))?.etag).toBe('"etag-root-1"');
+
+    await testDb.delete();
+  });
 });

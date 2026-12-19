@@ -63,6 +63,7 @@ export function CycleRulesAccordion({ plans, onSaved, onSelectDay }: CycleRulesA
   });
   const [passRatePct, setPassRatePct] = useState(Math.round(plans.tierRules.passRate * 100));
   const [dirty, setDirty] = useState(false);
+  const [remoteUpdatedWhileDirty, setRemoteUpdatedWhileDirty] = useState(false);
 
   // 新增训练日表单
   const [addingDay, setAddingDay] = useState(false);
@@ -70,7 +71,7 @@ export function CycleRulesAccordion({ plans, onSaved, onSelectDay }: CycleRulesA
   const [newDayFocus, setNewDayFocus] = useState<'upper' | 'lower'>('upper');
   const [confirmDeleteDay, setConfirmDeleteDay] = useState<string | null>(null);
 
-  useEffect(() => {
+  const hydrateFromPlans = () => {
     setWeeks(plans.cycle.weeks);
     setDays([...plans.cycle.days]);
     setPeakWeeks([...plans.cycle.peakWeeks]);
@@ -89,6 +90,16 @@ export function CycleRulesAccordion({ plans, onSaved, onSelectDay }: CycleRulesA
     });
     setPassRatePct(Math.round(plans.tierRules.passRate * 100));
     setDirty(false);
+    setRemoteUpdatedWhileDirty(false);
+  };
+
+  useEffect(() => {
+    if (dirty) {
+      setRemoteUpdatedWhileDirty(true);
+      return;
+    }
+    hydrateFromPlans();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plans.cycle.updatedAt, plans.tierRules.updatedAt]);
 
   const weekList = Array.from({ length: weeks }, (_, i) => i + 1);
@@ -160,6 +171,12 @@ export function CycleRulesAccordion({ plans, onSaved, onSelectDay }: CycleRulesA
       setError('请填写新训练日名称');
       return;
     }
+    if (
+      dirty &&
+      !window.confirm('当前周期/等级规则有未保存修改，新增训练日将先丢弃这些未保存改动，确定继续吗？')
+    ) {
+      return;
+    }
     setError('');
     setSaving(true);
     try {
@@ -172,6 +189,8 @@ export function CycleRulesAccordion({ plans, onSaved, onSelectDay }: CycleRulesA
         createdId = res.dayId;
         return res.nextPlans;
       });
+      setDirty(false);
+      setRemoteUpdatedWhileDirty(false);
       setAddingDay(false);
       setNewDayName('');
       onSaved(`已新增训练日 ${createdId}`);
@@ -184,10 +203,18 @@ export function CycleRulesAccordion({ plans, onSaved, onSelectDay }: CycleRulesA
   };
 
   const handleDeleteDay = async (dayId: string) => {
+    if (
+      dirty &&
+      !window.confirm('当前周期/等级规则有未保存修改，删除训练日将先丢弃这些未保存改动，确定继续吗？')
+    ) {
+      return;
+    }
     setError('');
     setSaving(true);
     try {
       await commitPlansUpdate((prev) => deleteTrainingDayFromPlans(prev, dayId));
+      setDirty(false);
+      setRemoteUpdatedWhileDirty(false);
       setConfirmDeleteDay(null);
       onSaved(`已删除训练日 ${dayId}`);
     } catch (err) {
@@ -226,6 +253,18 @@ export function CycleRulesAccordion({ plans, onSaved, onSelectDay }: CycleRulesA
 
       {rulesOpen && (
         <div className="space-y-4 border-t border-[var(--border-subtle)] p-4 text-xs">
+          {remoteUpdatedWhileDirty && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] font-bold text-amber-300">
+              <span>云端周期规则已更新，当前保留你的本地草稿。</span>
+              <button
+                type="button"
+                onClick={hydrateFromPlans}
+                className="shrink-0 rounded-lg bg-amber-500/20 px-2.5 py-1 text-amber-200"
+              >
+                放弃草稿并载入最新
+              </button>
+            </div>
+          )}
           {/* 周期周数 & 达标率 */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-3.5">

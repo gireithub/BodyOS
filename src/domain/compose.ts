@@ -17,6 +17,7 @@ export interface ComposedExerciseTarget {
   displayName: string;
   sets: number;
   targetReps: number;
+  measure: 'reps' | 'time';
   tempo: string;
   restSec: number;
   weightKg?: number;
@@ -27,6 +28,30 @@ export interface ComposedExerciseTarget {
   cues: [string, string, string];
   deload: boolean;
   toFailure: boolean;
+}
+
+const VALID_TEMPO_RE = /^\d+-\d+-\d+$/;
+
+export function isValidTempo(tempo: string | undefined): tempo is string {
+  return typeof tempo === 'string' && VALID_TEMPO_RE.test(tempo.trim());
+}
+
+/**
+ * 全站统一负重判定：
+ * - 若当前阶 tierOverride 显式指定了 allowWeight（true/false），严格遵循；
+ * - 否则按当前阶有效 loadMode !== 'bodyweight' 或基础 kind === 'dumbbell' 判定。
+ */
+export function exerciseUsesWeightAtTier(
+  exercise: ExerciseDef | undefined,
+  tier: ResistanceTier,
+): boolean {
+  if (!exercise) return false;
+  const override = exercise.tierOverrides?.[tier];
+  if (override?.allowWeight !== undefined) {
+    return override.allowWeight;
+  }
+  const effectiveLoadMode = override?.loadMode ?? exercise.loadMode;
+  return effectiveLoadMode !== 'bodyweight' || exercise.kind === 'dumbbell';
 }
 
 export function parseTempo(tempo: string): [number, number, number] {
@@ -50,7 +75,12 @@ export function compareTempo(a: string, b: string): number {
 }
 
 export function pickSlowerTempo(a: string, b: string): string {
-  return compareTempo(a, b) >= 0 ? a : b;
+  const validA = isValidTempo(a) ? a.trim() : null;
+  const validB = isValidTempo(b) ? b.trim() : null;
+  if (!validA && !validB) return '2-0-1';
+  if (!validA) return validB!;
+  if (!validB) return validA;
+  return compareTempo(validA, validB) >= 0 ? validA : validB;
 }
 
 export function isDeloadSession(
@@ -76,17 +106,21 @@ export function composeExerciseTarget(
   const maxTier: ResistanceTier = exercise.maxTier ?? 4;
   const rawTier: ResistanceTier = resistance?.tier ?? 1;
   const effectiveTier: ResistanceTier = Math.min(rawTier, maxTier) as ResistanceTier;
-  const baseReps = prescription.reps ?? 10;
+  const measure: 'reps' | 'time' = exercise.measure === 'time' ? 'time' : 'reps';
+  const baseReps =
+    measure === 'time'
+      ? (prescription.durationSec ?? prescription.reps ?? 30)
+      : (prescription.reps ?? 10);
 
   if (deload) {
     const l1Override = exercise.tierOverrides?.[1];
-    const usesWeight =
-      exercise.kind === 'dumbbell' || l1Override?.allowWeight === true;
+    const usesWeight = exerciseUsesWeightAtTier(exercise, 1);
     return {
       exerciseId: exercise.id,
       displayName: l1Override?.name ?? exercise.name,
       sets: prescription.sets,
       targetReps: baseReps,
+      measure,
       tempo: '2-0-1',
       restSec: Math.max(prescription.restSec, 90),
       weightKg: usesWeight ? resistance?.weightKg : undefined,
@@ -96,7 +130,7 @@ export function composeExerciseTarget(
       technique: undefined,
       cues: l1Override?.cues ?? exercise.cues,
       deload: true,
-      toFailure: Boolean(exercise.toFailure),
+      toFailure: false,
     };
   }
 
@@ -109,12 +143,10 @@ export function composeExerciseTarget(
   const finalRestSec =
     restCap !== undefined ? Math.min(prescription.restSec, restCap) : prescription.restSec;
 
-  // L3 技术仅在 L3 叠加，L4 切变式时不继承 L3 技术
-  const technique: TechniqueKind | undefined =
-    effectiveTier === 3 ? tierOverride?.technique : undefined;
+  // 读取当前阶自身的显式 technique（不继承上阶，内置动作仅 L3 配置故 L4 不叠加 L3 技术）
+  const technique: TechniqueKind | undefined = tierOverride?.technique;
 
-  const usesWeight =
-    exercise.kind === 'dumbbell' || tierOverride?.allowWeight === true;
+  const usesWeight = exerciseUsesWeightAtTier(exercise, effectiveTier);
   const repBonus = resistance?.repBonus ?? 0;
 
   return {
@@ -122,6 +154,7 @@ export function composeExerciseTarget(
     displayName: tierOverride?.name ?? exercise.name,
     sets: prescription.sets,
     targetReps: baseReps + repBonus,
+    measure,
     tempo: finalTempo,
     restSec: finalRestSec,
     weightKg: usesWeight ? resistance?.weightKg : undefined,

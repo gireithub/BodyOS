@@ -8,13 +8,14 @@ import {
   skipMetronomeWait,
   startMetronomeEngine,
   tickMetronomeEngine,
+  triggerManualSideSwitch,
   type MetronomeConfig,
   type MetronomeEngineState,
   type MetronomeEvent,
   type MetronomePauseOrigin,
   type MetronomeStatus,
 } from '../domain/metronomeEngine';
-import type { RepUnit } from '../types/models';
+import type { RepUnit, TechniqueKind } from '../types/models';
 import type { AudioCuesApi, MetronomePhase } from './useAudioCues';
 
 export interface UseTempoMetronomeOptions {
@@ -22,6 +23,7 @@ export interface UseTempoMetronomeOptions {
   setKey: string;
   tempo: string;
   tempoStart: 'eccentric' | 'concentric';
+  technique?: TechniqueKind;
   targetReps: number;
   repUnit: RepUnit;
   toFailure: boolean;
@@ -48,6 +50,7 @@ export interface MetronomeDisplay {
   resume: () => void;
   restart: () => void;
   skipWait: () => void;
+  switchSideNow: () => void;
 }
 
 /**
@@ -60,6 +63,7 @@ export function useTempoMetronome({
   setKey,
   tempo,
   tempoStart,
+  technique,
   targetReps,
   repUnit,
   toFailure,
@@ -70,6 +74,7 @@ export function useTempoMetronome({
   const configRef = useRef<MetronomeConfig>({
     tempo,
     tempoStart,
+    technique,
     targetReps,
     repUnit,
     toFailure,
@@ -78,6 +83,7 @@ export function useTempoMetronome({
   configRef.current = {
     tempo,
     tempoStart,
+    technique,
     targetReps,
     repUnit,
     toFailure,
@@ -94,13 +100,16 @@ export function useTempoMetronome({
 
   const dispatchEvents = useCallback((events: MetronomeEvent[]) => {
     const { audio: a, onFlash: flash } = cbRef.current;
+    const hasBoundaryCue = events.some(
+      (ev) => ev.type === 'rep-tick' || ev.type === 'last-reps' || ev.type === 'target-reached',
+    );
     for (const e of events) {
       switch (e.type) {
         case 'prep-beat':
           a.playPrepBeat(e.count);
           break;
         case 'phase':
-          a.playMetronomePhase(e.phase);
+          a.playMetronomePhase(e.phase, hasBoundaryCue ? 0.12 : 0);
           break;
         case 'rep-tick':
           a.playRepTick();
@@ -160,9 +169,23 @@ export function useTempoMetronome({
     }
   }, [commitState, dispatchEvents]);
 
-  // 开启、切组/切动作、或 tempo 变更时全自动从 3-2-1 开跑；关闭时回到 idle
+  const switchSideNow = useCallback(() => {
+    cbRef.current.audio.unlock();
+    const { state, events } = triggerManualSideSwitch(
+      stateRef.current,
+      configRef.current,
+      Date.now(),
+    );
+    if (state !== stateRef.current) {
+      commitState(state);
+      dispatchEvents(events);
+    }
+  }, [commitState, dispatchEvents]);
+
+  // 开启、切组/切动作、或 tempo/technique 变更时全自动从 3-2-1 开跑；关闭时回到 idle
   useEffect(() => {
     if (!enabled) {
+      cbRef.current.audio.cancelSpeech();
       const idle = createIdleEngineState(configRef.current);
       commitState(idle);
       return;
@@ -170,7 +193,7 @@ export function useTempoMetronome({
     const { state, events } = startMetronomeEngine(configRef.current, Date.now());
     commitState(state);
     dispatchEvents(events);
-  }, [enabled, setKey, tempo, tempoStart, commitState, dispatchEvents]);
+  }, [enabled, setKey, tempo, tempoStart, technique, commitState, dispatchEvents]);
 
   // 100ms 定时推进 + visibilitychange 切回前台立即同步
   useEffect(() => {
@@ -234,5 +257,6 @@ export function useTempoMetronome({
     resume,
     restart,
     skipWait,
+    switchSideNow,
   };
 }

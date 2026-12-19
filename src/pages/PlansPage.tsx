@@ -27,8 +27,14 @@ import {
   SplitMasterDetail,
   ToggleSwitch,
 } from '../components/ui/FormKit';
-import { composeExerciseTarget, isDeloadSession, stepDumbbellWeight } from '../domain/compose';
+import {
+  composeExerciseTarget,
+  exerciseUsesWeightAtTier,
+  isDeloadSession,
+  stepDumbbellWeight,
+} from '../domain/compose';
 import { deriveQueueState } from '../domain/queue';
+import { moduleHasBandCondition } from '../domain/rehab';
 import { resolveExerciseMedia } from '../domain/videoLinks';
 import { WORKOUT_DRAFT_SLOT } from '../domain/workoutDraft';
 import { useAppStore } from '../stores/useAppStore';
@@ -60,6 +66,7 @@ export function PlansPage() {
   );
   const savePlansFromJson = useAppStore((s) => s.savePlansFromJson);
   const registerActionUndo = useAppStore((s) => s.registerActionUndo);
+  const setPlansEditorDirty = useAppStore((s) => s.setPlansEditorDirty);
 
   const [tab, setTab] = useState<PlansTab>('resistance');
   const [selectedDayFilter, setSelectedDayFilter] = useState<string>('ALL');
@@ -85,6 +92,13 @@ export function PlansPage() {
   } | null>(null);
 
   useEffect(() => {
+    setPlansEditorDirty(tab === 'editor' && editorDirty);
+    return () => {
+      setPlansEditorDirty(false);
+    };
+  }, [tab, editorDirty, setPlansEditorDirty]);
+
+  useEffect(() => {
     return () => {
       if (toastTimerRef.current !== null) clearTimeout(toastTimerRef.current);
     };
@@ -100,6 +114,12 @@ export function PlansPage() {
   };
 
   const days = plans?.cycle.days ?? ['D1', 'D2', 'D3', 'D4', 'D5'];
+
+  useEffect(() => {
+    if (selectedDayFilter !== 'ALL' && !days.includes(selectedDayFilter)) {
+      setSelectedDayFilter('ALL');
+    }
+  }, [days, selectedDayFilter]);
   const weeks = useMemo(
     () => Array.from({ length: plans?.cycle.weeks ?? 4 }, (_, i) => i + 1),
     [plans?.cycle.weeks],
@@ -145,7 +165,12 @@ export function PlansPage() {
   const currentCycle = queueState.status === 'ready' ? queueState.session.cycle : queueState.cycle;
   const dumbbellSteps = state.equipment.dumbbellStepsKg;
 
-  const safeEditDay = plans.sessions[activeEditDay] ? activeEditDay : days[0] ?? 'D1';
+  const safeEditDay =
+    days.includes(activeEditDay) &&
+    plans.sessions[activeEditDay] &&
+    !plans.sessions[activeEditDay].deletedAt
+      ? activeEditDay
+      : days[0] ?? 'D1';
   const safeMatrixWeek = Math.min(Math.max(1, matrixWeek), plans.cycle.weeks);
 
   const requestTabSwitch = (nextTab: PlansTab) => {
@@ -269,9 +294,9 @@ export function PlansPage() {
               const maxTier = ex.maxTier ?? 4;
               const tierOv = ex.tierOverrides?.[res.tier];
               const effectiveLoadMode = tierOv?.loadMode ?? ex.loadMode;
-              const canUseWeight =
-                effectiveLoadMode !== 'bodyweight' || Boolean(tierOv?.allowWeight);
+              const canUseWeight = exerciseUsesWeightAtTier(ex, res.tier);
               const displayName = tierOv?.name ?? ex.name;
+              const sortedSteps = [...dumbbellSteps].sort((a, b) => a - b);
 
               return (
                 <div key={ex.id} className="surface-card space-y-3 rounded-3xl p-4">
@@ -326,17 +351,29 @@ export function PlansPage() {
                           key={t}
                           type="button"
                           disabled={disabled}
-                          onClick={() =>
+                          onClick={() => {
+                            const latest: {
+                              tier: ResistanceTier;
+                              weightKg?: number;
+                              repBonus: number;
+                            } = useAppStore.getState().state?.exerciseResistance[ex.id] ?? {
+                              tier: 1 as const,
+                              repBonus: 0,
+                            };
+                            const nextUsesWeight = exerciseUsesWeightAtTier(ex, t);
+                            const nextWeight = nextUsesWeight
+                              ? (latest.weightKg ?? sortedSteps[0])
+                              : latest.weightKg;
                             void applyResistanceWithUndo(
                               ex,
                               {
                                 tier: t,
-                                repBonus: res.repBonus,
-                                ...(res.weightKg !== undefined ? { weightKg: res.weightKg } : {}),
+                                repBonus: latest.repBonus,
+                                ...(nextWeight !== undefined ? { weightKg: nextWeight } : {}),
                               },
                               `${ex.name} → L${t}`,
-                            )
-                          }
+                            );
+                          }}
                           className={`tap-scale min-h-[38px] rounded-xl text-xs font-black transition-colors disabled:opacity-25 ${
                             active
                               ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
@@ -356,10 +393,18 @@ export function PlansPage() {
                         <button
                           type="button"
                           onClick={() => {
-                            const nextKg = stepWeightForExercise(res.weightKg, -1);
+                            const latest: {
+                              tier: ResistanceTier;
+                              weightKg?: number;
+                              repBonus: number;
+                            } = useAppStore.getState().state?.exerciseResistance[ex.id] ?? {
+                              tier: 1 as const,
+                              repBonus: 0,
+                            };
+                            const nextKg = stepWeightForExercise(latest.weightKg, -1);
                             void applyResistanceWithUndo(
                               ex,
-                              { tier: res.tier, repBonus: res.repBonus, weightKg: nextKg },
+                              { tier: latest.tier, repBonus: latest.repBonus, weightKg: nextKg },
                               `${ex.name} 负重 → ${nextKg}kg`,
                             );
                           }}
@@ -369,7 +414,9 @@ export function PlansPage() {
                         </button>
                         <div className="text-center">
                           <div className="tabular-nums font-mono text-sm font-black">
-                            {res.weightKg ?? dumbbellSteps[0] ?? 5} kg
+                            {res.weightKg !== undefined
+                              ? `${res.weightKg} kg`
+                              : `未设(${sortedSteps[0] ?? 5}kg)`}
                           </div>
                           <div className="text-[10px] text-[var(--text-muted)]">
                             {effectiveLoadMode === 'pair' ? '单只重量' : '负重'}
@@ -378,10 +425,21 @@ export function PlansPage() {
                         <button
                           type="button"
                           onClick={() => {
-                            const nextKg = stepWeightForExercise(res.weightKg, 1);
+                            const latest: {
+                              tier: ResistanceTier;
+                              weightKg?: number;
+                              repBonus: number;
+                            } = useAppStore.getState().state?.exerciseResistance[ex.id] ?? {
+                              tier: 1 as const,
+                              repBonus: 0,
+                            };
+                            const nextKg =
+                              latest.weightKg === undefined
+                                ? (sortedSteps[0] ?? 5)
+                                : stepWeightForExercise(latest.weightKg, 1);
                             void applyResistanceWithUndo(
                               ex,
-                              { tier: res.tier, repBonus: res.repBonus, weightKg: nextKg },
+                              { tier: latest.tier, repBonus: latest.repBonus, weightKg: nextKg },
                               `${ex.name} 负重 → ${nextKg}kg`,
                             );
                           }}
@@ -606,7 +664,11 @@ export function PlansPage() {
                           </button>
                           <span className="shrink-0 font-mono text-[11px] text-[var(--text-secondary)]">
                             {composed.weightKg !== undefined ? `${composed.weightKg}kg · ` : ''}
-                            {composed.sets}×{composed.targetReps} · {composed.tempo}
+                            {composed.sets}×
+                            {composed.measure === 'time'
+                              ? `${composed.targetReps}s`
+                              : composed.targetReps}
+                            {composed.measure === 'time' ? '' : ` · ${composed.tempo}`}
                           </span>
                         </li>
                       );
@@ -675,13 +737,7 @@ export function PlansPage() {
                       )}
 
                       {(() => {
-                        const hasBandItems = mod.stages.some((st) =>
-                          st.items.some(
-                            (it) =>
-                              it.bandCondition === 'with-band' ||
-                              it.bandCondition === 'without-band',
-                          ),
-                        );
+                        const hasBandItems = moduleHasBandCondition(mod);
                         if (!mod.sided && !hasBandItems) return null;
                         return (
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">

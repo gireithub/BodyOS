@@ -1,5 +1,6 @@
 import { CalendarDays, ClipboardList, Flame, Settings } from 'lucide-react';
 import type { TabRoute } from '../router';
+import { useAppStore } from '../stores/useAppStore';
 
 interface BottomNavProps {
   current: TabRoute;
@@ -14,6 +15,20 @@ const ITEMS: Array<{ id: TabRoute; label: string; Icon: typeof Flame }> = [
 ];
 
 export function BottomNav({ current, onChange }: BottomNavProps) {
+  const plansEditorDirty = useAppStore((s) => s.plansEditorDirty);
+  const setPlansEditorDirty = useAppStore((s) => s.setPlansEditorDirty);
+
+  const handleTabClick = (id: TabRoute) => {
+    if (id === current) return;
+    if (current === 'plans' && plansEditorDirty) {
+      if (!window.confirm('计划页有尚未保存的修改，离开将放弃这些改动，确定切换吗？')) {
+        return;
+      }
+      setPlansEditorDirty(false);
+    }
+    onChange(id);
+  };
+
   return (
     <nav
       aria-label="主导航"
@@ -26,7 +41,7 @@ export function BottomNav({ current, onChange }: BottomNavProps) {
             <button
               key={id}
               type="button"
-              onClick={() => onChange(id)}
+              onClick={() => handleTabClick(id)}
               className={`tap-scale relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 text-[11px] font-bold transition-colors ${
                 active
                   ? 'text-[var(--accent)]'

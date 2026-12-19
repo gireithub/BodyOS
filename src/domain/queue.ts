@@ -24,6 +24,15 @@ export function listCycleSlots(
   return slots;
 }
 
+function compareDayKey(a: string, b: string): number {
+  const ma = /^D(\d+)$/i.exec(a.trim());
+  const mb = /^D(\d+)$/i.exec(b.trim());
+  if (ma && mb) {
+    return Number.parseInt(ma[1], 10) - Number.parseInt(mb[1], 10);
+  }
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 function advanceAfter(
   cycle: Pick<CycleConfig, 'weeks' | 'days'>,
   ref: SessionRef,
@@ -45,7 +54,16 @@ function advanceAfter(
     return { status: 'pending_settlement', cycle: ref.cycle };
   }
 
-  // 若 ref 对应的 week/day 已被改表删除，顺延到下一个有效槽位
+  // 若 ref 对应的 day 已被改表删除，先顺延至同一周的后续有效训练日，再顺延至下一周
+  const sameWeekNext = slots.find(
+    (s) => s.week === ref.week && compareDayKey(s.day, ref.day) > 0,
+  );
+  if (sameWeekNext) {
+    return {
+      status: 'ready',
+      session: { cycle: ref.cycle, week: sameWeekNext.week, day: sameWeekNext.day },
+    };
+  }
   const nextValid = slots.find((s) => s.week > ref.week);
   if (nextValid) {
     return {
@@ -70,7 +88,16 @@ function resolveValidSession(
     return { status: 'ready', session: target };
   }
 
-  // 指针所在周/日已被删除时，自动顺延到同一周期内下一个有效课次
+  // 指针所在训练日已被删除时，先顺延至同一周后续有效日，再顺延至下一周
+  const sameWeekNext = slots.find(
+    (s) => s.week === target.week && compareDayKey(s.day, target.day) > 0,
+  );
+  if (sameWeekNext) {
+    return {
+      status: 'ready',
+      session: { cycle: target.cycle, week: sameWeekNext.week, day: sameWeekNext.day },
+    };
+  }
   const nextValid = slots.find((s) => s.week > target.week);
   if (nextValid) {
     return {
@@ -98,10 +125,19 @@ export function deriveQueueState(
 ): QueueState {
   const candidates: DerivedCandidate[] = [];
 
+  // 已结算的最大周期号：任何属于已结算周期（<= maxSettledCycle）的 WorkoutLog 不可重新打开旧周期
+  let maxSettledCycle = 0;
+  for (const st of settlements) {
+    if (!st.deletedAt && st.cycle > maxSettledCycle) {
+      maxSettledCycle = st.cycle;
+    }
+  }
+
   for (const w of workouts) {
     if (w.deletedAt || !w.advancesQueue) continue;
+    if (w.session.cycle <= maxSettledCycle) continue;
     candidates.push({
-      clock: { updatedAt: w.updatedAt, updatedBy: w.updatedBy },
+      clock: { updatedAt: w.queueAt ?? w.endedAt, updatedBy: w.updatedBy },
       resolve: () => advanceAfter(cycle, w.session),
     });
   }

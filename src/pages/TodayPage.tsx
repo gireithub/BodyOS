@@ -23,7 +23,12 @@ import { EXERCISE_MAP } from '../catalog/exercises';
 import { CheckInCard } from '../components/CheckInCard';
 import { ExerciseGuideModal } from '../components/ExerciseGuideModal';
 import { ExerciseVisual } from '../components/ExerciseVisual';
-import { composeExerciseTarget, isDeloadSession, stepDumbbellWeight } from '../domain/compose';
+import {
+  composeExerciseTarget,
+  exerciseUsesWeightAtTier,
+  isDeloadSession,
+  stepDumbbellWeight,
+} from '../domain/compose';
 import { computeTodayHints } from '../domain/hints';
 import { deriveQueueState } from '../domain/queue';
 import {
@@ -406,7 +411,13 @@ export function TodayPage() {
                           <Info className="h-3 w-3 shrink-0 text-[var(--text-muted)]" />
                         </div>
                         <p className="text-[11px] text-[var(--text-secondary)]">
-                          {target.sets} × {target.toFailure ? `≥${target.targetReps}` : target.targetReps} · 节奏 {target.tempo}
+                          {target.sets} ×{' '}
+                          {target.measure === 'time'
+                            ? `${target.targetReps}s`
+                            : target.toFailure
+                              ? `≥${target.targetReps}`
+                              : target.targetReps}
+                          {target.measure === 'time' ? ' · 计时' : ` · 节奏 ${target.tempo}`}
                         </p>
                       </div>
                     </button>
@@ -756,6 +767,9 @@ export function TodayPage() {
               const modTodayProg = rState
                 ? findTodayRehabProgress(mod.id, mod, rState, today, rehabLogs)
                 : null;
+              const modUpgrade = rState
+                ? evaluateRehabUpgrade(mod, rState, today, rehabLogs, checkIns)
+                : null;
 
               return (
                 <section key={mod.id} className="surface-card space-y-3 rounded-3xl p-4">
@@ -784,6 +798,30 @@ export function TodayPage() {
                     </div>
                     {doneToday && <CheckCircle2 className="h-5 w-5 text-[var(--accent)]" />}
                   </div>
+
+                  {modUpgrade?.eligible && modUpgrade.nextStage !== undefined && (
+                    <div className="rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] p-3 text-xs">
+                      <div className="font-bold text-[var(--accent)]">
+                        已达升阶条件（近窗达标 {modUpgrade.passDays}/{modUpgrade.requiredPassDays} 天），建议升入阶段 {modUpgrade.nextStage}
+                      </div>
+                      <div className="mt-2 flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void confirmRehabUpgrade(mod.id, modUpgrade.nextStage!)}
+                          className="tap-scale rounded-xl bg-[var(--accent)] px-3 py-1.5 font-black text-[var(--accent-fg)]"
+                        >
+                          确认升入阶段 {modUpgrade.nextStage}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void snoozeRehabUpgrade(mod.id, 7)}
+                          className="tap-scale rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-1.5 font-semibold text-[var(--text-secondary)]"
+                        >
+                          暂缓 7 天
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {modDraft ? (
                     <div className="flex gap-2">
@@ -971,15 +1009,19 @@ export function TodayPage() {
       {quickTweakEx && (() => {
         const cur = state.exerciseResistance[quickTweakEx.id] ?? { tier: 1 as const, repBonus: 0 };
         const maxTier = quickTweakEx.maxTier ?? 4;
-        const canWeight =
-          (quickTweakEx.tierOverrides?.[cur.tier]?.loadMode ?? quickTweakEx.loadMode) !== 'bodyweight' ||
-          Boolean(quickTweakEx.tierOverrides?.[cur.tier]?.allowWeight);
+        const canWeight = exerciseUsesWeightAtTier(quickTweakEx, cur.tier);
+        const sortedSteps = [...dumbbellSteps].sort((a, b) => a - b);
 
         const apply = async (next: { tier: ResistanceTier; weightKg?: number; repBonus: number }) => {
+          const latestCur: { tier: ResistanceTier; weightKg?: number; repBonus: number } =
+            useAppStore.getState().state?.exerciseResistance[quickTweakEx.id] ?? {
+              tier: 1 as const,
+              repBonus: 0,
+            };
           const prevSnap = {
-            tier: cur.tier,
-            repBonus: cur.repBonus,
-            ...(cur.weightKg !== undefined ? { weightKg: cur.weightKg } : {}),
+            tier: latestCur.tier,
+            repBonus: latestCur.repBonus,
+            ...(latestCur.weightKg !== undefined ? { weightKg: latestCur.weightKg } : {}),
           };
           await updateExerciseResistance(quickTweakEx.id, next);
           registerActionUndo(`已调整 ${quickTweakEx.name}`, async () => {
@@ -1017,13 +1059,22 @@ export function TodayPage() {
                       key={t}
                       type="button"
                       disabled={t > maxTier}
-                      onClick={() =>
+                      onClick={() => {
+                        const latest: { tier: ResistanceTier; weightKg?: number; repBonus: number } =
+                          useAppStore.getState().state?.exerciseResistance[quickTweakEx.id] ?? {
+                            tier: 1 as const,
+                            repBonus: 0,
+                          };
+                        const nextUsesWeight = exerciseUsesWeightAtTier(quickTweakEx, t);
+                        const nextWeight = nextUsesWeight
+                          ? (latest.weightKg ?? sortedSteps[0])
+                          : latest.weightKg;
                         void apply({
                           tier: t,
-                          repBonus: cur.repBonus,
-                          ...(cur.weightKg !== undefined ? { weightKg: cur.weightKg } : {}),
-                        })
-                      }
+                          repBonus: latest.repBonus,
+                          ...(nextWeight !== undefined ? { weightKg: nextWeight } : {}),
+                        });
+                      }}
                       className={`min-h-[42px] rounded-xl text-xs font-black disabled:opacity-25 ${
                         cur.tier === t
                           ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
@@ -1043,21 +1094,35 @@ export function TodayPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        const nextKg = stepDumbbellWeight(cur.weightKg, dumbbellSteps, -1);
-                        void apply({ tier: cur.tier, repBonus: cur.repBonus, weightKg: nextKg });
+                        const latest: { tier: ResistanceTier; weightKg?: number; repBonus: number } =
+                          useAppStore.getState().state?.exerciseResistance[quickTweakEx.id] ?? {
+                            tier: 1 as const,
+                            repBonus: 0,
+                          };
+                        const nextKg = stepDumbbellWeight(latest.weightKg, sortedSteps, -1);
+                        void apply({ tier: latest.tier, repBonus: latest.repBonus, weightKg: nextKg });
                       }}
                       className="inline-flex h-11 w-12 items-center justify-center rounded-2xl bg-[var(--bg-page)]"
                     >
                       <Minus className="h-4 w-4" />
                     </button>
                     <div className="tabular-nums flex-1 text-center font-mono text-xl font-black">
-                      {cur.weightKg ?? dumbbellSteps[0]} kg
+                      {cur.weightKg !== undefined ? `${cur.weightKg} kg` : `未设（起 ${sortedSteps[0] ?? 5} kg）`}
                     </div>
                     <button
                       type="button"
                       onClick={() => {
-                        const nextKg = stepDumbbellWeight(cur.weightKg, dumbbellSteps, 1);
-                        void apply({ tier: cur.tier, repBonus: cur.repBonus, weightKg: nextKg });
+                        const latest: { tier: ResistanceTier; weightKg?: number; repBonus: number } =
+                          useAppStore.getState().state?.exerciseResistance[quickTweakEx.id] ?? {
+                            tier: 1 as const,
+                            repBonus: 0,
+                          };
+                        const baseKg = latest.weightKg ?? sortedSteps[0];
+                        const nextKg =
+                          latest.weightKg === undefined
+                            ? (sortedSteps[0] ?? 5)
+                            : stepDumbbellWeight(baseKg, sortedSteps, 1);
+                        void apply({ tier: latest.tier, repBonus: latest.repBonus, weightKg: nextKg });
                       }}
                       className="inline-flex h-11 w-12 items-center justify-center rounded-2xl bg-[var(--bg-page)]"
                     >

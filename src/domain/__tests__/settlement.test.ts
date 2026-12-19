@@ -130,4 +130,25 @@ describe('domain/settlement', () => {
     expect(ohp.manuallyAdjusted).toBe(true);
     expect(ohp.to.tier).toBe(2);
   });
+
+  it('keeps pullup-bw at L4 (lowest weighted tier) when bumping weight at maxTier instead of regressing to unweighted L1', () => {
+    const plans = createDefaultPlans();
+    const state = createDefaultState();
+    state.exerciseResistance['pullup-bw'] = {
+      ...state.exerciseResistance['pullup-bw'],
+      tier: 4,
+      weightKg: 7.5,
+      repBonus: 0,
+    };
+
+    const logs = buildFullCycleWorkouts('pullup-bw', 'D4', {
+      tier: 4,
+      targetWeightKg: 7.5,
+      actualWeightKg: 7.5,
+    });
+    const decisions = computeCycleSettlement(1, plans, state, EXERCISE_MAP, logs);
+    const pullupBw = decisions.find((d) => d.exerciseId === 'pullup-bw')!;
+    expect(pullupBw.passRate).toBe(1);
+    expect(pullupBw.to).toEqual({ tier: 4, weightKg: 8, repBonus: 0 });
+  });
 });

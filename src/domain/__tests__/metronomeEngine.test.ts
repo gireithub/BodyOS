@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildTempoSegments,
   getAlternatingSideLabel,
   pauseMetronomeEngine,
   resolveSwitchSideSec,
@@ -7,6 +8,7 @@ import {
   skipMetronomeWait,
   startMetronomeEngine,
   tickMetronomeEngine,
+  triggerManualSideSwitch,
   type MetronomeConfig,
   type MetronomeEngineState,
   type MetronomeEvent,
@@ -208,5 +210,36 @@ describe('domain/metronomeEngine', () => {
     expect(after8.events.filter((e) => e.type === 'target-reached')).toEqual([
       { type: 'target-reached', rep: 6 },
     ]);
+  });
+
+  it('places bottom-pause-2s after eccentric for concentric-start exercises (kneeling-db-ohp) and handles per-side + toFailure symmetrically', () => {
+    const ohpSegs = buildTempoSegments('4-2-1', 'concentric', 'bottom-pause-2s');
+    expect(ohpSegs.map((s) => `${s.phase}:${s.duration}`)).toEqual([
+      'concentric:1',
+      'eccentric:4',
+      'pause:2',
+    ]);
+
+    const config: MetronomeConfig = {
+      tempo: '1-0-1',
+      tempoStart: 'eccentric',
+      targetReps: 3,
+      repUnit: 'per-side',
+      toFailure: true,
+      switchSideSec: 4,
+    };
+    const s0 = skipMetronomeWait(startMetronomeEngine(config, 0).state, 0);
+    const after5 = advanceMs(s0.state, config, 0, 10_000);
+    expect(after5.state.side).toBe(1);
+    expect(after5.state.status).toBe('running');
+    expect(after5.state.currentRep).toBe(5);
+    expect(after5.events.some((e) => e.type === 'switch-side')).toBe(false);
+    expect(after5.events.filter((e) => e.type === 'target-reached')).toEqual([
+      { type: 'target-reached', rep: 3 },
+    ]);
+
+    const switched = triggerManualSideSwitch(after5.state, config, after5.nowMs);
+    expect(switched.state.status).toBe('switch-side');
+    expect(switched.events).toEqual([{ type: 'switch-side' }]);
   });
 });

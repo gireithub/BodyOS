@@ -75,25 +75,43 @@ export function CheckInCard() {
     }, 1800);
   };
 
+  const [validationError, setValidationError] = useState('');
+
   const handleMorning = async (stiffness: 'better' | 'same' | 'worse') => {
     await saveMorningCheckIn(today, stiffness);
     flashSaved('早间已记录');
   };
 
   const handleEveningSave = async () => {
-    const driveNum = drivingMinutes.trim() ? Number.parseInt(drivingMinutes, 10) : undefined;
-    const bwNum = bodyWeightKg.trim() ? Number.parseFloat(bodyWeightKg) : undefined;
+    setValidationError('');
+    const driveTrim = drivingMinutes.trim();
+    const bwTrim = bodyWeightKg.trim();
+
+    let driveNum: number | undefined;
+    if (driveTrim) {
+      driveNum = Number.parseInt(driveTrim, 10);
+      if (!Number.isFinite(driveNum) || driveNum < 0 || driveNum > 1440) {
+        setValidationError('开车时长请填写 0～1440 之间的有效分钟数');
+        return;
+      }
+    }
+
+    let bwNum: number | undefined;
+    if (bwTrim) {
+      bwNum = Number.parseFloat(bwTrim);
+      if (!Number.isFinite(bwNum) || bwNum < 30 || bwNum > 250) {
+        setValidationError('体重请填写 30～250 kg 之间的有效数值');
+        return;
+      }
+    }
+
     await saveEveningCheckIn(today, {
       anklePain,
       sharpPain,
       walkingLoad,
       backComfort,
-      ...(driveNum !== undefined && Number.isFinite(driveNum) && driveNum >= 0
-        ? { drivingMinutes: driveNum }
-        : {}),
-      ...(bwNum !== undefined && Number.isFinite(bwNum) && bwNum > 0
-        ? { bodyWeightKg: bwNum }
-        : {}),
+      ...(driveNum !== undefined ? { drivingMinutes: driveNum } : {}),
+      ...(bwNum !== undefined ? { bodyWeightKg: bwNum } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
     });
     flashSaved('晚间已保存');
@@ -296,6 +314,12 @@ export function CheckInCard() {
             onChange={(e) => setNote(e.target.value)}
             className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 py-2 outline-none focus:border-[var(--accent)]"
           />
+
+          {validationError && (
+            <p className="rounded-xl border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-3 py-2 text-xs font-bold text-[var(--danger)]">
+              {validationError}
+            </p>
+          )}
 
           <button
             type="button"

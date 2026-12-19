@@ -66,7 +66,7 @@ export function App() {
     };
     const onOnline = () => {
       const s = useAppStore.getState();
-      if (s.githubConfig?.enabled && s.syncFiles.some((f) => f.dirty)) {
+      if (s.githubConfig?.enabled && !s.syncing && s.syncFiles.some((f) => f.dirty)) {
         void syncNow();
       }
       maybeSilentUpdateCheck();
@@ -74,7 +74,7 @@ export function App() {
     const onVisibility = () => {
       if (document.visibilityState !== 'visible') return;
       const s = useAppStore.getState();
-      if (s.githubConfig?.enabled) {
+      if (s.githubConfig?.enabled && !s.syncing) {
         const elapsed = Date.now() - s.lastSyncAtMs;
         if (elapsed > FOREGROUND_CHECK_INTERVAL_MS) {
           void syncNow();

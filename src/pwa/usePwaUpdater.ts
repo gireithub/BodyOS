@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { clearOfflineResourceCaches } from '../storage/db';
 import {
-  fetchRemoteVersionManifest,
+  fetchRemoteVersionManifestResult,
   getCurrentAppVersion,
   isRemoteVersionNewer,
   type AppVersionManifest,
@@ -158,6 +158,8 @@ export interface PwaUpdaterState {
   dismissBanner: () => void;
 }
 
+let checkInFlight: Promise<PwaCheckResult> | null = null;
+
 export const usePwaUpdater = create<PwaUpdaterState>((set, get) => ({
   currentVersion: getCurrentAppVersion(),
   remoteVersion: null,
@@ -218,68 +220,95 @@ export const usePwaUpdater = create<PwaUpdaterState>((set, get) => ({
       return { status: 'offline', remoteVersion: get().remoteVersion, message: msg };
     }
 
+    if (checkInFlight) {
+      return checkInFlight;
+    }
+
     set({ checking: true, lastCheckedAtMs: Date.now(), ...(!silent ? { lastMessage: null } : {}) });
 
-    try {
-      const [reg, remoteVersion] = await Promise.all([
-        (async () => {
-          const registration = await deps.getRegistration();
-          if (registration) {
-            swRegistration = registration;
-            try {
-              await registration.update?.();
-            } catch {
-              // Ignore transient SW update fetch errors; version.json still checks availability
+    const run = (async (): Promise<PwaCheckResult> => {
+      try {
+        const [reg, manifestResult] = await Promise.all([
+          (async () => {
+            const registration = await deps.getRegistration();
+            if (registration) {
+              swRegistration = registration;
+              try {
+                await registration.update?.();
+              } catch {
+                // Ignore transient SW update fetch errors; version.json still checks availability
+              }
+              if (registration.installing) {
+                await waitForInstallingWorker(registration.installing, deps.swInstallWaitMs);
+              }
             }
-            if (registration.installing) {
-              await waitForInstallingWorker(registration.installing, deps.swInstallWaitMs);
-            }
+            return registration;
+          })(),
+          fetchRemoteVersionManifestResult(deps.fetchImpl),
+        ]);
+
+        const currentVersion = get().currentVersion;
+        const remoteVersion = manifestResult.ok ? manifestResult.manifest : null;
+        const hasSwWaiting = Boolean(reg?.waiting) || get().swWaiting;
+        const hasRemoteNewer = isRemoteVersionNewer(currentVersion, remoteVersion);
+        const hasUpdate = hasSwWaiting || hasRemoteNewer;
+
+        if (hasUpdate) {
+          const effectiveRemote = remoteVersion ?? get().remoteVersion;
+          const updateKey = effectiveRemote?.buildId || 'sw-waiting';
+          const shouldKeepDismissed =
+            silent && get().dismissedKey === updateKey && get().bannerDismissed;
+
+          set({
+            swWaiting: hasSwWaiting,
+            remoteVersion: effectiveRemote,
+            updateAvailable: true,
+            status: 'available',
+            bannerDismissed: shouldKeepDismissed,
+            lastMessage: null,
+          });
+          return { status: 'available', remoteVersion: effectiveRemote };
+        }
+
+        // 远端版本清单拉取失败时，不得误报「已是最新」，也不得抹掉此前已发现的更新提示
+        if (!manifestResult.ok) {
+          if (get().updateAvailable) {
+            return { status: 'available', remoteVersion: get().remoteVersion };
           }
-          return registration;
-        })(),
-        fetchRemoteVersionManifest(deps.fetchImpl),
-      ]);
-
-      const currentVersion = get().currentVersion;
-      const hasSwWaiting = Boolean(reg?.waiting) || get().swWaiting;
-      const hasRemoteNewer = isRemoteVersionNewer(currentVersion, remoteVersion);
-      const hasUpdate = hasSwWaiting || hasRemoteNewer;
-
-      if (hasUpdate) {
-        const effectiveRemote = remoteVersion ?? get().remoteVersion;
-        const updateKey = effectiveRemote?.buildId || 'sw-waiting';
-        const shouldKeepDismissed = silent && get().dismissedKey === updateKey && get().bannerDismissed;
+          if (!silent) {
+            set({ status: 'error', lastMessage: manifestResult.error });
+          }
+          return {
+            status: 'error',
+            remoteVersion: get().remoteVersion,
+            message: manifestResult.error,
+          };
+        }
 
         set({
-          swWaiting: hasSwWaiting,
-          remoteVersion: effectiveRemote,
-          updateAvailable: true,
-          status: 'available',
-          bannerDismissed: shouldKeepDismissed,
+          swWaiting: false,
+          remoteVersion,
+          updateAvailable: false,
+          status: 'up-to-date',
+          bannerDismissed: false,
+          dismissedKey: null,
           lastMessage: null,
         });
-        return { status: 'available', remoteVersion: effectiveRemote };
+        return { status: 'up-to-date', remoteVersion };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : '检查更新失败，请稍后重试';
+        if (!silent && !get().updateAvailable) {
+          set({ status: 'error', lastMessage: message });
+        }
+        return { status: 'error', remoteVersion: get().remoteVersion, message };
+      } finally {
+        checkInFlight = null;
+        set({ checking: false });
       }
+    })();
 
-      set({
-        swWaiting: false,
-        remoteVersion: remoteVersion ?? get().remoteVersion,
-        updateAvailable: false,
-        status: 'up-to-date',
-        bannerDismissed: false,
-        dismissedKey: null,
-        lastMessage: null,
-      });
-      return { status: 'up-to-date', remoteVersion };
-    } catch (err) {
-      const message = err instanceof Error ? err.message : '检查更新失败，请稍后重试';
-      if (!silent) {
-        set({ status: 'error', lastMessage: message });
-      }
-      return { status: 'error', remoteVersion: get().remoteVersion, message };
-    } finally {
-      set({ checking: false });
-    }
+    checkInFlight = run;
+    return run;
   },
 
   applyUpdate: async () => {
@@ -330,27 +359,35 @@ export const usePwaUpdater = create<PwaUpdaterState>((set, get) => ({
         const container = deps.getSwContainer();
         let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
-        const onControllerChange = () => {
+        const detachWaitingHooks = () => {
           if (fallbackTimer !== null) {
             clearTimeout(fallbackTimer);
             fallbackTimer = null;
           }
           container?.removeEventListener?.('controllerchange', onControllerChange);
+        };
+
+        const onControllerChange = () => {
+          detachWaitingHooks();
           triggerReload();
         };
 
         container?.addEventListener?.('controllerchange', onControllerChange);
 
         fallbackTimer = setTimeout(() => {
-          fallbackTimer = null;
-          container?.removeEventListener?.('controllerchange', onControllerChange);
+          detachWaitingHooks();
           void fallbackClearAndReload();
         }, deps.swFallbackTimeoutMs);
 
-        if (updateSwFn) {
-          await updateSwFn(true);
-        } else {
-          reg?.waiting?.postMessage({ type: 'SKIP_WAITING' });
+        try {
+          if (updateSwFn) {
+            await updateSwFn(false);
+          } else {
+            reg?.waiting?.postMessage({ type: 'SKIP_WAITING' });
+          }
+        } catch {
+          detachWaitingHooks();
+          await fallbackClearAndReload();
         }
         return true;
       }

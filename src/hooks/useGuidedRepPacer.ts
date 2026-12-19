@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { audioController } from '../core/audioController';
 import { parseTempo } from '../domain/compose';
 import type { WarmupCadence } from '../domain/flowGuidance';
 import type { MetronomePhase } from './useAudioCues';
@@ -159,20 +160,32 @@ export function useGuidedRepPacer({
     setSwitchSecLeft(SWITCH_SEC);
   }, []);
 
-  const enterSeg = useCallback((segIdx: number) => {
+  const enterSeg = useCallback((segIdx: number, anchorMs?: number, phaseOffsetSec = 0) => {
     const seg = cbRef.current.segments[segIdx];
     const durMs = Math.max(400, Math.round((seg.duration * 1000) / ref.current.speed));
+    const now = Date.now();
+    const candidateEnd = anchorMs !== undefined ? anchorMs + durMs : now + durMs;
     ref.current.status = 'running';
     ref.current.segIdx = segIdx;
-    ref.current.phaseEndMs = Date.now() + durMs;
+    ref.current.phaseEndMs = candidateEnd > now + 50 ? candidateEnd : now + durMs;
     setStatus('running');
     setPhase(seg.phase);
     setPhaseLabel(seg.label);
     setPhaseSecLeft(seg.duration);
-    cbRef.current.playMetronomePhase(seg.phase);
+    if (phaseOffsetSec > 0) {
+      // 避免与刚触发的 rep-tick / last-reps 语音/音调在同帧重叠
+      window.setTimeout(() => {
+        if (ref.current.status === 'running' && ref.current.segIdx === segIdx) {
+          cbRef.current.playMetronomePhase(seg.phase);
+        }
+      }, Math.round(phaseOffsetSec * 1000));
+    } else {
+      cbRef.current.playMetronomePhase(seg.phase);
+    }
   }, []);
 
   const start = useCallback(() => {
+    audioController.unlock();
     const now = Date.now();
     ref.current = {
       ...ref.current,
@@ -195,13 +208,16 @@ export function useGuidedRepPacer({
 
   useEffect(() => {
     stop();
-    if (cbRef.current.autoStart) {
-      cbRef.current.onAutoStartConsumed?.();
+    if (!cbRef.current.autoStart) return;
+    cbRef.current.onAutoStartConsumed?.();
+    const timer = window.setTimeout(() => {
       start();
-    }
+    }, 350);
+    return () => window.clearTimeout(timer);
   }, [stepKey, stop, start]);
 
   const skipPrep = useCallback(() => {
+    audioController.unlock();
     if (ref.current.status === 'prep') {
       enterSeg(0);
     } else if (ref.current.status === 'switch-side') {
@@ -215,6 +231,7 @@ export function useGuidedRepPacer({
 
   const pause = useCallback(() => {
     if (ref.current.status !== 'running') return;
+    audioController.cancelSpeech();
     ref.current.pausedRemainingMs = Math.max(200, ref.current.phaseEndMs - Date.now());
     ref.current.status = 'paused';
     setStatus('paused');
@@ -222,6 +239,7 @@ export function useGuidedRepPacer({
 
   const resume = useCallback(() => {
     if (ref.current.status !== 'paused') return;
+    audioController.unlock();
     ref.current.phaseEndMs = Date.now() + ref.current.pausedRemainingMs;
     ref.current.status = 'running';
     setStatus('running');
@@ -283,14 +301,17 @@ export function useGuidedRepPacer({
 
       if (s.status !== 'running') return;
 
+      const curSeg = cb.segments[s.segIdx];
       const remMs = Math.max(0, s.phaseEndMs - now);
-      const secLeft = Math.max(1, Math.ceil((remMs * s.speed) / 1000));
+      const rawSecLeft = Math.max(1, Math.ceil((remMs * s.speed - 0.5) / 1000));
+      const secLeft = curSeg ? Math.min(curSeg.duration, rawSecLeft) : rawSecLeft;
       setPhaseSecLeft(secLeft);
 
       if (remMs <= 0) {
+        const prevEnd = s.phaseEndMs;
         const nextSegIdx = s.segIdx + 1;
         if (nextSegIdx < cb.segments.length) {
-          enterSeg(nextSegIdx);
+          enterSeg(nextSegIdx, prevEnd);
           return;
         }
 
@@ -325,17 +346,30 @@ export function useGuidedRepPacer({
         } else {
           cb.playRepTick?.();
         }
-        enterSeg(0);
+        enterSeg(0, prevEnd, 0.12);
       }
     };
 
     tick();
     const id = window.setInterval(tick, 100);
-    return () => window.clearInterval(id);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, [status, enterSeg, stop]);
 
   const visualPhase: 'idle' | 'start' | 'peak' =
-    status === 'running' ? (phase === 'pause' || phase === 'concentric' ? 'peak' : 'start') : status === 'prep' ? 'start' : 'idle';
+    status === 'running'
+      ? phase === 'pause' || phase === cadence.tempoStart
+        ? 'peak'
+        : 'start'
+      : status === 'prep'
+        ? 'start'
+        : 'idle';
 
   return {
     status,

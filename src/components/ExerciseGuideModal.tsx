@@ -165,8 +165,18 @@ export function ExerciseGuideModal({
     setXhsNotice(null);
   }, [activeTier, clearLaunchTimer]);
 
+  const hydratedStampRef = useRef<string>('');
+
   useEffect(() => {
-    if (!showGuideEditor) return;
+    if (!showGuideEditor) {
+      hydratedStampRef.current = '';
+      return;
+    }
+    const nextStamp = `${videoKey}|${currentOverride?.updatedAt ?? 'none'}`;
+    // 仅在首次打开、切换动作/变式或云端时间戳实际变化时水合，避免后台同步新引用覆盖未保存编辑
+    if (hydratedStampRef.current === nextStamp) return;
+    hydratedStampRef.current = nextStamp;
+
     if (currentOverride && !currentOverride.deletedAt) {
       setUrlInput(currentOverride.url ?? '');
       setStartSecInput(
@@ -180,7 +190,7 @@ export function ExerciseGuideModal({
     }
     setFormError(null);
     setPasteHint(null);
-  }, [showGuideEditor, videoKey, currentOverride]);
+  }, [showGuideEditor, videoKey, currentOverride?.updatedAt, currentOverride?.deletedAt]);
 
   const parsedPreview = useMemo(() => {
     if (!urlInput.trim()) return null;
@@ -239,18 +249,25 @@ export function ExerciseGuideModal({
     }
 
     const manualSec =
-      startSecInput.trim() !== ''
+      showStartSecField && startSecInput.trim() !== ''
         ? /^\d+$/.test(startSecInput.trim())
           ? Number.parseInt(startSecInput.trim(), 10)
           : Number.NaN
         : undefined;
 
-    if (trimmedUrl && manualSec !== undefined && (Number.isNaN(manualSec) || manualSec < 0)) {
+    if (
+      showStartSecField &&
+      trimmedUrl &&
+      manualSec !== undefined &&
+      (Number.isNaN(manualSec) || manualSec < 0)
+    ) {
       setFormError('起播秒数请填写非负整数（如 45）');
       return;
     }
 
-    const parsed = trimmedUrl ? parseVideoUrl(trimmedUrl, manualSec) : null;
+    const parsed = trimmedUrl
+      ? parseVideoUrl(trimmedUrl, showStartSecField ? manualSec : undefined)
+      : null;
     if (trimmedUrl && !parsed) {
       setFormError(
         '未识别到有效链接（支持直接粘贴小红书/B站/YouTube 分享文案，或留空只保存文字笔记）',
@@ -258,12 +275,16 @@ export function ExerciseGuideModal({
       return;
     }
 
+    const supportsStartSec = parsed?.provider === 'youtube' || parsed?.provider === 'bilibili';
+
     setSavingGuide(true);
     setFormError(null);
     try {
       await setExerciseVideoOverride(videoKey, {
         ...(parsed ? { url: parsed.watchUrl } : {}),
-        ...(parsed?.startSec !== undefined ? { startSec: parsed.startSec } : {}),
+        ...(supportsStartSec && parsed?.startSec !== undefined
+          ? { startSec: parsed.startSec }
+          : {}),
         ...(trimmedNote ? { note: trimmedNote } : {}),
       });
       setShowGuideEditor(false);
@@ -541,7 +562,7 @@ export function ExerciseGuideModal({
             <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-0.5 text-xs">
               <button
                 type="button"
-                onClick={() => setPreviewTier(1)}
+                onClick={() => setPreviewTier(tier === 4 ? 1 : undefined)}
                 className={`rounded-lg px-2.5 py-1 font-bold ${
                   activeTier !== 4
                     ? 'bg-[var(--bg-card-elevated)] text-[var(--text-primary)]'

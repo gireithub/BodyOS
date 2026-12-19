@@ -176,6 +176,8 @@ export function useUnifiedStepTimer({
     if (m === 'timed') {
       engineRef.current.totalSec = dur;
       engineRef.current.phaseEndMs = now + dur * 1000;
+      // 预置首段呼吸为 'inhale'，避免刚进入 running 时 playCheck() 与 playBreathCue('inhale') 同帧重叠
+      engineRef.current.lastBreathPhase = 'inhale';
       setTotalSec(dur);
       setRemainingSec(dur);
       a.playCheck();
@@ -213,10 +215,12 @@ export function useUnifiedStepTimer({
 
   useEffect(() => {
     stop();
-    if (optsRef.current.autoStart) {
-      optsRef.current.onAutoStartConsumed?.();
+    if (!optsRef.current.autoStart) return;
+    optsRef.current.onAutoStartConsumed?.();
+    const timer = window.setTimeout(() => {
       start();
-    }
+    }, 350);
+    return () => window.clearTimeout(timer);
   }, [stepKey, durationSec, holdSecPerRep, stop, start]);
 
   const skipPrep = useCallback(() => {
@@ -257,7 +261,10 @@ export function useUnifiedStepTimer({
     if (st === 'running') {
       const now = Date.now();
       const currentRemMs = Math.max(0, engineRef.current.phaseEndMs - now);
-      const nextRemMs = Math.max(5000, currentRemMs + delta * 1000);
+      const nextRemMs =
+        delta < 0
+          ? Math.max(1000, Math.min(currentRemMs, currentRemMs + delta * 1000))
+          : Math.max(5000, currentRemMs + delta * 1000);
       engineRef.current.phaseEndMs = now + nextRemMs;
       const nextRemSec = Math.ceil(nextRemMs / 1000);
       if (nextRemSec > engineRef.current.totalSec) {
@@ -266,7 +273,11 @@ export function useUnifiedStepTimer({
       }
       setRemainingSec(nextRemSec);
     } else if (st === 'paused') {
-      const nextRemMs = Math.max(5000, engineRef.current.pausedRemainingMs + delta * 1000);
+      const currentRemMs = engineRef.current.pausedRemainingMs;
+      const nextRemMs =
+        delta < 0
+          ? Math.max(1000, Math.min(currentRemMs, currentRemMs + delta * 1000))
+          : Math.max(5000, currentRemMs + delta * 1000);
       engineRef.current.pausedRemainingMs = nextRemMs;
       const nextRemSec = Math.ceil(nextRemMs / 1000);
       if (nextRemSec > engineRef.current.totalSec) {
@@ -389,15 +400,19 @@ export function useUnifiedStepTimer({
               opts.onComplete();
             }
           } else {
+            const prevEnd = eng.phaseEndMs;
+            const relaxDurMs = HOLD_RELAX_SEC * 1000;
             eng.holdPhase = 'relax';
-            eng.phaseEndMs = now + HOLD_RELAX_SEC * 1000;
+            eng.phaseEndMs = prevEnd + relaxDurMs > now + 50 ? prevEnd + relaxDurMs : now + relaxDurMs;
             setHoldPhase('relax');
             setHoldSecLeft(HOLD_RELAX_SEC);
             opts.audio.playMetronomePhase('eccentric');
           }
         } else {
+          const prevEnd = eng.phaseEndMs;
+          const holdDurMs = opts.holdSecPerRep * 1000;
           eng.holdPhase = 'hold';
-          eng.phaseEndMs = now + opts.holdSecPerRep * 1000;
+          eng.phaseEndMs = prevEnd + holdDurMs > now + 50 ? prevEnd + holdDurMs : now + holdDurMs;
           setHoldPhase('hold');
           setHoldSecLeft(opts.holdSecPerRep);
           opts.audio.playMetronomePhase('concentric');

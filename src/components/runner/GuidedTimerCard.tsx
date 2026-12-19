@@ -164,9 +164,11 @@ export function GuidedTimerCard({
                   ? '待开始'
                   : timer.status === 'paused'
                     ? '已暂停'
-                    : timer.holdPhase === 'hold'
-                      ? `保持发力 ${timer.holdSecLeft}s`
-                      : `放松回落 ${timer.holdSecLeft}s`}
+                    : timer.status === 'done'
+                      ? '本组已完成'
+                      : timer.holdPhase === 'hold'
+                        ? `保持发力 ${timer.holdSecLeft}s`
+                        : `放松回落 ${timer.holdSecLeft}s`}
               </span>
               <span className="tabular-nums text-4xl font-black text-[var(--text-primary)]">
                 {timer.holdRepsDone}

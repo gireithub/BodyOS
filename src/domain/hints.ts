@@ -19,7 +19,12 @@ export function computeTodayHints(
   const validWorkouts = workouts.filter((w) => !w.deletedAt);
   const trainedToday = validWorkouts.some((w) => w.date === today);
 
-  const sortedWorkouts = [...validWorkouts].sort((a, b) => compareClock(a, b));
+  const sortedWorkouts = [...validWorkouts].sort((a, b) =>
+    compareClock(
+      { updatedAt: a.endedAt, updatedBy: a.updatedBy },
+      { updatedAt: b.endedAt, updatedBy: b.updatedBy },
+    ),
+  );
   const lastWorkout = sortedWorkouts[sortedWorkouts.length - 1];
 
   const nextFocus =

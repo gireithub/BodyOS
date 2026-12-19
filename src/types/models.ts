@@ -122,6 +122,7 @@ export interface FlowItem {
 
 export interface FlowTemplate extends Unit {
   id: string;
+  name?: string;
   kind: 'warmup' | 'stretch' | 'acute';
   items: FlowItem[];
   prependFlowIds?: string[];
@@ -261,6 +262,7 @@ export interface WorkoutExerciseLog {
   variantName?: string;
   loadMode: LoadMode;
   repUnit: RepUnit;
+  measure?: 'reps' | 'time';
   deload: boolean;
   sets: WorkoutSetLog[];
 }
@@ -268,6 +270,8 @@ export interface WorkoutExerciseLog {
 export interface WorkoutLog extends SyncRecord {
   session: SessionRef;
   advancesQueue: boolean;
+  isAdHoc?: boolean;
+  queueAt?: ISO;
   outcome: 'completed' | 'incomplete';
   startedAt: ISO;
   endedAt: ISO;
@@ -381,6 +385,7 @@ export interface DraftMainExercise {
   tier: ResistanceTier;
   loadMode: LoadMode;
   repUnit: RepUnit;
+  measure?: 'reps' | 'time';
   tempoStart: 'eccentric' | 'concentric';
   toFailure: boolean;
   deload: boolean;
@@ -416,6 +421,7 @@ export interface WorkoutDraftPayload {
   editingLogId?: string;
   editingLogDate?: LocalDate;
   originalAdvancesQueue?: boolean;
+  originalQueueAt?: ISO;
 }
 
 export interface RehabDraftStep {

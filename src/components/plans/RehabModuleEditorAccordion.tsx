@@ -259,6 +259,7 @@ export function RehabModuleEditorAccordion({
   onSaved,
 }: RehabModuleEditorAccordionProps) {
   const commitPlansUpdate = useAppStore((s) => s.commitPlansUpdate);
+  const updateRehabState = useAppStore((s) => s.updateRehabState);
   const allExercises = useMemo(() => listActiveExercises(plans), [plans]);
   const customIds = useMemo(
     () =>
@@ -289,8 +290,9 @@ export function RehabModuleEditorAccordion({
     structuredClone(mod.minimalItems ?? []),
   );
   const [dirty, setDirty] = useState(false);
+  const [remoteUpdatedWhileDirty, setRemoteUpdatedWhileDirty] = useState(false);
 
-  useEffect(() => {
+  const hydrateFromMod = () => {
     setName(mod.name);
     setSided(Boolean(mod.sided));
     setScheduleType(mod.schedule.type);
@@ -300,8 +302,18 @@ export function RehabModuleEditorAccordion({
     setMinimalItems(structuredClone(mod.minimalItems ?? []));
     setStageIdx((i) => Math.min(i, Math.max(0, mod.stages.length - 1)));
     setDirty(false);
+    setRemoteUpdatedWhileDirty(false);
     setConfirmDelete(false);
     setError('');
+  };
+
+  useEffect(() => {
+    if (dirty) {
+      setRemoteUpdatedWhileDirty(true);
+      return;
+    }
+    hydrateFromMod();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mod.id, mod.updatedAt]);
 
   const currentStage = stages[stageIdx] ?? stages[0];
@@ -333,7 +345,14 @@ export function RehabModuleEditorAccordion({
           ...(minimalItems.length > 0 ? { minimalItems } : {}),
         }),
       );
+      // 若删减了阶段数，自动钳制当前用户所处 stage 到有效范围内
+      const curUserStage = useAppStore.getState().state?.rehabStates[mod.id]?.stage;
+      const maxStageNum = Math.max(1, stages.length);
+      if (curUserStage !== undefined && curUserStage > maxStageNum) {
+        await updateRehabState(mod.id, { stage: maxStageNum, clearSnooze: true });
+      }
       setDirty(false);
+      setRemoteUpdatedWhileDirty(false);
       onSaved(`已保存康复模块「${name.trim()}」`);
     } catch (err) {
       setError(err instanceof Error ? err.message : '保存模块失败');
@@ -385,6 +404,18 @@ export function RehabModuleEditorAccordion({
 
       {open && (
         <div className="space-y-4 border-t border-[var(--border-subtle)] p-4 text-xs">
+          {remoteUpdatedWhileDirty && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] font-bold text-amber-300">
+              <span>云端康复模块已更新，当前保留你的本地草稿。</span>
+              <button
+                type="button"
+                onClick={hydrateFromMod}
+                className="shrink-0 rounded-lg bg-amber-500/20 px-2.5 py-1 text-amber-200"
+              >
+                放弃草稿并载入最新
+              </button>
+            </div>
+          )}
           {/* 基础信息 */}
           <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-3.5 sm:grid-cols-2">
             <div className="space-y-1">
@@ -844,7 +875,10 @@ export function NewRehabModuleCard({ plans, onSaved }: NewRehabModuleCardProps) 
     );
   }
 
+  const [creating, setCreating] = useState(false);
+
   const handleCreate = async () => {
+    if (creating) return;
     if (!name.trim()) {
       setError('请填写新康复模块名称');
       return;
@@ -856,6 +890,7 @@ export function NewRehabModuleCard({ plans, onSaved }: NewRehabModuleCardProps) 
     }
     const firstEx = allExercises.find((e) => e.kind === 'rehab') ?? allExercises[0];
     setError('');
+    setCreating(true);
     try {
       await commitPlansUpdate((prev) =>
         upsertRehabModuleInPlans(prev, {
@@ -884,6 +919,8 @@ export function NewRehabModuleCard({ plans, onSaved }: NewRehabModuleCardProps) 
       onSaved(`已创建康复模块「${name.trim()}」，现已同步出现在今日页`);
     } catch (err) {
       setError(err instanceof Error ? err.message : '创建模块失败');
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -952,10 +989,11 @@ export function NewRehabModuleCard({ plans, onSaved }: NewRehabModuleCardProps) 
         </button>
         <button
           type="button"
+          disabled={creating}
           onClick={() => void handleCreate()}
-          className="tap-scale rounded-xl bg-[var(--accent)] px-4 py-2 font-black text-[var(--accent-fg)]"
+          className="tap-scale rounded-xl bg-[var(--accent)] px-4 py-2 font-black text-[var(--accent-fg)] disabled:opacity-50"
         >
-          创建模块
+          {creating ? '创建中…' : '创建模块'}
         </button>
       </div>
     </div>

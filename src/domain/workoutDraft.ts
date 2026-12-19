@@ -27,7 +27,8 @@ function resolveFlowSteps(
 ): DraftFlowStep[] {
   const result: DraftFlowStep[] = [];
   items.forEach((item, idx) => {
-    const ex = exercisesMap[item.exerciseId] ?? plans.customExercises[item.exerciseId];
+    const customEx = plans.customExercises[item.exerciseId];
+    const ex = exercisesMap[item.exerciseId] ?? (customEx && !customEx.deletedAt ? customEx : undefined);
     if (!ex) return;
 
     let warmupWeightKg: number | undefined;
@@ -68,7 +69,7 @@ export function buildWorkoutDraft(
   nowMs: number = Date.now(),
 ): ActiveSessionDraft {
   const session = plans.sessions[sessionRef.day];
-  if (!session) {
+  if (!session || session.deletedAt) {
     throw new Error(`未找到训练日模板: ${sessionRef.day}`);
   }
 
@@ -77,12 +78,13 @@ export function buildWorkoutDraft(
   const deload = isDeloadSession(plans.cycle, sessionRef.week, sessionRef.day);
 
   // 1. 动态热身（含前置流）
-  const warmupFlow = plans.flows[session.warmupFlowId];
+  const rawWarmupFlow = plans.flows[session.warmupFlowId];
+  const warmupFlow = rawWarmupFlow && !rawWarmupFlow.deletedAt ? rawWarmupFlow : undefined;
   const warmupItems: DraftFlowStep[] = [];
   if (warmupFlow) {
     for (const preId of warmupFlow.prependFlowIds ?? []) {
       const preFlow = plans.flows[preId];
-      if (preFlow) {
+      if (preFlow && !preFlow.deletedAt) {
         warmupItems.push(
           ...resolveFlowSteps(preFlow.items, `pre-${preId}`, true, exercisesMap, plans, state),
         );
@@ -96,7 +98,8 @@ export function buildWorkoutDraft(
   // 2. 主训动作与各组目标
   const mainExercises: DraftMainExercise[] = [];
   for (const item of session.exercises) {
-    const ex = exercisesMap[item.exerciseId] ?? plans.customExercises[item.exerciseId];
+    const customEx = plans.customExercises[item.exerciseId];
+    const ex = exercisesMap[item.exerciseId] ?? (customEx && !customEx.deletedAt ? customEx : undefined);
     const presc = item.weeks[sessionRef.week];
     if (!ex || !presc) continue;
     const target = composeExerciseTarget(
@@ -124,6 +127,7 @@ export function buildWorkoutDraft(
       tier: target.tier,
       loadMode: target.loadMode,
       repUnit: target.repUnit,
+      measure: target.measure,
       tempoStart: ex.tempoStart ?? 'eccentric',
       toFailure: target.toFailure,
       deload: target.deload,
@@ -135,7 +139,8 @@ export function buildWorkoutDraft(
   }
 
   // 3. 静态拉伸
-  const stretchFlow = plans.flows[session.stretchFlowId];
+  const rawStretchFlow = plans.flows[session.stretchFlowId];
+  const stretchFlow = rawStretchFlow && !rawStretchFlow.deletedAt ? rawStretchFlow : undefined;
   const stretchItems = stretchFlow
     ? resolveFlowSteps(stretchFlow.items, 'st', false, exercisesMap, plans, state)
     : [];
@@ -210,11 +215,14 @@ export function draftToWorkoutLog(
     endedAt: ISO;
     outcome: 'completed' | 'incomplete';
     advancesQueue: boolean;
+    queueAt?: ISO;
     note?: string;
   },
 ): Omit<WorkoutLog, 'updatedAt' | 'updatedBy'> {
-  const warmupDone = payload.warmupItems.some((i) => i.completed);
-  const stretchDone = payload.stretchItems.some((i) => i.completed);
+  const warmupDone =
+    payload.warmupItems.length > 0 && payload.warmupItems.every((i) => i.completed);
+  const stretchDone =
+    payload.stretchItems.length > 0 && payload.stretchItems.every((i) => i.completed);
   const trimmedNote = (options.note ?? payload.note).trim();
 
   return {
@@ -222,6 +230,8 @@ export function draftToWorkoutLog(
     date: options.date,
     session: payload.session,
     advancesQueue: options.advancesQueue,
+    ...(payload.isAdHoc ? { isAdHoc: true } : {}),
+    ...(options.queueAt ? { queueAt: options.queueAt } : {}),
     outcome: options.outcome,
     startedAt: payload.startedAt,
     endedAt: options.endedAt,
@@ -233,6 +243,7 @@ export function draftToWorkoutLog(
       variantName: ex.displayName,
       loadMode: ex.loadMode,
       repUnit: ex.repUnit,
+      ...(ex.measure === 'time' ? { measure: 'time' as const } : {}),
       deload: ex.deload,
       sets: ex.sets.map((s) => ({
         ...(s.targetWeightKg !== undefined ? { targetWeightKg: s.targetWeightKg } : {}),
@@ -330,12 +341,21 @@ export function buildWorkoutDraftFromLog(
   state: StateFile,
   exercisesMap: Record<string, ExerciseDef>,
   nowMs: number = Date.now(),
+  inferredIsAdHoc?: boolean,
 ): ActiveSessionDraft {
-  const baseDraft = buildWorkoutDraft(log.session, false, plans, state, exercisesMap, nowMs);
+  const resolvedIsAdHoc = log.isAdHoc ?? inferredIsAdHoc ?? false;
+  const baseDraft = buildWorkoutDraft(
+    log.session,
+    resolvedIsAdHoc,
+    plans,
+    state,
+    exercisesMap,
+    nowMs,
+  );
   const payload = baseDraft.payload as WorkoutDraftPayload;
 
   const usedLogIdx = new Set<number>();
-  const mainExercises = payload.mainExercises.map((draftEx, idx) => {
+  const mainExercises: DraftMainExercise[] = payload.mainExercises.map((draftEx, idx) => {
     let matchedIdx = -1;
     if (
       idx < log.exercises.length &&
@@ -353,23 +373,70 @@ export function buildWorkoutDraftFromLog(
     usedLogIdx.add(matchedIdx);
     const savedEx = log.exercises[matchedIdx];
 
-    const sets = draftEx.sets.map((draftSet, sIdx) => {
+    // 保留原已记录组的目标/节奏/技术/等级快照，避免中途改计划使已打卡组失效
+    const maxSets = Math.max(draftEx.sets.length, savedEx.sets.length);
+    const sets = Array.from({ length: maxSets }, (_, sIdx) => {
       const savedSet = savedEx.sets[sIdx];
+      const draftSet = draftEx.sets[sIdx];
       if (!savedSet) return draftSet;
       return {
-        ...draftSet,
+        ...(savedSet.targetWeightKg !== undefined
+          ? { targetWeightKg: savedSet.targetWeightKg }
+          : {}),
         ...(savedSet.actualWeightKg !== undefined
           ? { actualWeightKg: savedSet.actualWeightKg }
           : {}),
+        targetReps: savedSet.targetReps,
         actualReps: savedSet.actualReps,
+        tempo: savedSet.tempo,
+        ...(savedSet.technique
+          ? { technique: savedSet.technique as DraftMainExercise['technique'] }
+          : {}),
+        restSec: savedSet.restSec,
         completed: savedSet.completed,
       };
     });
 
     return {
       ...draftEx,
+      displayName: savedEx.variantName ?? draftEx.displayName,
+      tier: savedEx.tier,
+      loadMode: savedEx.loadMode,
+      repUnit: savedEx.repUnit,
+      ...(savedEx.measure ? { measure: savedEx.measure } : {}),
+      deload: savedEx.deload,
       sets,
     };
+  });
+
+  // 保留原日志中已被移出当前模板的动作，防止补练保存时丢失历史已打卡动作
+  log.exercises.forEach((savedEx, idx) => {
+    if (usedLogIdx.has(idx)) return;
+    const customEx = plans.customExercises[savedEx.exerciseId];
+    const exDef = exercisesMap[savedEx.exerciseId] ?? customEx;
+    mainExercises.push({
+      exerciseId: savedEx.exerciseId,
+      displayName: savedEx.variantName ?? exDef?.name ?? savedEx.exerciseId,
+      tier: savedEx.tier,
+      loadMode: savedEx.loadMode,
+      repUnit: savedEx.repUnit,
+      measure: savedEx.measure ?? exDef?.measure ?? 'reps',
+      tempoStart: exDef?.tempoStart ?? 'eccentric',
+      toFailure: Boolean(exDef?.toFailure) && !savedEx.deload,
+      deload: savedEx.deload,
+      cues: exDef?.cues ?? ['动作控制稳定', '全幅发力', '保持核心收紧'],
+      targetTags: exDef?.targetTags ?? [],
+      sets: savedEx.sets.map((s) => ({
+        ...(s.targetWeightKg !== undefined ? { targetWeightKg: s.targetWeightKg } : {}),
+        ...(s.actualWeightKg !== undefined ? { actualWeightKg: s.actualWeightKg } : {}),
+        targetReps: s.targetReps,
+        actualReps: s.actualReps,
+        tempo: s.tempo,
+        ...(s.technique ? { technique: s.technique as DraftMainExercise['technique'] } : {}),
+        restSec: s.restSec,
+        completed: s.completed,
+      })),
+    });
   });
 
   const warmupItems = log.warmupDone
@@ -399,6 +466,7 @@ export function buildWorkoutDraftFromLog(
 
   const nextPayload: WorkoutDraftPayload = {
     ...payload,
+    isAdHoc: resolvedIsAdHoc,
     startedAt: log.startedAt,
     phase,
     warmupItems,
@@ -410,6 +478,7 @@ export function buildWorkoutDraftFromLog(
     editingLogId: log.id,
     editingLogDate: log.date,
     originalAdvancesQueue: log.advancesQueue,
+    originalQueueAt: log.queueAt ?? log.endedAt,
   };
 
   return {

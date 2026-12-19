@@ -65,7 +65,7 @@ function meetsCriteria(
     if (c.type === 'boolean') {
       if (val !== true) return false;
     } else if (c.type === 'number') {
-      if (typeof val !== 'number') return false;
+      if (typeof val !== 'number' || !Number.isFinite(val)) return false;
       if (c.threshold !== undefined && val < c.threshold) return false;
     }
   }
@@ -90,6 +90,14 @@ export interface UpgradeEvaluation {
  * - 至少有 minCheckInDays 天填过晚间记录
  * - 若在 snoozedUntil 静默期内，eligible 为 false 且 snoozed 为 true
  */
+function rehabLogHasCompletedWork(log: RehabLog): boolean {
+  if (log.completedItemIds.length > 0) return true;
+  if (log.itemSets) {
+    return Object.values(log.itemSets).some((n) => typeof n === 'number' && n > 0);
+  }
+  return false;
+}
+
 export function evaluateRehabUpgrade(
   module: RehabModule,
   rehabState: Pick<RehabState, 'stage' | 'snoozedUntil'>,
@@ -97,8 +105,9 @@ export function evaluateRehabUpgrade(
   rehabLogs: RehabLog[],
   checkIns: DailyCheckInLog[],
 ): UpgradeEvaluation {
-  const stageDef = module.stages.find((s) => s.stage === rehabState.stage);
-  const nextStageDef = module.stages.find((s) => s.stage === rehabState.stage + 1);
+  const sortedStages = [...module.stages].sort((a, b) => a.stage - b.stage);
+  const stageDef = sortedStages.find((s) => s.stage === rehabState.stage);
+  const nextStageDef = sortedStages.find((s) => s.stage > rehabState.stage);
   const rule = stageDef?.upgradeRule;
 
   if (!stageDef || !nextStageDef || !rule) {
@@ -113,6 +122,7 @@ export function evaluateRehabUpgrade(
     };
   }
 
+  const isAnkleModule = module.id === 'right-ankle';
   const snoozed = Boolean(rehabState.snoozedUntil && today < rehabState.snoozedUntil);
   const windowDates: LocalDate[] = [];
   for (let i = rule.windowDays - 1; i >= 0; i--) {
@@ -124,51 +134,73 @@ export function evaluateRehabUpgrade(
     if (!c.deletedAt) checkInByDate.set(c.date, c);
   }
 
-  const dailyLogsByDate = new Map<LocalDate, RehabLog[]>();
+  const qualifyingLogsByDate = new Map<LocalDate, RehabLog[]>();
   for (const log of rehabLogs) {
     if (log.deletedAt || log.moduleId !== module.id) continue;
-    if (log.mode !== 'daily' || log.stage !== rehabState.stage) continue;
-    const arr = dailyLogsByDate.get(log.date) ?? [];
+    if (log.mode !== 'daily' && log.mode !== 'core_strength') continue;
+    if (log.stage !== rehabState.stage) continue;
+    const arr = qualifyingLogsByDate.get(log.date) ?? [];
     arr.push(log);
-    dailyLogsByDate.set(log.date, arr);
+    qualifyingLogsByDate.set(log.date, arr);
   }
+
+  const meetsItemCompletion = (log: RehabLog): boolean => {
+    const expected = resolveRehabItems(
+      stageDef.items,
+      log.usedResistanceBand ?? false,
+      'right',
+      { moduleId: module.id },
+    );
+    if (expected.length === 0) return rehabLogHasCompletedWork(log);
+    const minNeeded = Math.max(1, Math.ceil(expected.length * 0.5));
+    const expectedIds = new Set(expected.map((it) => it.id));
+    const doneCount = log.completedItemIds.filter((id) => expectedIds.has(id)).length;
+    return doneCount >= minNeeded || log.completedItemIds.length >= minNeeded;
+  };
 
   let passDays = 0;
   let recordedCheckInDays = 0;
   let blockedByPain = false;
 
   for (const d of windowDates) {
-    const ci = checkInByDate.get(d);
-    if (ci?.morning?.stiffness === 'worse') {
-      blockedByPain = true;
-    }
-    if (ci?.evening) {
-      recordedCheckInDays += 1;
-      if (ci.evening.sharpPain || ci.evening.anklePain > 3) {
+    if (isAnkleModule) {
+      const ci = checkInByDate.get(d);
+      if (ci?.morning?.stiffness === 'worse') {
         blockedByPain = true;
+      }
+      if (ci?.evening) {
+        recordedCheckInDays += 1;
+        if (ci.evening.sharpPain || ci.evening.anklePain > 3) {
+          blockedByPain = true;
+        }
       }
     }
 
-    const dayLogs = dailyLogsByDate.get(d) ?? [];
-    const passedToday = dayLogs.some((l) => meetsCriteria(stageDef.criteria, l.assessment));
+    const dayLogs = qualifyingLogsByDate.get(d) ?? [];
+    const passedToday = dayLogs.some(
+      (l) => meetsCriteria(stageDef.criteria, l.assessment) && meetsItemCompletion(l),
+    );
     if (passedToday) {
       passDays += 1;
-      const nextDayCi = checkInByDate.get(addDays(d, 1));
-      if (nextDayCi?.evening) {
-        if (
-          nextDayCi.evening.sharpPain ||
-          nextDayCi.evening.anklePain > rule.maxPainNextDay
-        ) {
-          blockedByPain = true;
+      if (isAnkleModule) {
+        const nextDayCi = checkInByDate.get(addDays(d, 1));
+        if (nextDayCi?.evening) {
+          if (
+            nextDayCi.evening.sharpPain ||
+            nextDayCi.evening.anklePain > rule.maxPainNextDay
+          ) {
+            blockedByPain = true;
+          }
         }
       }
     }
   }
 
+  const requiredCheckIns = isAnkleModule ? rule.minCheckInDays : 0;
   const meetsAll =
     !blockedByPain &&
     passDays >= rule.requiredPassDays &&
-    recordedCheckInDays >= rule.minCheckInDays;
+    recordedCheckInDays >= requiredCheckIns;
 
   return {
     eligible: meetsAll && !snoozed,
@@ -177,7 +209,7 @@ export function evaluateRehabUpgrade(
     passDays,
     requiredPassDays: rule.requiredPassDays,
     recordedCheckInDays,
-    minCheckInDays: rule.minCheckInDays,
+    minCheckInDays: requiredCheckIns,
     blockedByPain,
   };
 }
@@ -193,6 +225,7 @@ export function computeRehabStreak(
   const doneDates = new Set<LocalDate>();
   for (const l of rehabLogs) {
     if (l.deletedAt || l.moduleId !== moduleId) continue;
+    if (!rehabLogHasCompletedWork(l)) continue;
     if (l.mode === 'daily' || l.mode === 'protective' || l.mode === 'minimal') {
       doneDates.add(l.date);
     }
@@ -233,9 +266,36 @@ export function computeWeeklyRehabProgress(
   const creditedDates = new Set<LocalDate>();
   let linkedWorkoutDoneToday = false;
 
+  const modExerciseIds = new Set<string>([
+    ...(mod?.stages.flatMap((s) => s.items.map((i) => i.exerciseId)) ?? []),
+    ...(mod?.quickItems?.map((i) => i.exerciseId) ?? []),
+    ...(mod?.minimalItems?.map((i) => i.exerciseId) ?? []),
+  ]);
+
+  const workoutQualifiesForRehab = (w: WorkoutLog): boolean => {
+    if (w.outcome === 'completed') return true;
+    let totalSets = 0;
+    let completedSets = 0;
+    let completedLinkedEx = false;
+    for (const ex of w.exercises) {
+      for (const s of ex.sets) {
+        totalSets += 1;
+        if (s.completed) {
+          completedSets += 1;
+          if (modExerciseIds.has(ex.exerciseId)) {
+            completedLinkedEx = true;
+          }
+        }
+      }
+    }
+    if (completedLinkedEx) return true;
+    return totalSets > 0 && completedSets / totalSets >= 0.5;
+  };
+
   for (const log of rehabLogs) {
     if (log.deletedAt || log.moduleId !== moduleId) continue;
     if (log.mode === 'acute_relief') continue;
+    if (!rehabLogHasCompletedWork(log)) continue;
     if (log.date >= monday && log.date <= sunday) {
       creditedDates.add(log.date);
     }
@@ -245,6 +305,7 @@ export function computeWeeklyRehabProgress(
     if (w.deletedAt) continue;
     const sessionTpl = plans.sessions[w.session.day];
     if (!sessionTpl?.countsTowardRehabIds?.includes(moduleId)) continue;
+    if (!workoutQualifiesForRehab(w)) continue;
     if (w.date >= monday && w.date <= sunday) {
       creditedDates.add(w.date);
     }
@@ -270,12 +331,27 @@ export function resolveRehabItems(
   items: RehabItem[],
   useResistanceBand: boolean,
   affectedSide: 'right' | 'left' = 'right',
+  options?: { moduleId?: string; ignoreBandCondition?: boolean },
 ): ResolvedRehabItem[] {
-  const affectedLabel = affectedSide === 'right' ? '右脚' : '左脚';
-  const otherLabel = affectedSide === 'right' ? '左脚' : '右脚';
+  const isAnkle = !options?.moduleId || options.moduleId === 'right-ankle';
+  const affectedLabel = isAnkle
+    ? affectedSide === 'right'
+      ? '右脚'
+      : '左脚'
+    : affectedSide === 'right'
+      ? '右侧'
+      : '左侧';
+  const otherLabel = isAnkle
+    ? affectedSide === 'right'
+      ? '左脚'
+      : '右脚'
+    : affectedSide === 'right'
+      ? '左侧'
+      : '右侧';
 
   return items
     .filter((item) => {
+      if (options?.ignoreBandCondition) return true;
       const cond = item.bandCondition ?? 'always';
       if (cond === 'with-band') return useResistanceBand;
       if (cond === 'without-band') return !useResistanceBand;
@@ -317,7 +393,10 @@ export function resolveRehabModeItems(
     rawItems = mod.quickItems;
   }
 
-  return resolveRehabItems(rawItems, rState.useResistanceBand, rState.affectedSide ?? 'right');
+  return resolveRehabItems(rawItems, rState.useResistanceBand, rState.affectedSide ?? 'right', {
+    moduleId: mod.id,
+    ignoreBandCondition: mode === 'protective',
+  });
 }
 
 export interface RehabTodayProgress {

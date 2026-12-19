@@ -194,6 +194,10 @@ export async function resolveInitialGitHubConfig(
   if (isDurableConfigExplicitlyCleared(storage)) {
     return { config: null, source: 'none' };
   }
+  const dbExplicitlyCleared = await getLocalSetting<boolean>(database, 'github:explicitlyCleared');
+  if (dbExplicitlyCleared) {
+    return { config: null, source: 'none' };
+  }
 
   const readLegacy = options?.readLegacyV3 ?? readLegacyV3GitHubConfig;
   const legacyConfig = normalizeGitHubConfig(await readLegacy());

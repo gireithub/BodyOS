@@ -94,4 +94,44 @@ describe('domain/queue', () => {
       session: { cycle: 1, week: 2, day: 'D1' },
     });
   });
+
+  it('does not rewind queue when editing an older workout note or resuming after settlement, and continues same week when a day is deleted', () => {
+    const w1: WorkoutLog = {
+      ...makeWorkout('w-edit-1', 1, 1, 'D1', '2026-12-01T10:00:00.000Z'),
+      // Simulate editing W1D1 note days later (updatedAt bumped, endedAt stays original)
+      updatedAt: '2026-12-20T10:00:00.000Z',
+    };
+    const w2 = makeWorkout('w-edit-2', 1, 1, 'D2', '2026-12-02T10:00:00.000Z');
+    expect(deriveQueueState(cycle, [w1, w2], [], [])).toEqual({
+      status: 'ready',
+      session: { cycle: 1, week: 1, day: 'D3' },
+    });
+
+    // Resuming W4D5 after Cycle 1 settlement must NOT reopen Cycle 1
+    const w4d5: WorkoutLog = {
+      ...makeWorkout('w-edit-45', 1, 4, 'D5', '2026-12-25T10:00:00.000Z'),
+      updatedAt: '2026-12-25T18:00:00.000Z',
+      endedAt: '2026-12-25T18:00:00.000Z',
+      queueAt: '2026-12-25T10:00:00.000Z',
+    };
+    const settle1: CycleSettlement = {
+      id: 'settlement-cycle-1',
+      date: '2026-12-25',
+      updatedAt: '2026-12-25T12:00:00.000Z',
+      updatedBy: 'dev-a',
+      cycle: 1,
+      decisions: [],
+    };
+    expect(deriveQueueState(cycle, [w4d5], [], [settle1])).toEqual({
+      status: 'ready',
+      session: { cycle: 2, week: 1, day: 'D1' },
+    });
+
+    // Deleting D2 after completing W1D2 continues with W1D3 instead of skipping to W2D1
+    const cycleWithoutD2 = { weeks: 4, days: ['D1', 'D3', 'D4', 'D5'] };
+    expect(deriveQueueState(cycleWithoutD2, [w2], [], [])).toEqual({
+      status: 'ready',
+      session: { cycle: 1, week: 1, day: 'D3' },
+    });
+  });
 });

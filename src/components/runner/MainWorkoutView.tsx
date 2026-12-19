@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { EXERCISE_MAP } from '../../catalog/exercises';
-import { stepDumbbellWeight } from '../../domain/compose';
+import { exerciseUsesWeightAtTier, stepDumbbellWeight } from '../../domain/compose';
 import { resolveSwitchSideSec } from '../../domain/metronomeEngine';
 import { resolveExerciseMedia } from '../../domain/videoLinks';
 import type { AudioCuesApi } from '../../hooks/useAudioCues';
@@ -32,8 +32,10 @@ import type {
   DraftSetState,
   ExerciseDef,
   RestTimerState,
+  TechniqueKind,
   WorkoutLog,
 } from '../../types/models';
+import { GuidedTimerCard } from './GuidedTimerCard';
 import { formatClock, type FlashTone } from './RunnerShell';
 
 const TECHNIQUE_LABEL: Record<string, string> = {
@@ -57,9 +59,10 @@ const LOAD_MODE_SUFFIX: Record<DraftMainExercise['loadMode'], string> = {
 function findLastSessionSummary(
   workouts: WorkoutLog[],
   exerciseId: string,
+  excludeLogId?: string,
 ): { date: string; summary: string } | null {
   const sorted = workouts
-    .filter((w) => !w.deletedAt)
+    .filter((w) => !w.deletedAt && w.id !== excludeLogId)
     .sort((a, b) => (a.endedAt < b.endedAt ? 1 : -1));
 
   for (const w of sorted) {
@@ -67,8 +70,9 @@ function findLastSessionSummary(
     if (!ex) continue;
     const doneSets = ex.sets.filter((s) => s.completed);
     if (doneSets.length === 0) continue;
-    const weights = new Set(doneSets.map((s) => s.actualWeightKg ?? s.targetWeightKg ?? 0));
-    const repsStr = doneSets.map((s) => s.actualReps).join('/');
+    const unitSuffix = ex.measure === 'time' ? 's' : '';
+    const weights = new Set(doneSets.map((s) => s.actualWeightKg ?? 0));
+    const repsStr = doneSets.map((s) => `${s.actualReps}${unitSuffix}`).join('/');
     if (weights.size === 1) {
       const kg = Array.from(weights)[0];
       return {
@@ -79,7 +83,10 @@ function findLastSessionSummary(
     return {
       date: w.date.slice(5),
       summary: doneSets
-        .map((s) => `${s.actualWeightKg ? `${s.actualWeightKg}kg×` : ''}${s.actualReps}`)
+        .map(
+          (s) =>
+            `${s.actualWeightKg ? `${s.actualWeightKg}kg×` : '自重×'}${s.actualReps}${unitSuffix}`,
+        )
         .join(' · '),
     };
   }
@@ -95,6 +102,7 @@ function MetronomeBar({
   hasPendingSet,
   tempo,
   tempoStart,
+  technique,
   targetReps,
   repUnit,
   toFailure,
@@ -109,6 +117,7 @@ function MetronomeBar({
   hasPendingSet: boolean;
   tempo: string;
   tempoStart: 'eccentric' | 'concentric';
+  technique?: TechniqueKind;
   targetReps: number;
   repUnit: DraftMainExercise['repUnit'];
   toFailure: boolean;
@@ -122,6 +131,7 @@ function MetronomeBar({
     setKey,
     tempo,
     tempoStart,
+    technique,
     targetReps,
     repUnit,
     toFailure,
@@ -255,6 +265,19 @@ function MetronomeBar({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          {repUnit === 'per-side' &&
+            toFailure &&
+            display.side === 1 &&
+            display.targetReached &&
+            (display.status === 'running' || display.status === 'paused') && (
+              <button
+                type="button"
+                onClick={display.switchSideNow}
+                className="tap-scale inline-flex h-8 items-center gap-1 rounded-xl bg-[var(--timer)] px-2.5 text-[11px] font-black text-[var(--timer-fg)] shadow-xs"
+              >
+                <span>换另一侧</span>
+              </button>
+            )}
           {isWaitState && (
             <button
               type="button"
@@ -458,6 +481,7 @@ export function MainWorkoutBottomDock({
 /** 底部大触控调参抽屉：44px+ 步进器 + 器械档位直选 + 顺延剩余组 + 同步默认重量 */
 function SetQuickAdjustSheet({
   exercise,
+  canSyncDefaultWeight,
   setIdx,
   setItem,
   dumbbellSteps,
@@ -466,6 +490,7 @@ function SetQuickAdjustSheet({
   onSyncDefaultWeight,
 }: {
   exercise: DraftMainExercise;
+  canSyncDefaultWeight: boolean;
   setIdx: number;
   setItem: DraftSetState;
   dumbbellSteps: number[];
@@ -473,14 +498,25 @@ function SetQuickAdjustSheet({
   onApply: (next: { weightKg?: number; reps: number; cascadeRemaining: boolean }) => void;
   onSyncDefaultWeight: (weightKg: number) => Promise<void>;
 }) {
+  const isTimed = exercise.measure === 'time';
   const [weightKg, setWeightKg] = useState<number | undefined>(setItem.actualWeightKg);
   const [reps, setReps] = useState<number>(setItem.actualReps);
-  const [cascadeRemaining, setCascadeRemaining] = useState(true);
+  const [cascadeRemaining, setCascadeRemaining] = useState(
+    setItem.actualWeightKg !== undefined,
+  );
   const [syncedNotice, setSyncedNotice] = useState(false);
 
-  const stepWeight = (dir: -1 | 1) => {
-    setWeightKg(stepDumbbellWeight(weightKg, dumbbellSteps, dir));
+  const updateWeight = (nextKg: number | undefined) => {
+    setWeightKg(nextKg);
+    setSyncedNotice(false);
   };
+
+  const stepWeight = (dir: -1 | 1) => {
+    updateWeight(stepDumbbellWeight(weightKg, dumbbellSteps, dir));
+  };
+
+  const weightChanged = weightKg !== setItem.actualWeightKg;
+  const showCascadeOption = weightKg !== undefined || weightChanged;
 
   return (
     <div
@@ -488,7 +524,7 @@ function SetQuickAdjustSheet({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="微调本组重量与次数"
+      aria-label={isTimed ? '微调本组重量与时长' : '微调本组重量与次数'}
     >
       <div
         className="w-full max-w-md space-y-4 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 shadow-2xl"
@@ -501,8 +537,9 @@ function SetQuickAdjustSheet({
             </h3>
             <p className="text-xs text-[var(--text-secondary)]">
               目标 {setItem.targetWeightKg !== undefined ? `${setItem.targetWeightKg} kg × ` : ''}
-              {exercise.toFailure ? `≥${setItem.targetReps}` : setItem.targetReps}{' '}
-              {REP_UNIT_HINT[exercise.repUnit]}
+              {isTimed
+                ? `${setItem.targetReps} 秒`
+                : `${exercise.toFailure ? `≥${setItem.targetReps}` : setItem.targetReps} ${REP_UNIT_HINT[exercise.repUnit]}`}
             </p>
           </div>
           <button
@@ -523,7 +560,7 @@ function SetQuickAdjustSheet({
             {weightKg !== undefined && (
               <button
                 type="button"
-                onClick={() => setWeightKg(undefined)}
+                onClick={() => updateWeight(undefined)}
                 className="text-[11px] font-semibold text-[var(--text-secondary)] underline"
               >
                 改回自重
@@ -557,7 +594,7 @@ function SetQuickAdjustSheet({
                 <button
                   key={step}
                   type="button"
-                  onClick={() => setWeightKg(step)}
+                  onClick={() => updateWeight(step)}
                   className={`tap-scale shrink-0 rounded-xl px-3 py-1.5 font-mono text-xs font-bold ${
                     weightKg === step
                       ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
@@ -570,7 +607,7 @@ function SetQuickAdjustSheet({
             </div>
           )}
 
-          {weightKg !== undefined && (
+          {showCascadeOption && (
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 text-xs">
               <label className="inline-flex items-center gap-2 font-semibold text-[var(--text-primary)]">
                 <input
@@ -581,36 +618,38 @@ function SetQuickAdjustSheet({
                 />
                 <span>同时顺延到后续未完成组</span>
               </label>
-              <button
-                type="button"
-                onClick={async () => {
-                  await onSyncDefaultWeight(weightKg);
-                  setSyncedNotice(true);
-                }}
-                className="rounded-xl bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--accent)]"
-              >
-                {syncedNotice ? '✓ 已设为今后默认' : '设为今后默认重量'}
-              </button>
+              {weightKg !== undefined && canSyncDefaultWeight && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await onSyncDefaultWeight(weightKg);
+                    setSyncedNotice(true);
+                  }}
+                  className="rounded-xl bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--accent)]"
+                >
+                  {syncedNotice ? '✓ 已设为今后默认' : '设为今后默认重量'}
+                </button>
+              )}
             </div>
           )}
         </div>
 
-        {/* 次数调节区 */}
+        {/* 次数 / 时长调节区 */}
         <div className="space-y-2 rounded-2xl bg-[var(--bg-page)] p-3.5">
           <div className="text-xs font-bold text-[var(--text-secondary)]">
-            实际次数（{REP_UNIT_HINT[exercise.repUnit]}）
+            {isTimed ? '实际时长（秒）' : `实际次数（${REP_UNIT_HINT[exercise.repUnit]}）`}
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setReps((r) => Math.max(0, r - 2))}
+              onClick={() => setReps((r) => Math.max(0, r - (isTimed ? 10 : 2)))}
               className="tap-scale inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-black"
             >
-              -2
+              {isTimed ? '-10' : '-2'}
             </button>
             <button
               type="button"
-              onClick={() => setReps((r) => Math.max(0, r - 1))}
+              onClick={() => setReps((r) => Math.max(0, r - (isTimed ? 5 : 1)))}
               className="tap-scale inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]"
             >
               <Minus className="h-5 w-5" />
@@ -619,7 +658,7 @@ function SetQuickAdjustSheet({
               type="number"
               inputMode="numeric"
               min={0}
-              max={200}
+              max={600}
               value={reps}
               onChange={(e) => {
                 const n = Number.parseInt(e.target.value, 10);
@@ -629,17 +668,17 @@ function SetQuickAdjustSheet({
             />
             <button
               type="button"
-              onClick={() => setReps((r) => r + 1)}
+              onClick={() => setReps((r) => r + (isTimed ? 5 : 1))}
               className="tap-scale inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)]"
             >
               <Plus className="h-5 w-5" />
             </button>
             <button
               type="button"
-              onClick={() => setReps((r) => r + 2)}
+              onClick={() => setReps((r) => r + (isTimed ? 10 : 2))}
               className="tap-scale inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-black"
             >
-              +2
+              {isTimed ? '+10' : '+2'}
             </button>
           </div>
         </div>
@@ -647,7 +686,11 @@ function SetQuickAdjustSheet({
         <button
           type="button"
           onClick={() => {
-            onApply({ weightKg, reps, cascadeRemaining });
+            onApply({
+              weightKg,
+              reps,
+              cascadeRemaining: showCascadeOption ? cascadeRemaining : false,
+            });
             onClose();
           }}
           className="tap-scale min-h-[48px] w-full rounded-2xl bg-[var(--accent)] text-sm font-black text-[var(--accent-fg)]"
@@ -666,6 +709,7 @@ export interface MainWorkoutViewProps {
   dumbbellSteps: number[];
   restTimer: RestTimerState | undefined;
   metronomeOn: boolean;
+  excludeLogId?: string;
   audio: AudioCuesApi;
   onFlash?: (tone?: FlashTone) => void;
   onSelectExercise: (idx: number) => void;
@@ -688,6 +732,7 @@ export function MainWorkoutView({
   dumbbellSteps,
   restTimer,
   metronomeOn,
+  excludeLogId,
   audio,
   onFlash,
   onSelectExercise,
@@ -721,11 +766,12 @@ export function MainWorkoutView({
   const media = resolveExerciseMedia(exDef, current?.tier);
 
   const lastRecord = useMemo(
-    () => (current ? findLastSessionSummary(workouts, current.exerciseId) : null),
-    [workouts, current],
+    () => (current ? findLastSessionSummary(workouts, current.exerciseId, excludeLogId) : null),
+    [workouts, current, excludeLogId],
   );
 
-  const isResting = Boolean(restTimer && restTimer.endTimestamp > Date.now());
+  // 直接以 restTimer 存在与否判定组休状态，避免在 250ms 定时器清空前抢跑启动节拍器
+  const isResting = Boolean(restTimer);
   const nextPendingIdx = current ? current.sets.findIndex((s) => !s.completed) : -1;
 
   if (!current) return null;
@@ -858,22 +904,40 @@ export function MainWorkoutView({
         )}
       </div>
 
-      {/* 节拍器计次卡片（组休期间自动暂停，支持换侧与完成提醒） */}
-      <MetronomeBar
-        enabled={metronomeOn}
-        isResting={isResting}
-        setKey={metronomeSetKey}
-        setIdx={nextPendingIdx >= 0 ? nextPendingIdx : 0}
-        hasPendingSet={Boolean(activeSet)}
-        tempo={activeTempo}
-        tempoStart={current.tempoStart}
-        targetReps={activeSet?.actualReps ?? current.sets[0]?.actualReps ?? 10}
-        repUnit={current.repUnit}
-        toFailure={current.toFailure}
-        switchSideSec={switchSideSec}
-        audio={audio}
-        onFlash={onFlash}
-      />
+      {/* 计时主训使用内置倒计时器，计次主训使用节拍器 */}
+      {current.measure === 'time' ? (
+        activeSet && !isResting ? (
+          <GuidedTimerCard
+            stepKey={metronomeSetKey}
+            mode="timed"
+            durationSec={Math.max(5, activeSet.actualReps)}
+            perSide={current.repUnit === 'per-side'}
+            tone="accent"
+            audio={audio}
+            onFlash={onFlash ?? (() => {})}
+            onComplete={() => {
+              if (nextPendingIdx >= 0) onToggleSet(safeIdx, nextPendingIdx);
+            }}
+          />
+        ) : null
+      ) : (
+        <MetronomeBar
+          enabled={metronomeOn}
+          isResting={isResting}
+          setKey={metronomeSetKey}
+          setIdx={nextPendingIdx >= 0 ? nextPendingIdx : 0}
+          hasPendingSet={Boolean(activeSet)}
+          tempo={activeTempo}
+          tempoStart={current.tempoStart}
+          technique={current.technique}
+          targetReps={activeSet?.actualReps ?? current.sets[0]?.actualReps ?? 10}
+          repUnit={current.repUnit}
+          toFailure={current.toFailure}
+          switchSideSec={switchSideSec}
+          audio={audio}
+          onFlash={onFlash}
+        />
+      )}
 
       {/* 组次卡片列表：当前待做组自动高亮放大，点参数弹大触控微调板 */}
       <div className="space-y-2">
@@ -924,10 +988,20 @@ export function MainWorkoutView({
                         <span className="text-xs font-bold text-[var(--text-secondary)]">自重 ×</span>
                       )}
                       <span>
-                        {current.toFailure && !s.completed ? `≥${s.actualReps}` : s.actualReps}
+                        {current.measure === 'time'
+                          ? s.actualReps
+                          : current.toFailure && !s.completed
+                            ? `≥${s.actualReps}`
+                            : s.actualReps}
                       </span>
                       <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                        {current.repUnit === 'per-side' ? '次/侧' : '次'}
+                        {current.measure === 'time'
+                          ? current.repUnit === 'per-side'
+                            ? '秒/侧'
+                            : '秒'
+                          : current.repUnit === 'per-side'
+                            ? '次/侧'
+                            : '次'}
                       </span>
                     </div>
                     <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[var(--text-secondary)]">
@@ -987,6 +1061,7 @@ export function MainWorkoutView({
       {editingSetIdx !== null && current.sets[editingSetIdx] && (
         <SetQuickAdjustSheet
           exercise={current}
+          canSyncDefaultWeight={exerciseUsesWeightAtTier(exDef, current.tier)}
           setIdx={editingSetIdx}
           setItem={current.sets[editingSetIdx]}
           dumbbellSteps={dumbbellSteps}

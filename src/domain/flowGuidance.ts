@@ -1,4 +1,5 @@
 import { parseTempo } from './compose';
+import { EXERCISE_MAP } from '../catalog/exercises';
 import type { DraftFlowStep } from '../types/models';
 
 export interface WarmupCadence {
@@ -462,8 +463,9 @@ export function evaluateBreathPhase(
 }
 
 export function getFlowStepCompletedSets(step: DraftFlowStep): number {
+  if (step.completed) return Math.max(1, step.sets);
   if (step.completedSets !== undefined) return step.completedSets;
-  return step.completed ? step.sets : 0;
+  return 0;
 }
 
 export function estimateFlowStepSec(
@@ -473,9 +475,16 @@ export function estimateFlowStepSec(
   if (step.durationSec !== undefined) {
     return step.sets * step.durationSec * sideFactor + (step.perSide ? 5 * step.sets : 0);
   }
-  const [ecc, pause, conc] = parseTempo(getWarmupCadence(step.exerciseId).tempo);
-  const repSec = Math.max(2, ecc + pause + conc);
+  const ex = EXERCISE_MAP[step.exerciseId];
   const reps = step.reps ?? 10;
+  if (ex?.holdSecPerRep && ex.holdSecPerRep > 0) {
+    const repSec = ex.holdSecPerRep + 2;
+    return step.sets * reps * repSec * sideFactor + (step.perSide ? 4 * step.sets : 0);
+  }
+  const rehabCadence = REHAB_CADENCE_MAP[step.exerciseId];
+  const tempo = rehabCadence?.cadence.tempo ?? getWarmupCadence(step.exerciseId).tempo;
+  const [ecc, pause, conc] = parseTempo(tempo);
+  const repSec = Math.max(2, ecc + pause + conc);
   return step.sets * reps * repSec * sideFactor + (step.perSide ? 4 * step.sets : 0);
 }
 

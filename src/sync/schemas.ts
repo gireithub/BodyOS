@@ -93,6 +93,7 @@ const sessionTemplateSchema = unitSchema.extend({
 
 const flowTemplateSchema = unitSchema.extend({
   id: z.string().min(1),
+  name: z.string().min(1).optional(),
   kind: z.enum(['warmup', 'stretch', 'acute']),
   items: z.array(
     z.object({
@@ -236,6 +237,8 @@ export const StateFileV4Schema = z.object({
 const workoutLogSchema = syncRecordSchema.extend({
   session: sessionRefSchema,
   advancesQueue: z.boolean(),
+  isAdHoc: z.boolean().optional(),
+  queueAt: isoSchema.optional(),
   outcome: z.enum(['completed', 'incomplete']),
   startedAt: isoSchema,
   endedAt: isoSchema,
@@ -248,6 +251,7 @@ const workoutLogSchema = syncRecordSchema.extend({
       variantName: z.string().optional(),
       loadMode: loadModeSchema,
       repUnit: repUnitSchema,
+      measure: z.enum(['reps', 'time']).optional(),
       deload: z.boolean(),
       sets: z.array(
         z.object({

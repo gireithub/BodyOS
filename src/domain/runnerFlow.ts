@@ -19,6 +19,7 @@ export type MainSetOutcome =
   | { kind: 'enter-stretch'; startRest: false; clearRest: true };
 
 export type StretchStepOutcome =
+  | { kind: 'increment-set'; nextCompletedSets: number }
   | { kind: 'next-step'; nextIdx: number; autoStart: boolean }
   | { kind: 'open-finish-modal' }
   | { kind: 'auto-finish-workout' };
@@ -111,6 +112,15 @@ export function resolveStretchStepOutcome(
   currentIdx: number,
   source: CompletionSource,
 ): StretchStepOutcome {
+  const current = payload.stretchItems[currentIdx];
+  if (current) {
+    const totalSets = Math.max(1, current.sets);
+    const prevSets = current.completedSets ?? (current.completed ? totalSets : 0);
+    if (totalSets > 1 && prevSets + 1 < totalSets) {
+      return { kind: 'increment-set', nextCompletedSets: prevSets + 1 };
+    }
+  }
+
   const nextIdx = findNextIncompleteIndex(
     payload.stretchItems,
     currentIdx,
@@ -121,11 +131,14 @@ export function resolveStretchStepOutcome(
   }
 
   const progress = summarizeDraftProgress(payload);
-  const needsConfirm = payload.isAdHoc || (progress.totalSets > 0 && progress.ratio < 0.5);
-  if (needsConfirm) {
-    return { kind: 'open-finish-modal' };
+  const allStretchDone = payload.stretchItems.every((it, idx) =>
+    idx === currentIdx ? true : it.completed,
+  );
+  const allMainDone = progress.totalSets > 0 && progress.completedSets >= progress.totalSets;
+  if (!payload.isAdHoc && allMainDone && allStretchDone) {
+    return { kind: 'auto-finish-workout' };
   }
-  return { kind: 'auto-finish-workout' };
+  return { kind: 'open-finish-modal' };
 }
 
 export function resolveRehabStepOutcome(
@@ -149,7 +162,10 @@ export function resolveRehabStepOutcome(
     return { kind: 'next-step', nextIdx, autoStart: source === 'guided' };
   }
 
-  if (hasCriteria) {
+  const allStepsDone = steps.every((s, idx) =>
+    idx === currentIdx ? nextCompletedSets >= s.sets : s.completedSets >= s.sets,
+  );
+  if (hasCriteria || !allStepsDone) {
     return { kind: 'open-finish-modal' };
   }
   return { kind: 'auto-finish-rehab' };

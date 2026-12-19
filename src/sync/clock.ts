@@ -28,6 +28,15 @@ export function compareClock(
   b: Pick<Unit, 'updatedAt' | 'updatedBy'>,
 ): number {
   if (a.updatedAt !== b.updatedAt) {
+    const aUtc = a.updatedAt.endsWith('Z') && a.updatedAt.length === 24;
+    const bUtc = b.updatedAt.endsWith('Z') && b.updatedAt.length === 24;
+    if (!aUtc || !bUtc) {
+      const aMs = Date.parse(a.updatedAt);
+      const bMs = Date.parse(b.updatedAt);
+      if (Number.isFinite(aMs) && Number.isFinite(bMs) && aMs !== bMs) {
+        return aMs < bMs ? -1 : 1;
+      }
+    }
     return a.updatedAt < b.updatedAt ? -1 : 1;
   }
   if (a.updatedBy !== b.updatedBy) {

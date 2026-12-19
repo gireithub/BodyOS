@@ -1,5 +1,9 @@
 import { compareClock } from '../sync/clock';
-import { getNextWeightStep, isDeloadSession } from './compose';
+import {
+  exerciseUsesWeightAtTier,
+  getNextWeightStep,
+  isDeloadSession,
+} from './compose';
 import type {
   ExerciseDef,
   PlansFile,
@@ -87,13 +91,16 @@ function computeStats(entries: WorkoutExerciseLog[]): {
   };
 }
 
-function exerciseUsesWeightAtTier(
+function findLowestWeightedTier(
   exercise: ExerciseDef | undefined,
-  tier: ResistanceTier,
-): boolean {
-  if (!exercise) return false;
-  if (exercise.kind === 'dumbbell') return true;
-  return exercise.tierOverrides?.[tier]?.allowWeight === true;
+  maxTier: ResistanceTier,
+): ResistanceTier {
+  for (let t = 1; t <= maxTier; t += 1) {
+    if (exerciseUsesWeightAtTier(exercise, t as ResistanceTier)) {
+      return t as ResistanceTier;
+    }
+  }
+  return 1;
 }
 
 /**
@@ -130,8 +137,12 @@ export function computeCycleSettlement(
 
   const decisions: SettlementDecision[] = [];
 
+  const sortedStepsKg = [...state.equipment.dumbbellStepsKg].sort((a, b) => a - b);
+
   for (const exerciseId of exerciseIds) {
-    const exercise = exercisesMap[exerciseId] ?? plans.customExercises[exerciseId];
+    const customEx = plans.customExercises[exerciseId];
+    const exercise =
+      exercisesMap[exerciseId] ?? (customEx && !customEx.deletedAt ? customEx : undefined);
     const currentState = state.exerciseResistance[exerciseId] ?? {
       tier: 1 as ResistanceTier,
       repBonus: 0,
@@ -150,14 +161,16 @@ export function computeCycleSettlement(
       }
     }
 
-    // 检查是否在本周期内中途手动改过等级或目标负重
+    // 检查是否在本周期内中途手动改过等级或目标负重（双向比对含 undefined ↔ 有负重）
     const matchesCurrentConfig = (exLog: WorkoutExerciseLog): boolean => {
       if (exLog.tier !== currentTier) return false;
-      if (usesWeight && currentWeight !== undefined) {
-        const loggedTarget = exLog.sets.find((s) => s.targetWeightKg !== undefined)?.targetWeightKg;
-        if (loggedTarget !== undefined && loggedTarget !== currentWeight) {
+      const loggedTarget = exLog.sets.find((s) => s.targetWeightKg !== undefined)?.targetWeightKg;
+      if (usesWeight) {
+        if (loggedTarget !== currentWeight) {
           return false;
         }
+      } else if (loggedTarget !== undefined) {
+        return false;
       }
       return true;
     };
@@ -206,7 +219,7 @@ export function computeCycleSettlement(
         const nextUsesWeight = exerciseUsesWeightAtTier(exercise, nextTier);
         const nextWeight =
           nextUsesWeight && currentState.weightKg === undefined
-            ? state.equipment.dumbbellStepsKg[0]
+            ? sortedStepsKg[0]
             : currentState.weightKg;
         to = {
           tier: nextTier,
@@ -214,14 +227,15 @@ export function computeCycleSettlement(
           repBonus: currentState.repBonus,
         };
       } else {
-        // 已达 maxTier：有负重且未到器械上限 → 加一档回 L1；否则留在 maxTier 且 repBonus += 2
+        // 已达 maxTier：有负重且未到器械上限 → 加一档并回到最低支持负重的阶梯（常规动作 L1，高阶才负重动作如 pullup-bw 留 L4）；否则 repBonus += 2
         const nextStep =
           usesWeight && currentWeight !== undefined
-            ? getNextWeightStep(currentWeight, state.equipment.dumbbellStepsKg)
+            ? getNextWeightStep(currentWeight, sortedStepsKg)
             : undefined;
         if (nextStep !== undefined) {
+          const resetTier = findLowestWeightedTier(exercise, maxTier);
           to = {
-            tier: 1,
+            tier: resetTier,
             weightKg: nextStep,
             repBonus: 0,
           };

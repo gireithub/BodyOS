@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, CheckCircle2, Volume2, VolumeX, Zap } from 'lucide-react';
+import { audioController } from '../../core/audioController';
 import { useAppStore } from '../../stores/useAppStore';
 
 export function formatClock(sec: number): string {
@@ -126,7 +127,12 @@ export function RunnerShell({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={() => void setSoundEnabled(!soundEnabled)}
+              onClick={() => {
+                const next = !soundEnabled;
+                if (next) audioController.unlock();
+                else audioController.cancelSpeech();
+                void setSoundEnabled(next);
+              }}
               aria-label={soundEnabled ? '静音提示音' : '开启提示音'}
               className={`tap-scale inline-flex h-10 w-10 items-center justify-center rounded-2xl border ${
                 soundEnabled

@@ -25,8 +25,9 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 
   if (typeof document === 'undefined') return false;
+  let textarea: HTMLTextAreaElement | null = null;
   try {
-    const textarea = document.createElement('textarea');
+    textarea = document.createElement('textarea');
     textarea.value = text;
     textarea.setAttribute('readonly', '');
     textarea.style.position = 'fixed';
@@ -35,11 +36,13 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
     document.body.appendChild(textarea);
     textarea.focus();
     textarea.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return ok;
+    return document.execCommand('copy');
   } catch {
     return false;
+  } finally {
+    if (textarea && textarea.parentNode) {
+      textarea.parentNode.removeChild(textarea);
+    }
   }
 }
 
@@ -82,18 +85,18 @@ export function launchExternalAppScheme(
       clearTimeout(timerId);
       timerId = null;
     }
-    document.removeEventListener('visibilitychange', handleHide);
-    window.removeEventListener('pagehide', handleHide);
+    document.removeEventListener('visibilitychange', handleVisibility);
+    window.removeEventListener('pagehide', cleanup);
   };
 
-  const handleHide = () => {
+  const handleVisibility = () => {
     if (document.hidden || document.visibilityState === 'hidden') {
       cleanup();
     }
   };
 
-  document.addEventListener('visibilitychange', handleHide);
-  window.addEventListener('pagehide', handleHide);
+  document.addEventListener('visibilitychange', handleVisibility);
+  window.addEventListener('pagehide', cleanup);
 
   timerId = setTimeout(() => {
     if (finished) return;

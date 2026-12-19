@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Award, ChevronLeft } from 'lucide-react';
 import { EXERCISE_MAP } from '../catalog/exercises';
+import { exerciseUsesWeightAtTier } from '../domain/compose';
 import { deriveQueueState } from '../domain/queue';
 import { computeCycleSettlement } from '../domain/settlement';
 import { navigateTo } from '../router';
@@ -32,6 +33,7 @@ export function SettlementPage() {
 
   const [decisions, setDecisions] = useState<SettlementDecision[]>(initialDecisions);
   const [initializedCycle, setInitializedCycle] = useState<number>(cycleNum);
+  const [submitting, setSubmitting] = useState(false);
 
   // 后台同步刷新时保留用户已手动覆写的条目，仅在切换周期或未覆写条目上同步最新计算结果
   useEffect(() => {
@@ -50,7 +52,29 @@ export function SettlementPage() {
     });
   }, [initialDecisions, cycleNum, initializedCycle]);
 
-  if (!plans || !state) return null;
+  if (!plans || !state || !queueState) return null;
+
+  if (queueState.status !== 'pending_settlement') {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 bg-[var(--bg-page)] p-6 text-center">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent)]/15 text-[var(--accent)]">
+          <Award className="h-6 w-6" />
+        </div>
+        <h2 className="text-base font-black">当前周期尚未到达结算节点</h2>
+        <p className="max-w-xs text-xs text-[var(--text-secondary)]">
+          当前待练课次为第 {queueState.session.cycle} 周期 W{queueState.session.week}·
+          {queueState.session.day}。完成本周期全部课次后再进入结算。
+        </p>
+        <button
+          type="button"
+          onClick={() => navigateTo('today', { replace: true })}
+          className="tap-scale rounded-2xl bg-[var(--accent)] px-5 py-2.5 text-sm font-black text-[var(--accent-fg)]"
+        >
+          返回今日页
+        </button>
+      </div>
+    );
+  }
 
   const stepsKg = [...state.equipment.dumbbellStepsKg].sort((a, b) => a - b);
 
@@ -59,15 +83,24 @@ export function SettlementPage() {
     patch: Partial<SettlementDecision['to']>,
   ) => {
     setDecisions((prev) =>
-      prev.map((d, i) =>
-        i === idx
-          ? {
-              ...d,
-              to: { ...d.to, ...patch },
-              overridden: true,
-            }
-          : d,
-      ),
+      prev.map((d, i) => {
+        if (i !== idx) return d;
+        const nextTo = { ...d.to, ...patch };
+        if (patch.tier !== undefined) {
+          const ex = EXERCISE_MAP[d.exerciseId] ?? plans.customExercises[d.exerciseId];
+          const nextUsesWeight = exerciseUsesWeightAtTier(ex, patch.tier);
+          if (nextUsesWeight && nextTo.weightKg === undefined && stepsKg.length > 0) {
+            nextTo.weightKg = stepsKg[0];
+          } else if (!nextUsesWeight) {
+            delete nextTo.weightKg;
+          }
+        }
+        return {
+          ...d,
+          to: nextTo,
+          overridden: true,
+        };
+      }),
     );
   };
 
@@ -102,8 +135,7 @@ export function SettlementPage() {
             const ex = EXERCISE_MAP[d.exerciseId] ?? plans.customExercises[d.exerciseId];
             const maxTier = ex?.maxTier ?? 4;
             const tiers: ResistanceTier[] = ([1, 2, 3, 4] as const).filter((t) => t <= maxTier);
-            const usesWeight =
-              ex?.kind === 'dumbbell' || ex?.tierOverrides?.[d.to.tier]?.allowWeight === true;
+            const usesWeight = exerciseUsesWeightAtTier(ex, d.to.tier);
             const changed =
               d.from.tier !== d.to.tier ||
               d.from.weightKg !== d.to.weightKg ||
@@ -224,10 +256,19 @@ export function SettlementPage() {
         <div className="mx-auto max-w-2xl pb-1.5">
           <button
             type="button"
-            onClick={() => void submitCycleSettlement(cycleNum, decisions)}
-            className="w-full rounded-2xl bg-[var(--accent)] py-4 text-base font-extrabold text-[var(--accent-fg)]"
+            disabled={submitting}
+            onClick={async () => {
+              if (submitting) return;
+              setSubmitting(true);
+              try {
+                await submitCycleSettlement(cycleNum, decisions);
+              } finally {
+                setSubmitting(false);
+              }
+            }}
+            className="w-full rounded-2xl bg-[var(--accent)] py-4 text-base font-extrabold text-[var(--accent-fg)] disabled:opacity-50"
           >
-            确认结算并开启第 {cycleNum + 1} 周期
+            {submitting ? '正在提交结算…' : `确认结算并开启第 ${cycleNum + 1} 周期`}
           </button>
         </div>
       </div>

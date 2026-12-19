@@ -338,24 +338,40 @@ export function SettingsPage() {
   };
 
   const handleEquipmentChange = async (
-    next: {
+    patch: Partial<{
       dumbbellStepsKg: number[];
       hasPullupBar: boolean;
       hasPushupBars: boolean;
       hasResistanceBand: boolean;
-    },
+    }>,
     undoLabel: string,
   ) => {
-    if (!equipment) return;
+    const latestState = useAppStore.getState().state;
+    const latestEq = latestState?.equipment;
+    if (!latestEq) return;
     const prevSnapshot = {
-      dumbbellStepsKg: [...equipment.dumbbellStepsKg],
-      hasPullupBar: equipment.hasPullupBar,
-      hasPushupBars: equipment.hasPushupBars,
-      hasResistanceBand: equipment.hasResistanceBand,
+      dumbbellStepsKg: [...latestEq.dumbbellStepsKg],
+      hasPullupBar: latestEq.hasPullupBar,
+      hasPushupBars: latestEq.hasPushupBars,
+      hasResistanceBand: latestEq.hasResistanceBand,
     };
+    const next = { ...prevSnapshot, ...patch };
+    const bandChanged = prevSnapshot.hasResistanceBand !== next.hasResistanceBand;
+    const prevRehabBandSnap: Record<string, boolean> = {};
+    if (bandChanged && latestState?.rehabStates) {
+      for (const [modId, rs] of Object.entries(latestState.rehabStates)) {
+        prevRehabBandSnap[modId] = rs.useResistanceBand;
+      }
+    }
     await updateEquipment(next);
     registerActionUndo(undoLabel, async () => {
       await updateEquipment(prevSnapshot);
+      if (bandChanged) {
+        const updateRehabState = useAppStore.getState().updateRehabState;
+        for (const [modId, prevBand] of Object.entries(prevRehabBandSnap)) {
+          await updateRehabState(modId, { useResistanceBand: prevBand });
+        }
+      }
     });
   };
 
@@ -633,7 +649,7 @@ export function SettingsPage() {
               steps={equipment.dumbbellStepsKg ?? DEFAULT_DUMBBELL_STEPS_KG}
               onChange={(nextSteps) =>
                 void handleEquipmentChange(
-                  { ...equipment, dumbbellStepsKg: nextSteps },
+                  { dumbbellStepsKg: nextSteps },
                   `已更新哑铃档位（共 ${nextSteps.length} 档）`,
                 )
               }
@@ -656,7 +672,7 @@ export function SettingsPage() {
                     checked={equipment[key]}
                     onChange={(nextVal) =>
                       void handleEquipmentChange(
-                        { ...equipment, [key]: nextVal },
+                        { [key]: nextVal },
                         `已${nextVal ? '启用' : '关闭'}「${label}」`,
                       )
                     }

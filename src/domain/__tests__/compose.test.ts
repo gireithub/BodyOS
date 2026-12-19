@@ -4,6 +4,7 @@ import { createDefaultPlans } from '../../catalog/defaultPlans';
 import {
   compareTempo,
   composeExerciseTarget,
+  exerciseUsesWeightAtTier,
   snapWeightToStep,
   stepDumbbellWeight,
 } from '../compose';
@@ -108,5 +109,40 @@ describe('domain/compose', () => {
     expect(stepDumbbellWeight(5, steps, -1)).toBe(2.5);
     // Undefined: defaults to first step
     expect(stepDumbbellWeight(undefined, steps, 1)).toBe(2.5);
+  });
+
+  it('forces toFailure=false on deload, supports measure=time, and respects allowWeight/technique overrides', () => {
+    const latRaise = EXERCISE_MAP['db-lateral-raise'];
+    const deloadLat = composeExerciseTarget(
+      { sets: 3, reps: 12, tempo: '2-0-1', restSec: 90 },
+      latRaise,
+      { tier: 2, weightKg: 7.5, repBonus: 0 },
+      tierRules,
+      true,
+    );
+    expect(deloadLat.toFailure).toBe(false);
+
+    const timedEx = {
+      ...EXERCISE_MAP['core-side-plank'],
+      tierOverrides: {
+        2: { allowWeight: true, technique: 'peak-hold-2s' as const },
+        3: { allowWeight: false },
+      },
+    };
+    expect(exerciseUsesWeightAtTier(timedEx, 1)).toBe(false);
+    expect(exerciseUsesWeightAtTier(timedEx, 2)).toBe(true);
+    expect(exerciseUsesWeightAtTier(timedEx, 3)).toBe(false);
+
+    const composedTimed = composeExerciseTarget(
+      { sets: 3, durationSec: 45, tempo: '2-0-1', restSec: 60 },
+      timedEx,
+      { tier: 2, weightKg: 5, repBonus: 0 },
+      tierRules,
+      false,
+    );
+    expect(composedTimed.measure).toBe('time');
+    expect(composedTimed.targetReps).toBe(45);
+    expect(composedTimed.weightKg).toBe(5);
+    expect(composedTimed.technique).toBe('peak-hold-2s');
   });
 });

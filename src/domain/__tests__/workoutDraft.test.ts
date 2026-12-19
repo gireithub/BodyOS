@@ -65,7 +65,9 @@ describe('domain/workoutDraft', () => {
       EXERCISE_MAP,
     );
     const payload = draft.payload as WorkoutDraftPayload;
-    payload.warmupItems[0].completed = true;
+    payload.warmupItems.forEach((w) => {
+      w.completed = true;
+    });
     payload.mainExercises[0].sets[0].completed = true;
 
     const prog = summarizeDraftProgress(payload);
@@ -99,7 +101,9 @@ describe('domain/workoutDraft', () => {
       EXERCISE_MAP,
     );
     const payload = draft.payload as WorkoutDraftPayload;
-    payload.warmupItems[0].completed = true;
+    payload.warmupItems.forEach((w) => {
+      w.completed = true;
+    });
     // Complete all sets of exercise 0 and 1st set of exercise 1
     payload.mainExercises[0].sets.forEach((s) => {
       s.completed = true;
@@ -153,5 +157,52 @@ describe('domain/workoutDraft', () => {
     };
     const stretchDraft = buildWorkoutDraftFromLog(stretchOnlyLog, plans, state, EXERCISE_MAP);
     expect((stretchDraft.payload as WorkoutDraftPayload).phase).toBe('stretch');
+  });
+
+  it('preserves isAdHoc flag and logged set targets when resuming an ad-hoc workout after plan changes', () => {
+    const draft = buildWorkoutDraft(
+      { cycle: 1, week: 1, day: 'D1' },
+      true,
+      plans,
+      state,
+      EXERCISE_MAP,
+    );
+    const payload = draft.payload as WorkoutDraftPayload;
+    // Partial warmup (1 item only) must NOT mark warmupDone=true
+    payload.warmupItems[0].completed = true;
+    payload.mainExercises[2].sets[0].completed = true;
+    const savedLog: WorkoutLog = {
+      ...draftToWorkoutLog(payload, {
+        id: 'w-adhoc-1',
+        date: '2026-12-16',
+        endedAt: '2026-12-16T05:00:00.000Z',
+        outcome: 'incomplete',
+        advancesQueue: false,
+      }),
+      updatedAt: '2026-12-16T05:00:00.000Z',
+      updatedBy: 'dev-a',
+    };
+    expect(savedLog.isAdHoc).toBe(true);
+    expect(savedLog.warmupDone).toBe(false);
+
+    // Modify state weight mid-day before resuming
+    const modifiedState = {
+      ...state,
+      exerciseResistance: {
+        ...state.exerciseResistance,
+        'kneeling-db-ohp': {
+          ...state.exerciseResistance['kneeling-db-ohp'],
+          weightKg: 15,
+          tier: 2 as const,
+        },
+      },
+    };
+    const resumed = buildWorkoutDraftFromLog(savedLog, plans, modifiedState, EXERCISE_MAP);
+    const resumedPayload = resumed.payload as WorkoutDraftPayload;
+    expect(resumedPayload.isAdHoc).toBe(true);
+    const ohp = resumedPayload.mainExercises.find((e) => e.exerciseId === 'kneeling-db-ohp')!;
+    // Preserves logged targetWeightKg (11) & tier (1) instead of overwriting with 15 / L2
+    expect(ohp.tier).toBe(1);
+    expect(ohp.sets[0].targetWeightKg).toBe(11);
   });
 });

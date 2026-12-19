@@ -45,7 +45,7 @@ const FLOW_TITLE_MAP: Record<string, string> = {
 };
 
 function getFlowFriendlyName(flow: FlowTemplate): string {
-  return FLOW_TITLE_MAP[flow.id] ?? `${KIND_LABEL[flow.kind]}流程 · ${flow.id}`;
+  return flow.name?.trim() || FLOW_TITLE_MAP[flow.id] || `${KIND_LABEL[flow.kind]}流程 · ${flow.id}`;
 }
 
 export function FlowsEditorAccordion({
@@ -102,28 +102,40 @@ export function FlowsEditorAccordion({
   const [draftPrependIds, setDraftPrependIds] = useState<string[]>([]);
   const [draftSkippableRehabId, setDraftSkippableRehabId] = useState<string>('');
   const [dirty, setDirty] = useState(false);
+  const [remoteUpdatedWhileDirty, setRemoteUpdatedWhileDirty] = useState(false);
 
-  useEffect(() => {
-    if (creatingNew) return;
-    if (!selectedFlow) {
+  const hydrateFromSelected = (flow: FlowTemplate | undefined) => {
+    if (!flow) {
       setDraftItems([]);
       setDraftPrependIds([]);
       setDraftSkippableRehabId('');
       setDirty(false);
+      setRemoteUpdatedWhileDirty(false);
       return;
     }
-    setDraftKind(selectedFlow.kind);
+    setDraftKind(flow.kind);
     setDraftItems(
-      selectedFlow.items.map((it) => ({
+      flow.items.map((it) => ({
         ...it,
         ...(it.weightRatioOf ? { weightRatioOf: { ...it.weightRatioOf } } : {}),
       })),
     );
-    setDraftPrependIds([...(selectedFlow.prependFlowIds ?? [])]);
-    setDraftSkippableRehabId(selectedFlow.prependSkippableIfRehabDoneId ?? '');
+    setDraftPrependIds([...(flow.prependFlowIds ?? [])]);
+    setDraftSkippableRehabId(flow.prependSkippableIfRehabDoneId ?? '');
     setDirty(false);
+    setRemoteUpdatedWhileDirty(false);
     setConfirmDelete(false);
     setError('');
+  };
+
+  useEffect(() => {
+    if (creatingNew) return;
+    if (dirty && selectedFlow) {
+      setRemoteUpdatedWhileDirty(true);
+      return;
+    }
+    hydrateFromSelected(selectedFlow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedFlow?.id, selectedFlow?.updatedAt, creatingNew]);
 
   const exerciseMap = useMemo(
@@ -168,15 +180,16 @@ export function FlowsEditorAccordion({
 
   const handleSave = async () => {
     setError('');
+    const trimmedNewName = newFlowId.trim();
+    if (creatingNew && !trimmedNewName) {
+      setError('请填写新流程名称');
+      return;
+    }
     const targetId = creatingNew
-      ? slugifyId(draftKind, newFlowId, new Set(Object.keys(plans.flows)))
+      ? slugifyId(draftKind, trimmedNewName, new Set(Object.keys(plans.flows)))
       : selectedId;
     if (!targetId) {
       setError('请填写流程标识');
-      return;
-    }
-    if (creatingNew && plans.flows[targetId] && !plans.flows[targetId].deletedAt) {
-      setError(`已存在同标识流程 "${targetId}"`);
       return;
     }
     if (draftItems.length === 0) {
@@ -184,21 +197,29 @@ export function FlowsEditorAccordion({
       return;
     }
 
+    const effectiveKind = creatingNew ? newFlowKind : draftKind;
+    const effectivePrependIds = effectiveKind === 'warmup' ? draftPrependIds : [];
+    const effectiveSkippableId =
+      effectiveKind === 'warmup' && effectivePrependIds.length > 0 ? draftSkippableRehabId : '';
+    const effectiveName = creatingNew ? trimmedNewName : selectedFlow?.name;
+
     setSaving(true);
     try {
       await commitPlansUpdate((prev) =>
         upsertFlowInPlans(prev, {
           id: targetId,
-          kind: creatingNew ? newFlowKind : draftKind,
+          ...(effectiveName ? { name: effectiveName } : {}),
+          kind: effectiveKind,
           items: draftItems,
-          ...(draftPrependIds.length > 0 ? { prependFlowIds: draftPrependIds } : {}),
-          ...(draftSkippableRehabId ? { prependSkippableIfRehabDoneId: draftSkippableRehabId } : {}),
+          ...(effectivePrependIds.length > 0 ? { prependFlowIds: effectivePrependIds } : {}),
+          ...(effectiveSkippableId ? { prependSkippableIfRehabDoneId: effectiveSkippableId } : {}),
         }),
       );
       setCreatingNew(false);
       setSelectedId(targetId);
       setDirty(false);
-      onSaved(`已保存流程「${FLOW_TITLE_MAP[targetId] ?? targetId}」`);
+      setRemoteUpdatedWhileDirty(false);
+      onSaved(`已保存流程「${effectiveName || FLOW_TITLE_MAP[targetId] || targetId}」`);
     } catch (err) {
       setError(err instanceof Error ? err.message : '保存流程失败');
     } finally {
@@ -249,16 +270,35 @@ export function FlowsEditorAccordion({
 
       {open && (
         <div className="space-y-4 border-t border-[var(--border-subtle)] p-4 text-xs">
+          {remoteUpdatedWhileDirty && !creatingNew && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] font-bold text-amber-300">
+              <span>云端流程已更新，当前保留你的本地草稿。</span>
+              <button
+                type="button"
+                onClick={() => hydrateFromSelected(selectedFlow)}
+                className="shrink-0 rounded-lg bg-amber-500/20 px-2.5 py-1 text-amber-200"
+              >
+                放弃草稿并载入最新
+              </button>
+            </div>
+          )}
+
           {/* 顶部流程选择器 + 新建按钮 */}
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={creatingNew ? '__new__' : selectedId}
               onChange={(e) => {
-                if (e.target.value === '__new__') {
+                const val = e.target.value;
+                if (dirty && !window.confirm('当前流程有未保存的修改，切换将放弃改动，确定继续吗？')) {
+                  return;
+                }
+                if (val === '__new__') {
                   startCreate();
                 } else {
                   setCreatingNew(false);
-                  setSelectedId(e.target.value);
+                  setDirty(false);
+                  setSelectedId(val);
+                  hydrateFromSelected(sortedFlows.find((f) => f.id === val));
                 }
               }}
               className="h-11 min-w-[200px] flex-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 text-xs font-bold outline-none focus:border-[var(--accent)]"
@@ -309,6 +349,13 @@ export function FlowsEditorAccordion({
                   onChange={(v) => {
                     setNewFlowKind(v);
                     setDraftKind(v);
+                    if (v !== 'warmup') {
+                      setDraftPrependIds([]);
+                      setDraftSkippableRehabId('');
+                      setDraftItems((prev) =>
+                        prev.map(({ weightRatioOf: _w, ...rest }) => rest),
+                      );
+                    }
                   }}
                 />
               </div>
@@ -329,9 +376,15 @@ export function FlowsEditorAccordion({
                       key={f.id}
                       type="button"
                       onClick={() => {
-                        setDraftPrependIds((prev) =>
-                          prev.includes(f.id) ? prev.filter((x) => x !== f.id) : [...prev, f.id],
-                        );
+                        setDraftPrependIds((prev) => {
+                          const next = prev.includes(f.id)
+                            ? prev.filter((x) => x !== f.id)
+                            : [...prev, f.id];
+                          if (next.length === 0) {
+                            setDraftSkippableRehabId('');
+                          }
+                          return next;
+                        });
                         setDirty(true);
                       }}
                       className={`tap-scale rounded-xl border px-2.5 py-1 text-[11px] font-bold ${

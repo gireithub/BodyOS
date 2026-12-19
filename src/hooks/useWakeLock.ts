@@ -24,9 +24,11 @@ export function useWakeLock(enabled: boolean): { supported: boolean; active: boo
 
   const [active, setActive] = useState(false);
   const sentinelRef = useRef<WakeLockSentinelLike | null>(null);
+  const requestSeqRef = useRef(0);
 
   useEffect(() => {
     if (!supported || !enabled) {
+      requestSeqRef.current += 1;
       if (sentinelRef.current && !sentinelRef.current.released) {
         void sentinelRef.current.release().catch(() => {});
       }
@@ -36,27 +38,35 @@ export function useWakeLock(enabled: boolean): { supported: boolean; active: boo
     }
 
     let cancelled = false;
+    let acquiring = false;
 
     const acquire = async () => {
-      if (cancelled || document.visibilityState !== 'visible') return;
+      if (cancelled || acquiring || document.visibilityState !== 'visible') return;
       if (sentinelRef.current && !sentinelRef.current.released) return;
+      acquiring = true;
+      const mySeq = ++requestSeqRef.current;
       try {
         const nav = navigator as unknown as NavigatorWithWakeLock;
         const sentinel = await nav.wakeLock!.request('screen');
-        if (cancelled) {
+        if (cancelled || mySeq !== requestSeqRef.current) {
           await sentinel.release().catch(() => {});
           return;
+        }
+        if (sentinelRef.current && sentinelRef.current !== sentinel && !sentinelRef.current.released) {
+          await sentinelRef.current.release().catch(() => {});
         }
         sentinelRef.current = sentinel;
         setActive(true);
         sentinel.addEventListener?.('release', () => {
-          if (!cancelled) {
+          if (!cancelled && sentinelRef.current === sentinel) {
             sentinelRef.current = null;
             setActive(false);
           }
         });
       } catch {
-        if (!cancelled) setActive(false);
+        if (!cancelled && mySeq === requestSeqRef.current) setActive(false);
+      } finally {
+        acquiring = false;
       }
     };
 
@@ -79,6 +89,7 @@ export function useWakeLock(enabled: boolean): { supported: boolean; active: boo
 
     return () => {
       cancelled = true;
+      requestSeqRef.current += 1;
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pointerdown', onGesture);
       if (sentinelRef.current && !sentinelRef.current.released) {

@@ -224,13 +224,21 @@ function diffUnitMap<T extends Unit>(
         out[id] = prev;
       } else {
         changedKeys.push(`${prefix}:${id}`);
-        const { deletedAt: _d, ...rest } = next;
-        out[id] = { ...(rest as T), updatedAt, updatedBy };
+        if (next.deletedAt) {
+          out[id] = { ...next, deletedAt: next.deletedAt, updatedAt, updatedBy };
+        } else {
+          const { deletedAt: _d, ...rest } = next;
+          out[id] = { ...(rest as T), updatedAt, updatedBy };
+        }
       }
     } else if (!prev && next) {
       changedKeys.push(`${prefix}:${id}`);
-      const { deletedAt: _d, ...rest } = next;
-      out[id] = { ...(rest as T), updatedAt, updatedBy };
+      if (next.deletedAt) {
+        out[id] = { ...next, deletedAt: next.deletedAt, updatedAt, updatedBy };
+      } else {
+        const { deletedAt: _d, ...rest } = next;
+        out[id] = { ...(rest as T), updatedAt, updatedBy };
+      }
     } else if (prev && !next) {
       // 从 JSON 中删除的单元写入墓碑，避免下次同步被旧端复活
       if (prev.deletedAt) {

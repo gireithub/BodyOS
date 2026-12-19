@@ -8,6 +8,7 @@ import {
   type ActiveSessionDraft,
   type CycleSettlement,
   type DailyCheckInLog,
+  type ISO,
   type LocalSettingRow,
   type LogsMonthFile,
   type PlansFile,
@@ -199,16 +200,18 @@ export async function markSyncFileDirty(
   database: BodyOSDB,
   path: string,
 ): Promise<SyncFileMeta> {
-  const existing = await database.syncFiles.get(path);
-  const nextRev = (existing?.localRevision ?? 0) + 1;
-  const nextMeta: SyncFileMeta = {
-    ...existing,
-    path,
-    dirty: true,
-    localRevision: nextRev,
-  };
-  await database.syncFiles.put(nextMeta);
-  return nextMeta;
+  return database.transaction('rw', database.syncFiles, async () => {
+    const existing = await database.syncFiles.get(path);
+    const nextRev = (existing?.localRevision ?? 0) + 1;
+    const nextMeta: SyncFileMeta = {
+      ...existing,
+      path,
+      dirty: true,
+      localRevision: nextRev,
+    };
+    await database.syncFiles.put(nextMeta);
+    return nextMeta;
+  });
 }
 
 /**
@@ -668,35 +671,125 @@ export async function listLocalLogMonths(database: BodyOSDB): Promise<string[]> 
 export async function replaceStateFromMerged(
   database: BodyOSDB,
   state: StateFile,
+  syncMeta?: { sha?: string; syncedAt: ISO },
 ): Promise<void> {
   const rows = flattenStateToUnits(state);
-  await database.transaction('rw', database.stateUnits, async () => {
+  await database.transaction('rw', database.stateUnits, database.syncFiles, async () => {
     await database.stateUnits.clear();
     await database.stateUnits.bulkPut(rows);
+    if (syncMeta) {
+      await database.syncFiles.put({
+        path: 'state.json',
+        sha: syncMeta.sha,
+        dirty: false,
+        localRevision: 0,
+        syncedRevision: 0,
+        lastSyncedAt: syncMeta.syncedAt,
+        lastError: undefined,
+      });
+    }
   });
 }
 
 export async function replacePlansFromMerged(
   database: BodyOSDB,
   plans: PlansFile,
+  syncMeta?: { sha?: string; syncedAt: ISO },
 ): Promise<void> {
   const rows = flattenPlansToUnits(plans);
-  await database.transaction('rw', database.planUnits, database.localSettings, async () => {
-    await database.planUnits.clear();
-    await database.planUnits.bulkPut(rows);
-    await database.localSettings.put({ key: 'templateVersion', value: plans.templateVersion });
-  });
+  await database.transaction(
+    'rw',
+    database.planUnits,
+    database.localSettings,
+    database.syncFiles,
+    async () => {
+      await database.planUnits.clear();
+      await database.planUnits.bulkPut(rows);
+      await database.localSettings.put({ key: 'templateVersion', value: plans.templateVersion });
+      if (syncMeta) {
+        await database.syncFiles.put({
+          path: 'plans.json',
+          sha: syncMeta.sha,
+          dirty: false,
+          localRevision: 0,
+          syncedRevision: 0,
+          lastSyncedAt: syncMeta.syncedAt,
+          lastError: undefined,
+        });
+      }
+    },
+  );
+}
+
+/**
+ * 原子提交计划编辑：在单个 Dexie rw 事务内读取最新 planUnits、执行变换并按单元 diff 盖戳、
+ * 写回并标记 plans.json dirty，彻底消除并发后台同步被旧快照覆盖的竞态。
+ */
+export async function commitPlansTransaction(
+  database: BodyOSDB,
+  buildNext: (
+    current: PlansFile,
+    clock: { updatedAt: ISO; updatedBy: string },
+  ) => { nextPlans: PlansFile; changed: boolean },
+): Promise<{ plans: PlansFile; changed: boolean }> {
+  return database.transaction(
+    'rw',
+    database.planUnits,
+    database.localSettings,
+    database.syncFiles,
+    async () => {
+      const [rows, verRow] = await Promise.all([
+        database.planUnits.toArray(),
+        database.localSettings.get('templateVersion'),
+      ]);
+      const current = hydratePlansFromRows(rows, (verRow?.value as string) ?? TEMPLATE_VERSION);
+      const clock = await stampNextClockInTx(database);
+      const { nextPlans, changed } = buildNext(current, clock);
+      if (!changed) {
+        return { plans: current, changed: false };
+      }
+      await database.planUnits.clear();
+      await database.planUnits.bulkPut(flattenPlansToUnits(nextPlans));
+      await database.localSettings.put({
+        key: 'templateVersion',
+        value: nextPlans.templateVersion,
+      });
+      const existing = await database.syncFiles.get('plans.json');
+      await database.syncFiles.put({
+        ...existing,
+        path: 'plans.json',
+        dirty: true,
+        localRevision: (existing?.localRevision ?? 0) + 1,
+      });
+      return { plans: nextPlans, changed: true };
+    },
+  );
 }
 
 export async function replaceLogsMonthFromMerged(
   database: BodyOSDB,
   file: LogsMonthFile,
+  syncMeta?: { sha?: string; syncedAt: ISO },
 ): Promise<void> {
   const m = file.month;
   await database.transaction(
     'rw',
-    [database.workouts, database.rehabLogs, database.checkIns, database.queueEvents, database.settlements],
+    [
+      database.workouts,
+      database.rehabLogs,
+      database.checkIns,
+      database.queueEvents,
+      database.settlements,
+      database.syncFiles,
+    ],
     async () => {
+      await Promise.all([
+        database.workouts.where('month').equals(m).delete(),
+        database.rehabLogs.where('month').equals(m).delete(),
+        database.checkIns.where('month').equals(m).delete(),
+        database.queueEvents.where('month').equals(m).delete(),
+        database.settlements.where('month').equals(m).delete(),
+      ]);
       if (file.workouts.length > 0) {
         await database.workouts.bulkPut(file.workouts.map((x) => ({ ...x, month: m })));
       }
@@ -712,6 +805,41 @@ export async function replaceLogsMonthFromMerged(
       if (file.settlements.length > 0) {
         await database.settlements.bulkPut(file.settlements.map((x) => ({ ...x, month: m })));
       }
+      if (syncMeta) {
+        await database.syncFiles.put({
+          path: `logs/${m}.json`,
+          sha: syncMeta.sha,
+          dirty: false,
+          localRevision: 0,
+          syncedRevision: 0,
+          lastSyncedAt: syncMeta.syncedAt,
+          lastError: undefined,
+        });
+      }
+    },
+  );
+}
+
+export async function deleteLocalLogMonth(database: BodyOSDB, month: string): Promise<void> {
+  await database.transaction(
+    'rw',
+    [
+      database.workouts,
+      database.rehabLogs,
+      database.checkIns,
+      database.queueEvents,
+      database.settlements,
+      database.syncFiles,
+    ],
+    async () => {
+      await Promise.all([
+        database.workouts.where('month').equals(month).delete(),
+        database.rehabLogs.where('month').equals(month).delete(),
+        database.checkIns.where('month').equals(month).delete(),
+        database.queueEvents.where('month').equals(month).delete(),
+        database.settlements.where('month').equals(month).delete(),
+        database.syncFiles.delete(`logs/${month}.json`),
+      ]);
     },
   );
 }
@@ -820,6 +948,22 @@ export async function atomicMergeLogsMonth(
     ],
     async () => {
       const local = await loadLogsMonthFile(database, m);
+      // 跨月确定性 ID 冲突防护：若远端 settlement-cycle-N 在本地其他月份已存在，按主键值并入参与 CRDT 合并
+      if (remote.settlements.length > 0) {
+        const localIds = new Set(local.settlements.map((s) => s.id));
+        const crossMonthIds = remote.settlements
+          .map((s) => s.id)
+          .filter((id) => !localIds.has(id));
+        if (crossMonthIds.length > 0) {
+          const crossExisting = (await database.settlements.bulkGet(crossMonthIds)).filter(
+            (row): row is CycleSettlement & { month: string } => Boolean(row),
+          );
+          for (const row of crossExisting) {
+            const { month: _m, ...clean } = row;
+            local.settlements.push(clean);
+          }
+        }
+      }
       const merged = mergeFn(local, remote);
       const mergedCanonical = canonicalizeJson(merged);
       const identicalToRemote = mergedCanonical === remoteCanonical;

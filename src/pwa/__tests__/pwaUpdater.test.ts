@@ -213,9 +213,39 @@ describe('usePwaUpdater store', () => {
 
     const ok = await usePwaUpdater.getState().applyUpdate();
     expect(ok).toBe(true);
-    expect(updateSwFn).toHaveBeenCalledWith(true);
+    expect(updateSwFn).toHaveBeenCalledWith(false);
     expect(reloadPage).toHaveBeenCalledTimes(1);
     expect(clearCaches).not.toHaveBeenCalled();
+  });
+
+  it('does not report up-to-date or clear updateAvailable when version.json fetch fails', async () => {
+    const newer: AppVersionManifest = {
+      version: '1.0.9',
+      commit: 'fff9999',
+      buildTime: '2026-12-19T00:00:00.000Z',
+      buildId: '1.0.9+fff9999',
+    };
+    let shouldFail = false;
+    __setPwaUpdaterDepsForTest({
+      currentVersion: CURRENT_V,
+      isOnline: () => true,
+      getRegistration: async () => undefined,
+      fetchImpl: (async () => {
+        if (shouldFail) throw new Error('network down');
+        return new Response(JSON.stringify(newer), { status: 200 });
+      }) as typeof fetch,
+    });
+
+    // First check detects update
+    const r1 = await usePwaUpdater.getState().checkForUpdates({ silent: true });
+    expect(r1.status).toBe('available');
+    expect(usePwaUpdater.getState().updateAvailable).toBe(true);
+
+    // Subsequent network failure must NOT overwrite updateAvailable with up-to-date
+    shouldFail = true;
+    const r2 = await usePwaUpdater.getState().checkForUpdates({ silent: true });
+    expect(r2.status).toBe('available');
+    expect(usePwaUpdater.getState().updateAvailable).toBe(true);
   });
 
   it('falls back to clearing caches and reloading when SW is stuck without controllerchange', async () => {

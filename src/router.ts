@@ -36,10 +36,14 @@ export function parseHashRoute(hash: string): AppRoute {
   return 'today';
 }
 
-export function navigateTo(route: AppRoute): void {
+export function navigateTo(route: AppRoute, options?: { replace?: boolean }): void {
   const target = `#/${route}`;
   if (typeof window !== 'undefined' && window.location.hash !== target) {
-    window.location.hash = target;
+    if (options?.replace) {
+      window.location.replace(target);
+    } else {
+      window.location.hash = target;
+    }
   }
 }
 

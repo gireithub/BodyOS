@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -119,11 +119,13 @@ export function SessionEditorPanel({
   const [draft, setDraft] = useState<Omit<SessionTemplate, 'updatedAt' | 'updatedBy' | 'deletedAt'> | null>(null);
   const [activeWeek, setActiveWeek] = useState<number>(1);
   const [dirty, setDirty] = useState(false);
+  const [remoteUpdatedWhileDirty, setRemoteUpdatedWhileDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [pickerTarget, setPickerTarget] = useState<null | { mode: 'add' } | { mode: 'replace'; idx: number }>(null);
+  const lastDayIdRef = useRef<string>(dayId);
 
-  useEffect(() => {
+  const hydrateFromSession = () => {
     if (!session) return;
     setDraft({
       id: session.id,
@@ -140,8 +142,21 @@ export function SessionEditorPanel({
       })),
     });
     setDirty(false);
+    setRemoteUpdatedWhileDirty(false);
     setSaveError('');
     setActiveWeek((w) => Math.min(w, weekCount));
+  };
+
+  useEffect(() => {
+    if (!session) return;
+    const switchedDay = lastDayIdRef.current !== dayId;
+    lastDayIdRef.current = dayId;
+    if (!switchedDay && dirty) {
+      setRemoteUpdatedWhileDirty(true);
+      return;
+    }
+    hydrateFromSession();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dayId, session?.updatedAt, weekCount]);
 
   useEffect(() => {
@@ -220,7 +235,7 @@ export function SessionEditorPanel({
               ...(w1.reps !== undefined ? { reps: w1.reps + (w - 1) } : {}),
               ...(w1.durationSec !== undefined ? { durationSec: w1.durationSec + (w - 1) * 5 } : {}),
               tempo: w >= 3 ? '3-1-1' : w1.tempo ?? '2-0-1',
-              restSec: w >= 2 ? Math.max(60, w1.restSec - 15) : w1.restSec,
+              restSec: w >= 2 ? Math.min(w1.restSec, Math.max(45, w1.restSec - 15)) : w1.restSec,
             };
           }
         }
@@ -286,6 +301,18 @@ export function SessionEditorPanel({
 
   return (
     <div className="space-y-4">
+      {remoteUpdatedWhileDirty && (
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs font-bold text-amber-300">
+          <span>云端课表已更新，当前保留你的本地草稿。</span>
+          <button
+            type="button"
+            onClick={hydrateFromSession}
+            className="shrink-0 rounded-lg bg-amber-500/20 px-2.5 py-1 text-amber-200"
+          >
+            放弃草稿并载入最新
+          </button>
+        </div>
+      )}
       {/* 课次基础信息卡片 */}
       <div className="surface-card space-y-3.5 rounded-3xl p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createDefaultState } from '../../catalog/defaultPlans';
 import { WORKOUT_DRAFT_SLOT } from '../../domain/workoutDraft';
-import { db, ensureSeeded, putStateUnit, setLocalSetting } from '../../storage/db';
+import { db, ensureSeeded, putStateUnit } from '../../storage/db';
 import type { RehabDraftPayload, WorkoutDraftPayload } from '../../types/models';
 import { useAppStore } from '../useAppStore';
 
@@ -49,9 +49,9 @@ describe('resistance band defaults/linkage & same-day early check-in resume', ()
     expect(useAppStore.getState().state?.rehabStates['right-ankle'].useResistanceBand).toBe(true);
   });
 
-  it('runs one-time init migration to upgrade persisted false band settings once and respects later manual off', async () => {
+  it('preserves explicitly persisted false band settings across init() without overwriting user choice', async () => {
     const s = useAppStore.getState().state!;
-    // 模拟老设备曾把弹力带与弹力带增强保存为 false（非 seed）
+    // 模拟用户曾主动把弹力带与弹力带增强保存为 false（非 seed）
     await putStateUnit(db, 'equipment', {
       dumbbellStepsKg: s.equipment.dumbbellStepsKg,
       hasPullupBar: true,
@@ -64,20 +64,8 @@ describe('resistance band defaults/linkage & same-day early check-in resume', ()
       useResistanceBand: false,
       affectedSide: 'right',
     });
-    await setLocalSetting(db, 'migration:bandDefaultOnV1', false);
 
-    // 第一次 init：自动升级为 true
-    await useAppStore.getState().init();
-    expect(useAppStore.getState().state?.equipment.hasResistanceBand).toBe(true);
-    expect(useAppStore.getState().state?.rehabStates['right-ankle'].useResistanceBand).toBe(true);
-
-    // 之后用户手动关闭弹力带，再次 init 不应改回 true
-    await useAppStore.getState().updateEquipment({
-      dumbbellStepsKg: s.equipment.dumbbellStepsKg,
-      hasPullupBar: true,
-      hasPushupBars: true,
-      hasResistanceBand: false,
-    });
+    // init() 不应强行覆盖非 seed 用户配置
     await useAppStore.getState().init();
     expect(useAppStore.getState().state?.equipment.hasResistanceBand).toBe(false);
     expect(useAppStore.getState().state?.rehabStates['right-ankle'].useResistanceBand).toBe(false);

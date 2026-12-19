@@ -52,6 +52,7 @@ export interface HeatmapCell {
   hasWorkout: boolean;
   hasAnkle: boolean;
   hasCore: boolean;
+  hasCustomRehab?: boolean;
   hasCheckIn: boolean;
 }
 
@@ -74,7 +75,20 @@ export function buildActivityHeatmap(
   );
   const coreDates = new Set(
     rehabLogs
-      .filter((r) => !r.deletedAt && r.moduleId === 'core-back')
+      .filter(
+        (r) => !r.deletedAt && r.moduleId === 'core-back' && r.mode !== 'acute_relief',
+      )
+      .map((r) => r.date),
+  );
+  const customRehabDates = new Set(
+    rehabLogs
+      .filter(
+        (r) =>
+          !r.deletedAt &&
+          r.moduleId !== 'right-ankle' &&
+          r.moduleId !== 'core-back' &&
+          r.mode !== 'acute_relief',
+      )
       .map((r) => r.date),
   );
   const checkInDates = new Set(
@@ -89,16 +103,26 @@ export function buildActivityHeatmap(
     const hasWorkout = workoutDates.has(date);
     const hasAnkle = ankleDates.has(date);
     const hasCore = coreDates.has(date);
+    const hasCustomRehab = customRehabDates.has(date);
     const hasCheckIn = checkInDates.has(date);
 
     let score = 0;
     if (hasWorkout) score += 2;
     if (hasAnkle) score += 1;
     if (hasCore) score += 1;
+    if (hasCustomRehab) score += 1;
     if (score === 0 && hasCheckIn) score = 1;
 
     const level = (score === 0 ? 0 : score === 1 ? 1 : score === 2 ? 2 : 3) as 0 | 1 | 2 | 3;
-    cells.push({ date, level, hasWorkout, hasAnkle, hasCore, hasCheckIn });
+    cells.push({
+      date,
+      level,
+      hasWorkout,
+      hasAnkle,
+      hasCore,
+      ...(hasCustomRehab ? { hasCustomRehab: true } : {}),
+      hasCheckIn,
+    });
   }
   return cells;
 }

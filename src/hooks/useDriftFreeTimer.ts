@@ -44,8 +44,11 @@ export function useDriftFreeTimer(
     };
   }, [endTimestamp]);
 
+  const liveRemaining = endTimestamp ? calc(endTimestamp) : 0;
+  const effectiveRemaining = endTimestamp ? Math.max(0, liveRemaining) : remainingSec;
+
   return {
-    remainingSec,
-    running: Boolean(endTimestamp && remainingSec > 0),
+    remainingSec: effectiveRemaining,
+    running: Boolean(endTimestamp && effectiveRemaining > 0),
   };
 }

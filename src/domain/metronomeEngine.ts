@@ -1,5 +1,5 @@
 import type { MetronomePhase } from '../core/audioController';
-import type { LoadMode, RepUnit } from '../types/models';
+import type { LoadMode, RepUnit, TechniqueKind } from '../types/models';
 import { parseTempo } from './compose';
 
 export type MetronomeStatus = 'idle' | 'prep' | 'running' | 'switch-side' | 'paused' | 'done';
@@ -14,6 +14,7 @@ export interface MetronomeSegment {
 export interface MetronomeConfig {
   tempo: string;
   tempoStart: 'eccentric' | 'concentric';
+  technique?: TechniqueKind;
   targetReps: number;
   repUnit: RepUnit;
   toFailure: boolean;
@@ -67,28 +68,40 @@ export function resolveSwitchSideSec(loadMode: LoadMode): number {
 export function buildTempoSegments(
   tempo: string,
   tempoStart: 'eccentric' | 'concentric',
+  technique?: TechniqueKind,
 ): MetronomeSegment[] {
   const [ecc, pause, conc] = parseTempo(tempo);
-  const segments: MetronomeSegment[] =
-    tempoStart === 'eccentric'
-      ? [
-          ...(ecc > 0 ? [{ phase: 'eccentric' as const, duration: ecc, label: PHASE_LABEL.eccentric }] : []),
-          ...(pause > 0 ? [{ phase: 'pause' as const, duration: pause, label: PHASE_LABEL.pause }] : []),
-          ...(conc > 0 ? [{ phase: 'concentric' as const, duration: conc, label: PHASE_LABEL.concentric }] : []),
-        ]
-      : [
-          ...(conc > 0 ? [{ phase: 'concentric' as const, duration: conc, label: PHASE_LABEL.concentric }] : []),
-          ...(pause > 0 ? [{ phase: 'pause' as const, duration: pause, label: PHASE_LABEL.pause }] : []),
-          ...(ecc > 0 ? [{ phase: 'eccentric' as const, duration: ecc, label: PHASE_LABEL.eccentric }] : []),
-        ];
+  let segments: MetronomeSegment[];
+  if (tempoStart === 'eccentric') {
+    segments = [
+      ...(ecc > 0 ? [{ phase: 'eccentric' as const, duration: ecc, label: PHASE_LABEL.eccentric }] : []),
+      ...(pause > 0 ? [{ phase: 'pause' as const, duration: pause, label: PHASE_LABEL.pause }] : []),
+      ...(conc > 0 ? [{ phase: 'concentric' as const, duration: conc, label: PHASE_LABEL.concentric }] : []),
+    ];
+  } else if (technique === 'bottom-pause-2s') {
+    // 推举类 concentric 起手 + 底部停顿：推起 → 下放回底 → 底部停顿
+    segments = [
+      ...(conc > 0 ? [{ phase: 'concentric' as const, duration: conc, label: PHASE_LABEL.concentric }] : []),
+      ...(ecc > 0 ? [{ phase: 'eccentric' as const, duration: ecc, label: PHASE_LABEL.eccentric }] : []),
+      ...(pause > 0 ? [{ phase: 'pause' as const, duration: pause, label: PHASE_LABEL.pause }] : []),
+    ];
+  } else {
+    segments = [
+      ...(conc > 0 ? [{ phase: 'concentric' as const, duration: conc, label: PHASE_LABEL.concentric }] : []),
+      ...(pause > 0 ? [{ phase: 'pause' as const, duration: pause, label: PHASE_LABEL.pause }] : []),
+      ...(ecc > 0 ? [{ phase: 'eccentric' as const, duration: ecc, label: PHASE_LABEL.eccentric }] : []),
+    ];
+  }
 
   return segments.length > 0
     ? segments
     : [{ phase: 'eccentric', duration: 2, label: PHASE_LABEL.eccentric }];
 }
 
-export function createIdleEngineState(config: Pick<MetronomeConfig, 'tempo' | 'tempoStart' | 'switchSideSec'>): MetronomeEngineState {
-  const segments = buildTempoSegments(config.tempo, config.tempoStart);
+export function createIdleEngineState(
+  config: Pick<MetronomeConfig, 'tempo' | 'tempoStart' | 'technique' | 'switchSideSec'>,
+): MetronomeEngineState {
+  const segments = buildTempoSegments(config.tempo, config.tempoStart, config.technique);
   const switchSec = Math.max(1, config.switchSideSec);
   return {
     status: 'idle',
@@ -114,8 +127,13 @@ function enterSegment(
   segIdx: number,
   nowMs: number,
   overrides?: Partial<MetronomeEngineState>,
+  anchorMs?: number,
 ): MetronomeEngineState {
   const seg = state.segments[segIdx] ?? state.segments[0];
+  const durMs = seg.duration * 1000;
+  // 保留子周期余量避免累积漂移；若后台唤醒已超出一整段则按 nowMs 对齐
+  const candidateEnd = anchorMs !== undefined ? anchorMs + durMs : nowMs + durMs;
+  const phaseEndMs = candidateEnd > nowMs + 50 ? candidateEnd : nowMs + durMs;
   return {
     ...state,
     ...overrides,
@@ -123,7 +141,7 @@ function enterSegment(
     pausedFrom: null,
     pausedRemainingMs: 0,
     segIdx,
-    phaseEndMs: nowMs + seg.duration * 1000,
+    phaseEndMs,
     phase: seg.phase,
     phaseLabel: seg.label,
     phaseSecLeft: seg.duration,
@@ -131,7 +149,7 @@ function enterSegment(
 }
 
 export function startMetronomeEngine(
-  config: Pick<MetronomeConfig, 'tempo' | 'tempoStart' | 'switchSideSec'>,
+  config: Pick<MetronomeConfig, 'tempo' | 'tempoStart' | 'technique' | 'switchSideSec'>,
   nowMs: number,
 ): MetronomeTransition {
   const base = createIdleEngineState(config);
@@ -207,6 +225,33 @@ export function skipMetronomeWait(
     };
   }
   return { state, events: [] };
+}
+
+export function triggerManualSideSwitch(
+  state: MetronomeEngineState,
+  config: Pick<MetronomeConfig, 'switchSideSec'>,
+  nowMs: number,
+): MetronomeTransition {
+  if (state.side !== 1 || (state.status !== 'running' && state.status !== 'paused')) {
+    return { state, events: [] };
+  }
+  const switchSec = Math.max(1, config.switchSideSec);
+  return {
+    state: {
+      ...state,
+      status: 'switch-side',
+      pausedFrom: null,
+      pausedRemainingMs: 0,
+      targetReached: false,
+      phase: 'idle',
+      phaseLabel: '换另一侧',
+      phaseSecLeft: 0,
+      switchSecLeft: switchSec,
+      phaseEndMs: nowMs + switchSec * 1000,
+      lastSpokenSec: switchSec + 1,
+    },
+    events: [{ type: 'switch-side' }],
+  };
 }
 
 export function tickMetronomeEngine(
@@ -289,7 +334,7 @@ export function tickMetronomeEngine(
 
   const nextSegIdx = state.segIdx + 1;
   if (nextSegIdx < state.segments.length) {
-    const next = enterSegment(state, nextSegIdx, nowMs);
+    const next = enterSegment(state, nextSegIdx, nowMs, undefined, state.phaseEndMs);
     return {
       state: next,
       events: [{ type: 'phase', phase: next.segments[nextSegIdx].phase }],
@@ -301,7 +346,7 @@ export function tickMetronomeEngine(
   const safeTarget = Math.max(1, config.targetReps);
   const perSide = config.repUnit === 'per-side';
 
-  if (perSide && state.side === 1 && nextRep >= safeTarget) {
+  if (perSide && state.side === 1 && nextRep >= safeTarget && !config.toFailure) {
     const switchSec = Math.max(1, config.switchSideSec);
     return {
       state: {
@@ -329,10 +374,16 @@ export function tickMetronomeEngine(
       } else {
         events.push({ type: 'rep-tick', rep: nextRep });
       }
-      const next = enterSegment(state, 0, nowMs, {
-        currentRep: nextRep,
-        targetReached: true,
-      });
+      const next = enterSegment(
+        state,
+        0,
+        nowMs,
+        {
+          currentRep: nextRep,
+          targetReached: true,
+        },
+        state.phaseEndMs,
+      );
       events.push({ type: 'phase', phase: next.segments[0].phase });
       return { state: next, events };
     }
@@ -359,7 +410,7 @@ export function tickMetronomeEngine(
   } else {
     events.push({ type: 'rep-tick', rep: nextRep });
   }
-  const next = enterSegment(state, 0, nowMs, { currentRep: nextRep });
+  const next = enterSegment(state, 0, nowMs, { currentRep: nextRep }, state.phaseEndMs);
   events.push({ type: 'phase', phase: next.segments[0].phase });
   return { state: next, events };
 }

@@ -252,6 +252,30 @@ bump_project_version() {
   ' "$level"
 }
 
+is_git_auth_error() {
+  local msg="${1:-}"
+  printf '%s' "$msg" | grep -Eiq 'Invalid username or token|Password authentication is not supported|Authentication failed|could not read Username|could not read Password|Permission to .* denied|Write access to repository not granted|The requested URL returned error: 403|Permission denied \(publickey\)|support for password authentication was removed'
+}
+
+print_git_auth_help() {
+  local origin_url="$1"
+  local branch="$2"
+  echo ""
+  echo "🔐 检测到 GitHub 鉴权失败（非网络问题，已跳过无意义的 HTTP/1.1 重试）。"
+  if [[ "$origin_url" =~ ^https?://github\.com/ ]]; then
+    echo "   原因：当前 HTTPS 凭据无效或已过期，GitHub 已不再支持账户密码推送，请使用 Personal Access Token (PAT)。"
+    echo "   修复步骤："
+    echo "   1) 清除本机缓存的失效 GitHub 凭据（macOS 钥匙串）："
+    echo "      printf \"protocol=https\\nhost=github.com\\n\\n\" | git credential reject"
+    echo "   2) 重新推送并按提示输入 GitHub 用户名与新的 PAT（密码栏粘贴 PAT）："
+    echo "      git push -u origin ${branch}"
+    echo "      （Fine-grained PAT 需授予该仓库 Contents: Read & Write；Classic PAT 需勾选 repo）"
+    echo "   3) 或改用 SSH 方式推送（需提前在 GitHub 配置本机 SSH 公钥）"
+  else
+    echo "   请检查当前远程仓库的 SSH 密钥或访问权限（例如执行：ssh -T git@github.com）。"
+  fi
+}
+
 sync_to_github() {
   local bump_level="${1:-patch}"
 
@@ -299,12 +323,22 @@ sync_to_github() {
     if [ "$ls_remote_rc" -eq 0 ] || [ "$ls_remote_rc" -eq 2 ]; then
       break
     fi
+    if is_git_auth_error "$ls_remote_err"; then
+      break
+    fi
   done
   if [ "$ls_remote_rc" -eq 0 ]; then
     has_remote_branch=1
     git fetch origin "$branch" --quiet || git -c http.version=HTTP/1.1 fetch origin "$branch" --quiet || true
   elif [ "$ls_remote_rc" -eq 2 ]; then
     has_remote_branch=0
+  elif is_git_auth_error "$ls_remote_err"; then
+    echo "❌ 无法连接远程仓库 origin（Git 鉴权失败）。"
+    if [ -n "$ls_remote_err" ]; then
+      printf '%s\n' "$ls_remote_err" | sed 's/^/   详情：/'
+    fi
+    print_git_auth_help "$origin_url" "$branch"
+    exit 1
   else
     echo "❌ 无法连接远程仓库 origin（git ls-remote 失败），请检查网络或 Git 鉴权。"
     if [ -n "$ls_remote_err" ]; then
@@ -432,23 +466,43 @@ sync_to_github() {
 
   echo "⬆️  正在推送到 GitHub（origin/${branch}）..."
   local push_ok=0
+  local push_err_file=""
+  local push_err=""
+  local push_auth_failed=0
   for attempt in 1 2 3; do
+    push_err_file="$(mktemp)"
+    push_err=""
     if [ "$attempt" -eq 1 ]; then
-      if git push -u origin "$branch"; then
+      if git push -u origin "$branch" 2>"$push_err_file"; then
+        cat "$push_err_file" >&2
+        rm -f "$push_err_file"
         push_ok=1
         break
       fi
     else
       echo "⚠️  推送失败，正在使用 HTTP/1.1 进行第 ${attempt}/3 次重试..."
       sleep 2
-      if git -c http.version=HTTP/1.1 push -u origin "$branch"; then
+      if git -c http.version=HTTP/1.1 push -u origin "$branch" 2>"$push_err_file"; then
+        cat "$push_err_file" >&2
+        rm -f "$push_err_file"
         push_ok=1
         break
       fi
     fi
+    push_err="$(cat "$push_err_file")"
+    cat "$push_err_file" >&2
+    rm -f "$push_err_file"
+    if is_git_auth_error "$push_err"; then
+      push_auth_failed=1
+      break
+    fi
   done
   if [ "$push_ok" -ne 1 ]; then
-    echo "❌ 推送到 GitHub（origin/${branch}）失败，请检查网络或 Git 鉴权。"
+    if [ "$push_auth_failed" -eq 1 ]; then
+      print_git_auth_help "$origin_url" "$branch"
+    else
+      echo "❌ 推送到 GitHub（origin/${branch}）失败，请检查网络或 Git 鉴权。"
+    fi
     exit 1
   fi
 

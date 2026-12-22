@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createDefaultPlans } from '../catalog/defaultPlans';
 import { EXERCISE_MAP } from '../catalog/exercises';
+import { getDefaultRehabRestSec } from '../domain/flowGuidance';
 import { deriveQueueState } from '../domain/queue';
 import {
   buildWorkoutDraft,
@@ -930,7 +931,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     const resolved = resolveRehabModeItems(mod, rState, mode);
 
     const steps: RehabDraftStep[] = resolved
-      .map((item) => {
+      .map((item): RehabDraftStep | null => {
         const ex = EXERCISE_MAP[item.exerciseId] ?? plans.customExercises[item.exerciseId];
         if (!ex) return null;
         return {
@@ -941,6 +942,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
           ...(item.reps !== undefined ? { reps: item.reps } : {}),
           ...(item.durationSec !== undefined ? { durationSec: item.durationSec } : {}),
           ...(ex.holdSecPerRep !== undefined ? { holdSecPerRep: ex.holdSecPerRep } : {}),
+          restSec: item.restSec ?? getDefaultRehabRestSec(ex.id),
           perSide: Boolean(ex.perSide || ex.repUnit === 'per-side'),
           ...(item.sideLabel ? { sideLabel: item.sideLabel } : {}),
           cues: ex.cues,
@@ -1006,7 +1008,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     );
 
     const steps: RehabDraftStep[] = resolved
-      .map((item) => {
+      .map((item): RehabDraftStep | null => {
         const ex = EXERCISE_MAP[item.exerciseId] ?? plans.customExercises[item.exerciseId];
         if (!ex) return null;
         const completedSets = log.itemSets
@@ -1022,6 +1024,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
           ...(item.reps !== undefined ? { reps: item.reps } : {}),
           ...(item.durationSec !== undefined ? { durationSec: item.durationSec } : {}),
           ...(ex.holdSecPerRep !== undefined ? { holdSecPerRep: ex.holdSecPerRep } : {}),
+          restSec: item.restSec ?? getDefaultRehabRestSec(ex.id),
           perSide: Boolean(ex.perSide || ex.repUnit === 'per-side'),
           ...(item.sideLabel ? { sideLabel: item.sideLabel } : {}),
           cues: ex.cues,
@@ -1198,7 +1201,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
     if (plans && (!existing || !existingPayload || existingPayload.steps.length === 0)) {
       const flow = resolveAcuteReliefFlow(plans);
       const steps: RehabDraftStep[] = (flow?.items ?? [])
-        .map((item, idx) => {
+        .map((item, idx): RehabDraftStep | null => {
           const customEx = plans.customExercises[item.exerciseId];
           const ex =
             EXERCISE_MAP[item.exerciseId] ?? (customEx && !customEx.deletedAt ? customEx : undefined);
@@ -1211,6 +1214,7 @@ export const useAppStore = create<AppStoreState>((set, get) => ({
             ...(item.reps !== undefined ? { reps: item.reps } : {}),
             ...(item.durationSec !== undefined ? { durationSec: item.durationSec } : {}),
             ...(ex.holdSecPerRep !== undefined ? { holdSecPerRep: ex.holdSecPerRep } : {}),
+            restSec: 0,
             perSide: Boolean(ex.perSide || ex.repUnit === 'per-side'),
             cues: ex.cues,
             targetTags: ex.targetTags,

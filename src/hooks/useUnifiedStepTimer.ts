@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  shouldTriggerFiveSecondsCue,
+  shouldTriggerHoldLastRepsCue,
+} from '../domain/flowGuidance';
 import type { AudioCuesApi } from './useAudioCues';
 
 export type StepTimerStatus = 'idle' | 'prep' | 'running' | 'paused' | 'switch-side' | 'done';
@@ -136,6 +140,7 @@ export function useUnifiedStepTimer({
     totalSec: durationSec,
     lastSpokenPrep: -1,
     lastBreathPhase: '' as '' | 'inhale' | 'exhale',
+    fiveSecCueFired: false,
     // hold mode
     holdPhase: 'hold' as 'hold' | 'relax',
     holdRepsDone: 0,
@@ -153,6 +158,7 @@ export function useUnifiedStepTimer({
       totalSec: dur,
       lastSpokenPrep: -1,
       lastBreathPhase: '',
+      fiveSecCueFired: false,
       holdPhase: 'hold',
       holdRepsDone: 0,
     };
@@ -175,6 +181,7 @@ export function useUnifiedStepTimer({
     engineRef.current.side = forSide;
     engineRef.current.phaseStartMs = now;
     engineRef.current.lastBreathPhase = '';
+    engineRef.current.fiveSecCueFired = false;
     setSide(forSide);
     setStatus('running');
 
@@ -209,6 +216,7 @@ export function useUnifiedStepTimer({
       pausedRemainingMs: 0,
       lastSpokenPrep: PREP_SEC,
       lastBreathPhase: '',
+      fiveSecCueFired: false,
       holdPhase: 'hold',
       holdRepsDone: 0,
     };
@@ -276,6 +284,9 @@ export function useUnifiedStepTimer({
         engineRef.current.totalSec = nextRemSec;
         setTotalSec(nextRemSec);
       }
+      if (nextRemSec > 5) {
+        engineRef.current.fiveSecCueFired = false;
+      }
       setRemainingSec(nextRemSec);
     } else if (st === 'paused') {
       const currentRemMs = engineRef.current.pausedRemainingMs;
@@ -288,6 +299,9 @@ export function useUnifiedStepTimer({
       if (nextRemSec > engineRef.current.totalSec) {
         engineRef.current.totalSec = nextRemSec;
         setTotalSec(nextRemSec);
+      }
+      if (nextRemSec > 5) {
+        engineRef.current.fiveSecCueFired = false;
       }
       setRemainingSec(nextRemSec);
     }
@@ -334,6 +348,16 @@ export function useUnifiedStepTimer({
         const rem = Math.ceil(remMs / 1000);
         setRemainingSec(rem);
 
+        const firedFiveSecNow = shouldTriggerFiveSecondsCue(
+          eng.totalSec,
+          rem,
+          eng.fiveSecCueFired,
+        );
+        if (firedFiveSecNow) {
+          eng.fiveSecCueFired = true;
+          opts.audio.playFiveSecondsCue();
+        }
+
         // 4-6 深呼吸引导
         if (opts.enableBreathGuide && remMs > 0) {
           const elapsedInRun = Math.max(0, (now - eng.phaseStartMs) / 1000);
@@ -345,7 +369,7 @@ export function useUnifiedStepTimer({
           setBreath({ phase: bPhase, progressPct, secLeft });
           if (eng.lastBreathPhase !== bPhase) {
             eng.lastBreathPhase = bPhase;
-            if (opts.breathAudioEnabled) {
+            if (opts.breathAudioEnabled && !firedFiveSecNow) {
               opts.audio.playBreathCue(bPhase);
             }
           }
@@ -411,7 +435,11 @@ export function useUnifiedStepTimer({
             eng.phaseEndMs = prevEnd + relaxDurMs > now + 50 ? prevEnd + relaxDurMs : now + relaxDurMs;
             setHoldPhase('relax');
             setHoldSecLeft(HOLD_RELAX_SEC);
-            opts.audio.playMetronomePhase('eccentric');
+            if (shouldTriggerHoldLastRepsCue(opts.targetReps, nextDone)) {
+              opts.audio.playLastRepsCue();
+            } else {
+              opts.audio.playMetronomePhase('eccentric');
+            }
           }
         } else {
           const prevEnd = eng.phaseEndMs;

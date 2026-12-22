@@ -1,4 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { VOICE_CUE_IDS } from '../../core/audioController';
+import { getDefaultRehabRestSec } from '../../domain/flowGuidance';
 import { createDefaultPlans, createDefaultState } from '../defaultPlans';
 import { EXERCISE_MAP, EXERCISES } from '../exercises';
 import { isSeedUnit } from '../../sync/clock';
@@ -135,5 +139,56 @@ describe('catalog & default templates integrity', () => {
     expect(plans.flows['stretch-d5'].items.map((i) => i.exerciseId)).not.toContain('st-standing-quad');
     expect(plans.flows['stretch-d3'].items).toHaveLength(5);
     expect(plans.flows['stretch-d5'].items).toHaveLength(7);
+  });
+
+  it('provides non-empty enName for 100% of built-in exercises, legacy exercises, and named tier overrides', () => {
+    for (const ex of EXERCISES) {
+      expect(ex.enName?.trim(), `active exercise ${ex.id} missing enName`).toBeTruthy();
+      if (ex.tierOverrides) {
+        for (const [tier, ov] of Object.entries(ex.tierOverrides)) {
+          if (ov?.name) {
+            expect(
+              ov.enName?.trim(),
+              `named tier override ${ex.id} L${tier} (${ov.name}) missing enName`,
+            ).toBeTruthy();
+          }
+        }
+      }
+    }
+
+    for (const ex of Object.values(EXERCISE_MAP)) {
+      expect(ex.enName?.trim(), `EXERCISE_MAP entry ${ex.id} missing enName`).toBeTruthy();
+    }
+  });
+
+  it('ships non-empty offline voice .m4a files for every VOICE_CUE_IDS entry', () => {
+    const voiceDir = path.resolve(process.cwd(), 'public/audio/voice');
+    for (const cueId of VOICE_CUE_IDS) {
+      const filePath = path.join(voiceDir, `${cueId}.m4a`);
+      expect(fs.existsSync(filePath), `missing offline voice file ${filePath}`).toBe(true);
+      const stat = fs.statSync(filePath);
+      expect(stat.size, `empty offline voice file ${filePath}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('configures explicit graded restSec matching getDefaultRehabRestSec on every default rehab item', () => {
+    const plans = createDefaultPlans();
+    expect(() => migratePlans(plans)).not.toThrow();
+
+    for (const mod of Object.values(plans.rehabModules)) {
+      const allItems = [
+        ...(mod.minimalItems ?? []),
+        ...(mod.quickItems ?? []),
+        ...mod.stages.flatMap((st) => st.items),
+      ];
+      expect(allItems.length).toBeGreaterThan(0);
+      for (const item of allItems) {
+        const expected = getDefaultRehabRestSec(item.exerciseId);
+        expect(item.restSec, `${mod.id}/${item.id} (${item.exerciseId}) restSec mismatch`).toBe(
+          expected,
+        );
+        expect(item.restSec).toBeGreaterThan(0);
+      }
+    }
   });
 });

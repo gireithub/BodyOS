@@ -11,6 +11,7 @@ import {
   resolveRehabStepOutcome,
   resolveStretchStepOutcome,
   resolveWarmupStepOutcome,
+  shouldStartRehabRest,
 } from '../runnerFlow';
 
 function makeFlowStep(overrides: Partial<DraftFlowStep> = {}): DraftFlowStep {
@@ -336,5 +337,16 @@ describe('resolveRehabStepOutcome', () => {
     expect(resolveRehabStepOutcome(steps, 0, 1, true, 'guided')).toEqual({
       kind: 'open-finish-modal',
     });
+  });
+
+  it('starts rehab rest on stay and next-step only when non-acute and restSec > 0', () => {
+    expect(shouldStartRehabRest({ kind: 'stay' }, 30, false)).toBe(true);
+    expect(shouldStartRehabRest({ kind: 'next-step', nextIdx: 1, autoStart: false }, 15, false)).toBe(true);
+    expect(shouldStartRehabRest({ kind: 'open-finish-modal' }, 30, false)).toBe(false);
+    expect(shouldStartRehabRest({ kind: 'auto-finish-rehab' }, 30, false)).toBe(false);
+    expect(shouldStartRehabRest({ kind: 'stay' }, 0, false)).toBe(false);
+    expect(shouldStartRehabRest({ kind: 'next-step', nextIdx: 1, autoStart: false }, 0, false)).toBe(false);
+    expect(shouldStartRehabRest({ kind: 'stay' }, 30, true)).toBe(false);
+    expect(shouldStartRehabRest({ kind: 'next-step', nextIdx: 1, autoStart: false }, 30, true)).toBe(false);
   });
 });

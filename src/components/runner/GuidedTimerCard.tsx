@@ -25,6 +25,7 @@ export interface GuidedTimerCardProps {
   audio: AudioCuesApi;
   onFlash: (tone?: FlashTone) => void;
   onVisualPhaseChange?: (phase: 'idle' | 'start' | 'peak') => void;
+  onStart?: () => void;
   onComplete: () => void;
   autoStart?: boolean;
   onAutoStartConsumed?: () => void;
@@ -47,6 +48,7 @@ export function GuidedTimerCard({
   audio,
   onFlash,
   onVisualPhaseChange,
+  onStart,
   onComplete,
   autoStart = false,
   onAutoStartConsumed,
@@ -213,7 +215,10 @@ export function GuidedTimerCard({
         {timer.status === 'idle' || timer.status === 'done' ? (
           <button
             type="button"
-            onClick={timer.start}
+            onClick={() => {
+              onStart?.();
+              timer.start();
+            }}
             className="tap-scale inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-2xl text-sm font-black shadow-lg"
             style={{ backgroundColor: accentVar, color: accentFgVar }}
           >

@@ -4,6 +4,7 @@ import {
   extractFirstHttpUrl,
   parseVideoUrl,
   resolveActiveVideo,
+  resolveExerciseEnName,
   resolveUserGuide,
 } from '../videoLinks';
 import type { ExerciseDef, ExerciseVideoOverride } from '../../types/models';
@@ -19,8 +20,12 @@ const sampleExercise: ExerciseDef = {
   cues: ['收紧臀部与核心', '手肘微内收', '呼气垂直上推'],
   targetTags: ['肩部'],
   tierOverrides: {
+    3: {
+      technique: 'bottom-pause-2s',
+    },
     4: {
       name: '单臂跪姿哑铃推举',
+      enName: 'Single-Arm Tall Kneeling Dumbbell Press',
       videoQuery: '单臂跪姿哑铃推举 Single Arm Kneeling Press 标准动作',
     },
   },
@@ -125,6 +130,22 @@ describe('videoLinks', () => {
       expect(l4.xiaohongshuKeyword).toBe('单臂跪姿哑铃推举 Single Arm Kneeling Press 标准动作');
       expect(l4.xiaohongshuAppUrl).toBe(
         `xhsdiscover://search/result?keyword=${encodeURIComponent('单臂跪姿哑铃推举 Single Arm Kneeling Press 标准动作')}`,
+      );
+    });
+  });
+
+  describe('resolveExerciseEnName', () => {
+    it('returns tier-specific enName when defined and falls back to base enName otherwise', () => {
+      expect(resolveExerciseEnName(undefined)).toBeUndefined();
+      expect(resolveExerciseEnName(sampleExercise)).toBe('Tall Kneeling Dumbbell Overhead Press');
+      expect(resolveExerciseEnName(sampleExercise, 2)).toBe(
+        'Tall Kneeling Dumbbell Overhead Press',
+      );
+      expect(resolveExerciseEnName(sampleExercise, 3)).toBe(
+        'Tall Kneeling Dumbbell Overhead Press',
+      );
+      expect(resolveExerciseEnName(sampleExercise, 4)).toBe(
+        'Single-Arm Tall Kneeling Dumbbell Press',
       );
     });
   });

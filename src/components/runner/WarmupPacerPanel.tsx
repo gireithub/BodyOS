@@ -10,7 +10,7 @@ import {
 import { EXERCISE_MAP } from '../../catalog/exercises';
 import { getFlowStepCompletedSets, getWarmupCadence } from '../../domain/flowGuidance';
 import { resolveWarmupStepOutcome, type CompletionSource } from '../../domain/runnerFlow';
-import { resolveExerciseMedia } from '../../domain/videoLinks';
+import { resolveExerciseEnName, resolveExerciseMedia } from '../../domain/videoLinks';
 import type { AudioCuesApi } from '../../hooks/useAudioCues';
 import { ExerciseVisual } from '../ExerciseVisual';
 import type { DraftFlowStep, ExerciseDef } from '../../types/models';
@@ -53,6 +53,7 @@ export function WarmupPacerPanel({
     ? EXERCISE_MAP[current.exerciseId] ?? customExercises[current.exerciseId]
     : undefined;
   const media = resolveExerciseMedia(currentEx);
+  const enName = resolveExerciseEnName(currentEx);
   const cadence = getWarmupCadence(current?.exerciseId ?? '');
   const isTimed = Boolean(current?.durationSec && !current?.reps);
 
@@ -197,6 +198,11 @@ export function WarmupPacerPanel({
                   </button>
                 </div>
                 <h2 className="mt-1 truncate text-base font-black tracking-tight">{current.name}</h2>
+                {enName && (
+                  <p className="truncate text-[11px] leading-tight font-medium text-[var(--text-muted)]">
+                    {enName}
+                  </p>
+                )}
                 <p className="text-xs font-semibold text-[var(--text-secondary)]">
                   {current.durationSec
                     ? `${current.perSide ? '每侧 ' : ''}${current.durationSec} 秒`
@@ -382,7 +388,12 @@ export function WarmupPacerPanel({
                     <button
                       type="button"
                       onClick={() => {
-                        audio.playCheck();
+                        audio.unlock();
+                        if (!item.completed) {
+                          audio.playSetComplete();
+                        } else {
+                          audio.playCheck();
+                        }
                         if (!item.completed && idx === safeIdx) {
                           stopPacer();
                           handleStepComplete('manual');

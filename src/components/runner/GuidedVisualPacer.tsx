@@ -21,6 +21,7 @@ export interface GuidedVisualPacerProps {
   tone?: 'accent' | 'timer' | 'rehab';
   audio: AudioCuesApi;
   onFlash: (tone?: FlashTone) => void;
+  onStart?: () => void;
   onComplete: () => void;
   nextStepName?: string;
   stopSignal?: number;
@@ -52,6 +53,7 @@ export function GuidedVisualPacer({
   tone = 'accent',
   audio,
   onFlash,
+  onStart,
   onComplete,
   nextStepName,
   stopSignal = 0,
@@ -107,6 +109,7 @@ export function GuidedVisualPacer({
   const handleImageTap = () => {
     if (pacer.status === 'idle') {
       audio.unlock();
+      onStart?.();
       pacer.start();
       return;
     }

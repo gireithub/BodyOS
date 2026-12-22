@@ -5,10 +5,13 @@ import { parseTempo } from '../compose';
 import {
   estimateRemainingFlowSec,
   evaluateBreathPhase,
+  getDefaultRehabRestSec,
   getFlowStepCompletedSets,
   getRehabRepGuidance,
   getWarmupCadence,
   hasExplicitRehabRepGuidance,
+  shouldTriggerFiveSecondsCue,
+  shouldTriggerHoldLastRepsCue,
 } from '../flowGuidance';
 import type { DraftFlowStep } from '../../types/models';
 
@@ -203,6 +206,68 @@ describe('flowGuidance pure helpers', () => {
     if (eccentricCustom.kind === 'paced') {
       expect(eccentricCustom.cadence.tempo).toBe('2-1-2');
       expect(eccentricCustom.cadence.tempoStart).toBe('eccentric');
+    }
+  });
+
+  it('triggers five-seconds voice cue only once when timed exercise >= 10s enters last 5s', () => {
+    expect(shouldTriggerFiveSecondsCue(30, 6, false)).toBe(false);
+    expect(shouldTriggerFiveSecondsCue(30, 5, false)).toBe(true);
+    expect(shouldTriggerFiveSecondsCue(30, 4, false)).toBe(true);
+    expect(shouldTriggerFiveSecondsCue(30, 5, true)).toBe(false);
+    expect(shouldTriggerFiveSecondsCue(30, 0, false)).toBe(false);
+    expect(shouldTriggerFiveSecondsCue(9, 5, false)).toBe(false);
+    expect(shouldTriggerFiveSecondsCue(10, 5, false)).toBe(true);
+  });
+
+  it('triggers three-more voice cue for hold-rep exercises with target >= 6 when 3 reps remain', () => {
+    expect(shouldTriggerHoldLastRepsCue(10, 6)).toBe(false);
+    expect(shouldTriggerHoldLastRepsCue(10, 7)).toBe(true);
+    expect(shouldTriggerHoldLastRepsCue(10, 8)).toBe(false);
+    expect(shouldTriggerHoldLastRepsCue(8, 5)).toBe(true);
+    expect(shouldTriggerHoldLastRepsCue(6, 3)).toBe(true);
+    expect(shouldTriggerHoldLastRepsCue(5, 2)).toBe(false);
+  });
+
+  it('assigns graded default rehab rest durations (15s / 30s / 45s) with 30s fallback for custom items', () => {
+    for (const id of [
+      'rehab-short-foot',
+      'rehab-ankle-circles',
+      'rehab-toe-piano',
+      'rehab-heel-walk',
+      'rehab-toe-walk',
+      'rehab-heel-toe-walk',
+    ]) {
+      expect(getDefaultRehabRestSec(id), `${id} should default to 15s`).toBe(15);
+    }
+
+    for (const id of [
+      'rehab-eccentric-bent-raise',
+      'rehab-eccentric-straight-raise',
+      'rehab-eccentric-step-raise',
+      'rehab-weighted-bent-raise',
+      'rehab-hop-and-stick',
+    ]) {
+      expect(getDefaultRehabRestSec(id), `${id} should default to 45s`).toBe(45);
+    }
+
+    for (const id of [
+      'rehab-wall-eversion',
+      'rehab-band-eversion',
+      'rehab-band-inversion',
+      'rehab-slow-calf-raise-bent',
+      'rehab-sls-eyes-open',
+      'rehab-sebt-reach',
+      'rehab-sls-headturn',
+      'rehab-sls-eyes-closed',
+      'rehab-towel-sls',
+      'rehab-sock-calf-raise',
+      'bird-dog',
+      'dead-bug-cross-crunch',
+      'core-side-plank',
+      'core-glute-bridge',
+      'custom-user-rehab-drill',
+    ]) {
+      expect(getDefaultRehabRestSec(id), `${id} should default to 30s`).toBe(30);
     }
   });
 });

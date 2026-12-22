@@ -39,6 +39,7 @@ const exerciseMediaSchema = z.object({
 
 const tierOverrideSchema = z.object({
   name: z.string().min(1).optional(),
+  enName: z.string().min(1).optional(),
   repUnit: repUnitSchema.optional(),
   loadMode: loadModeSchema.optional(),
   allowWeight: z.boolean().optional(),
@@ -119,6 +120,7 @@ const rehabItemSchema = z.object({
   sets: z.number().int().positive(),
   reps: z.number().int().positive().optional(),
   durationSec: z.number().int().positive().optional(),
+  restSec: z.number().int().nonnegative().optional(),
   side: z.enum(['affected', 'other', 'both']).optional(),
   bandCondition: z.enum(['always', 'without-band', 'with-band']).optional(),
 });

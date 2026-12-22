@@ -1204,11 +1204,21 @@ function hydrateExerciseDef(ex: ExerciseDef): ExerciseDef {
   const l4Media = L4_VARIANT_MEDIA[ex.id];
 
   let tierOverrides = ex.tierOverrides;
-  if (tierOverrides?.[4] && (l4Media || meta?.l4VideoQuery)) {
+  if (tierOverrides?.[3] && meta?.l3EnName) {
+    tierOverrides = {
+      ...tierOverrides,
+      3: {
+        ...tierOverrides[3],
+        enName: meta.l3EnName,
+      },
+    };
+  }
+  if (tierOverrides?.[4] && (l4Media || meta?.l4VideoQuery || meta?.l4EnName)) {
     tierOverrides = {
       ...tierOverrides,
       4: {
         ...tierOverrides[4],
+        ...(meta?.l4EnName ? { enName: meta.l4EnName } : {}),
         ...(l4Media ? { media: l4Media } : {}),
         ...(meta?.l4VideoQuery ? { videoQuery: meta.l4VideoQuery } : {}),
       },

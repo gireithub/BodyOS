@@ -22,7 +22,7 @@ import {
 import { EXERCISE_MAP } from '../../catalog/exercises';
 import { exerciseUsesWeightAtTier, stepDumbbellWeight } from '../../domain/compose';
 import { resolveSwitchSideSec } from '../../domain/metronomeEngine';
-import { resolveExerciseMedia } from '../../domain/videoLinks';
+import { resolveExerciseEnName, resolveExerciseMedia } from '../../domain/videoLinks';
 import type { AudioCuesApi } from '../../hooks/useAudioCues';
 import { useDriftFreeTimer } from '../../hooks/useDriftFreeTimer';
 import { useTempoMetronome } from '../../hooks/useTempoMetronome';
@@ -123,6 +123,7 @@ function MainVisualStage({
   switchSideSec,
   audio,
   onFlash,
+  onMetronomeSetDone,
 }: {
   media?: ExerciseMedia;
   name: string;
@@ -145,6 +146,7 @@ function MainVisualStage({
   switchSideSec: number;
   audio: AudioCuesApi;
   onFlash?: (tone?: FlashTone) => void;
+  onMetronomeSetDone?: (setKey: string) => void;
 }) {
   const [dismissedForExercise, setDismissedForExercise] = useState(false);
 
@@ -168,6 +170,18 @@ function MainVisualStage({
     audio,
     onFlash,
   });
+
+  const notifiedDoneSetKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (display.status === 'done') {
+      if (notifiedDoneSetKeyRef.current !== setKey) {
+        notifiedDoneSetKeyRef.current = setKey;
+        onMetronomeSetDone?.(setKey);
+      }
+    } else if (notifiedDoneSetKeyRef.current === setKey) {
+      notifiedDoneSetKeyRef.current = null;
+    }
+  }, [display.status, setKey, onMetronomeSetDone]);
 
   const handleStop = () => {
     setDismissedForExercise(true);
@@ -911,6 +925,7 @@ export interface MainWorkoutViewProps {
   excludeLogId?: string;
   audio: AudioCuesApi;
   onFlash?: (tone?: FlashTone) => void;
+  onMetronomeSetDone?: (setKey: string) => void;
   onSelectExercise: (idx: number) => void;
   onToggleSet: (exIdx: number, setIdx: number) => void;
   onAdjustSet: (
@@ -1083,6 +1098,7 @@ export function MainWorkoutView({
   excludeLogId,
   audio,
   onFlash,
+  onMetronomeSetDone,
   onSelectExercise,
   onToggleSet,
   onAdjustSet,
@@ -1106,6 +1122,7 @@ export function MainWorkoutView({
     ? EXERCISE_MAP[current.exerciseId] ?? customExercises[current.exerciseId]
     : undefined;
   const media = resolveExerciseMedia(exDef, current?.tier);
+  const enName = resolveExerciseEnName(exDef, current?.tier);
 
   const lastRecord = useMemo(
     () => (current ? findLastSessionSummary(workouts, current.exerciseId, excludeLogId) : null),
@@ -1260,6 +1277,11 @@ export function MainWorkoutView({
             <h2 className="mt-1 truncate text-base font-black tracking-tight">
               {current.displayName}
             </h2>
+            {enName && (
+              <p className="truncate text-[11px] leading-tight font-medium text-[var(--text-muted)]">
+                {enName}
+              </p>
+            )}
             {lastRecord ? (
               <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-[var(--text-secondary)]">
                 <History className="h-3 w-3 shrink-0 text-[var(--timer)]" />
@@ -1314,6 +1336,7 @@ export function MainWorkoutView({
           switchSideSec={switchSideSec}
           audio={audio}
           onFlash={onFlash}
+          onMetronomeSetDone={onMetronomeSetDone}
         />
 
         {/* 可折叠 3 条口诀 */}

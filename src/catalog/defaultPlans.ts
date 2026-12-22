@@ -5,7 +5,7 @@ import type {
   StateFile,
 } from '../types/models';
 
-export const TEMPLATE_VERSION = '2026.12.v9';
+export const TEMPLATE_VERSION = '2026.12.v11';
 
 function p(
   sets: number,
@@ -464,8 +464,8 @@ export function createDefaultPlans(): PlansFile {
         sided: true,
         schedule: { type: 'daily' },
         minimalItems: [
-          { id: 'min-short-foot', exerciseId: 'rehab-short-foot', sets: 2, reps: 8, side: 'affected' },
-          { id: 'min-sls', exerciseId: 'rehab-sls-eyes-open', sets: 2, durationSec: 20, side: 'affected' },
+          { id: 'min-short-foot', exerciseId: 'rehab-short-foot', sets: 2, reps: 8, restSec: 15, side: 'affected' },
+          { id: 'min-sls', exerciseId: 'rehab-sls-eyes-open', sets: 2, durationSec: 20, restSec: 30, side: 'affected' },
         ],
         stages: [
           {
@@ -473,14 +473,14 @@ export function createDefaultPlans(): PlansFile {
             title: '阶段 1 · 基础激活与本体感觉',
             summary: '重建足底足弓支撑、唤醒腓骨肌外翻控制、恢复基础静态平衡',
             items: [
-              { id: 's1-short-foot', exerciseId: 'rehab-short-foot', sets: 3, reps: 10, side: 'affected', bandCondition: 'always' },
-              { id: 's1-ankle-circles', exerciseId: 'rehab-ankle-circles', sets: 2, reps: 10, side: 'affected', bandCondition: 'always' },
-              { id: 's1-wall-eversion', exerciseId: 'rehab-wall-eversion', sets: 3, reps: 8, side: 'affected', bandCondition: 'without-band' },
-              { id: 's1-band-eversion', exerciseId: 'rehab-band-eversion', sets: 3, reps: 15, side: 'affected', bandCondition: 'with-band' },
-              { id: 's1-band-inversion', exerciseId: 'rehab-band-inversion', sets: 3, reps: 15, side: 'affected', bandCondition: 'with-band' },
-              { id: 's1-slow-calf-raise-bent', exerciseId: 'rehab-slow-calf-raise-bent', sets: 3, reps: 12, side: 'both', bandCondition: 'always' },
-              { id: 's1-sls-affected', exerciseId: 'rehab-sls-eyes-open', sets: 3, durationSec: 30, side: 'affected', bandCondition: 'always' },
-              { id: 's1-sls-other', exerciseId: 'rehab-sls-eyes-open', sets: 2, durationSec: 30, side: 'other', bandCondition: 'always' },
+              { id: 's1-short-foot', exerciseId: 'rehab-short-foot', sets: 3, reps: 10, restSec: 15, side: 'affected', bandCondition: 'always' },
+              { id: 's1-ankle-circles', exerciseId: 'rehab-ankle-circles', sets: 2, reps: 10, restSec: 15, side: 'affected', bandCondition: 'always' },
+              { id: 's1-wall-eversion', exerciseId: 'rehab-wall-eversion', sets: 3, reps: 8, restSec: 30, side: 'affected', bandCondition: 'without-band' },
+              { id: 's1-band-eversion', exerciseId: 'rehab-band-eversion', sets: 3, reps: 15, restSec: 30, side: 'affected', bandCondition: 'with-band' },
+              { id: 's1-band-inversion', exerciseId: 'rehab-band-inversion', sets: 3, reps: 15, restSec: 30, side: 'affected', bandCondition: 'with-band' },
+              { id: 's1-slow-calf-raise-bent', exerciseId: 'rehab-slow-calf-raise-bent', sets: 3, reps: 12, restSec: 30, side: 'both', bandCondition: 'always' },
+              { id: 's1-sls-affected', exerciseId: 'rehab-sls-eyes-open', sets: 3, durationSec: 30, restSec: 30, side: 'affected', bandCondition: 'always' },
+              { id: 's1-sls-other', exerciseId: 'rehab-sls-eyes-open', sets: 1, durationSec: 30, restSec: 30, side: 'other', bandCondition: 'always' },
             ],
             protectiveItems: ['s1-short-foot', 's1-wall-eversion', 's1-ankle-circles'],
             criteria: [
@@ -498,14 +498,14 @@ export function createDefaultPlans(): PlansFile {
             title: '阶段 2 · 离心耐力与动态稳定',
             summary: '强化比目鱼肌与跟腱离心耐力、拉高步行痛阈、建立多方向动态稳定',
             items: [
-              { id: 's2-toe-piano', exerciseId: 'rehab-toe-piano', sets: 3, reps: 10, side: 'affected', bandCondition: 'always' },
-              { id: 's2-eccentric-bent-raise', exerciseId: 'rehab-eccentric-bent-raise', sets: 3, reps: 10, side: 'affected', bandCondition: 'always' },
-              { id: 's2-band-eversion', exerciseId: 'rehab-band-eversion', sets: 3, reps: 15, side: 'affected', bandCondition: 'with-band' },
-              { id: 's2-sebt', exerciseId: 'rehab-sebt-reach', sets: 3, reps: 15, side: 'affected', bandCondition: 'always' },
-              { id: 's2-sls-headturn', exerciseId: 'rehab-sls-headturn', sets: 2, durationSec: 25, side: 'affected', bandCondition: 'always' },
-              { id: 's2-sls-eyes-closed', exerciseId: 'rehab-sls-eyes-closed', sets: 2, durationSec: 20, side: 'affected', bandCondition: 'always' },
-              { id: 's2-heel-walk', exerciseId: 'rehab-heel-walk', sets: 2, reps: 20, side: 'both', bandCondition: 'always' },
-              { id: 's2-toe-walk', exerciseId: 'rehab-toe-walk', sets: 2, reps: 20, side: 'both', bandCondition: 'always' },
+              { id: 's2-toe-piano', exerciseId: 'rehab-toe-piano', sets: 3, reps: 10, restSec: 15, side: 'affected', bandCondition: 'always' },
+              { id: 's2-eccentric-bent-raise', exerciseId: 'rehab-eccentric-bent-raise', sets: 3, reps: 10, restSec: 45, side: 'affected', bandCondition: 'always' },
+              { id: 's2-band-eversion', exerciseId: 'rehab-band-eversion', sets: 3, reps: 15, restSec: 30, side: 'affected', bandCondition: 'with-band' },
+              { id: 's2-sebt', exerciseId: 'rehab-sebt-reach', sets: 3, reps: 15, restSec: 30, side: 'affected', bandCondition: 'always' },
+              { id: 's2-sls-headturn', exerciseId: 'rehab-sls-headturn', sets: 2, durationSec: 25, restSec: 30, side: 'affected', bandCondition: 'always' },
+              { id: 's2-sls-eyes-closed', exerciseId: 'rehab-sls-eyes-closed', sets: 2, durationSec: 20, restSec: 30, side: 'affected', bandCondition: 'always' },
+              { id: 's2-heel-walk', exerciseId: 'rehab-heel-walk', sets: 2, reps: 20, restSec: 15, side: 'both', bandCondition: 'always' },
+              { id: 's2-toe-walk', exerciseId: 'rehab-toe-walk', sets: 2, reps: 20, restSec: 15, side: 'both', bandCondition: 'always' },
             ],
             protectiveItems: ['s2-toe-piano'],
             criteria: [
@@ -524,10 +524,10 @@ export function createDefaultPlans(): PlansFile {
             title: '阶段 3 · 不稳定平面与步行迁移',
             summary: '模拟不平路面抗扭转反射、提升长时间步行耐力上限',
             items: [
-              { id: 's3-towel-sls', exerciseId: 'rehab-towel-sls', sets: 3, durationSec: 35, side: 'affected', bandCondition: 'always' },
-              { id: 's3-weighted-raise', exerciseId: 'rehab-weighted-bent-raise', sets: 3, reps: 15, side: 'affected', bandCondition: 'always' },
-              { id: 's3-hop-stick', exerciseId: 'rehab-hop-and-stick', sets: 3, reps: 6, side: 'affected', bandCondition: 'always' },
-              { id: 's3-sock-raise', exerciseId: 'rehab-sock-calf-raise', sets: 3, reps: 12, side: 'both', bandCondition: 'always' },
+              { id: 's3-towel-sls', exerciseId: 'rehab-towel-sls', sets: 3, durationSec: 35, restSec: 30, side: 'affected', bandCondition: 'always' },
+              { id: 's3-weighted-raise', exerciseId: 'rehab-weighted-bent-raise', sets: 3, reps: 15, restSec: 45, side: 'affected', bandCondition: 'always' },
+              { id: 's3-hop-stick', exerciseId: 'rehab-hop-and-stick', sets: 3, reps: 6, restSec: 45, side: 'affected', bandCondition: 'always' },
+              { id: 's3-sock-raise', exerciseId: 'rehab-sock-calf-raise', sets: 3, reps: 12, restSec: 30, side: 'both', bandCondition: 'always' },
             ],
             protectiveItems: ['s3-sock-raise'],
             criteria: [],
@@ -540,8 +540,8 @@ export function createDefaultPlans(): PlansFile {
         sided: false,
         schedule: { type: 'weekly', target: 3 },
         quickItems: [
-          { id: 'core-q-side-plank', exerciseId: 'core-side-plank', sets: 3, durationSec: 25, side: 'both' },
-          { id: 'core-q-glute-bridge', exerciseId: 'core-glute-bridge', sets: 3, reps: 15, side: 'both' },
+          { id: 'core-q-side-plank', exerciseId: 'core-side-plank', sets: 3, durationSec: 25, restSec: 30, side: 'both' },
+          { id: 'core-q-glute-bridge', exerciseId: 'core-glute-bridge', sets: 3, reps: 15, restSec: 30, side: 'both' },
         ],
         stages: [
           {
@@ -549,10 +549,10 @@ export function createDefaultPlans(): PlansFile {
             title: '日常核心与臀肌稳定',
             summary: '强化深层抗旋与臀大肌激活，缓解久坐/长途开车腰部不适',
             items: [
-              { id: 'core-bird-dog', exerciseId: 'bird-dog', sets: 3, reps: 14, side: 'both' },
-              { id: 'core-cross-crunch', exerciseId: 'dead-bug-cross-crunch', sets: 3, reps: 14, side: 'both' },
-              { id: 'core-side-plank', exerciseId: 'core-side-plank', sets: 3, durationSec: 25, side: 'both' },
-              { id: 'core-glute-bridge', exerciseId: 'core-glute-bridge', sets: 3, reps: 15, side: 'both' },
+              { id: 'core-bird-dog', exerciseId: 'bird-dog', sets: 3, reps: 14, restSec: 30, side: 'both' },
+              { id: 'core-cross-crunch', exerciseId: 'dead-bug-cross-crunch', sets: 3, reps: 14, restSec: 30, side: 'both' },
+              { id: 'core-side-plank', exerciseId: 'core-side-plank', sets: 3, durationSec: 25, restSec: 30, side: 'both' },
+              { id: 'core-glute-bridge', exerciseId: 'core-glute-bridge', sets: 3, reps: 15, restSec: 30, side: 'both' },
             ],
             criteria: [],
           },

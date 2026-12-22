@@ -7,6 +7,7 @@ import {
   Info,
   Minus,
   Plus,
+  SkipForward,
   Trash2,
 } from 'lucide-react';
 import { EXERCISE_MAP } from '../catalog/exercises';
@@ -14,15 +15,178 @@ import { ExerciseGuideModal } from '../components/ExerciseGuideModal';
 import { ExerciseVisual } from '../components/ExerciseVisual';
 import { GuidedTimerCard } from '../components/runner/GuidedTimerCard';
 import { GuidedVisualPacer } from '../components/runner/GuidedVisualPacer';
-import { RunnerShell, useVisualFlash } from '../components/runner/RunnerShell';
-import { getRehabRepGuidance } from '../domain/flowGuidance';
-import { resolveRehabStepOutcome, type CompletionSource } from '../domain/runnerFlow';
-import { resolveExerciseMedia } from '../domain/videoLinks';
+import { formatClock, RunnerShell, useVisualFlash } from '../components/runner/RunnerShell';
+import { getDefaultRehabRestSec, getRehabRepGuidance } from '../domain/flowGuidance';
+import {
+  resolveRehabStepOutcome,
+  shouldStartRehabRest,
+  type CompletionSource,
+} from '../domain/runnerFlow';
+import { resolveExerciseEnName, resolveExerciseMedia } from '../domain/videoLinks';
 import { useAudioCues } from '../hooks/useAudioCues';
+import { useDriftFreeTimer } from '../hooks/useDriftFreeTimer';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { navigateTo } from '../router';
 import { ACUTE_DRAFT_SLOT, useAppStore } from '../stores/useAppStore';
-import type { ExerciseDef, RehabDraftPayload } from '../types/models';
+import type {
+  ExerciseDef,
+  RehabDraftPayload,
+  RehabDraftStep,
+  RestTimerState,
+} from '../types/models';
+
+/** 隔离底部组休/主按钮 Dock：200ms 倒计时刷新完全局限于本组件，不触发 RehabRunner 重渲染 */
+function RehabBottomDock({
+  step,
+  hasPrev,
+  hasNext,
+  restTimer,
+  onPrev,
+  onNext,
+  onUndoSet,
+  onCompleteSet,
+  onOpenFinish,
+  onAdjustRest,
+  onSkipRest,
+  onRestDone,
+}: {
+  step: RehabDraftStep | undefined;
+  hasPrev: boolean;
+  hasNext: boolean;
+  restTimer: RestTimerState | undefined;
+  onPrev: () => void;
+  onNext: () => void;
+  onUndoSet: () => void;
+  onCompleteSet: () => void;
+  onOpenFinish: () => void;
+  onAdjustRest: (deltaSec: number) => void;
+  onSkipRest: () => void;
+  onRestDone: () => void;
+}) {
+  const timer = useDriftFreeTimer(restTimer?.endTimestamp, onRestDone);
+  const isResting = Boolean(restTimer && timer.running);
+
+  if (isResting && restTimer) {
+    const pct =
+      restTimer.totalSec > 0
+        ? Math.min(
+            100,
+            Math.max(0, ((restTimer.totalSec - timer.remainingSec) / restTimer.totalSec) * 100),
+          )
+        : 0;
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-baseline gap-2.5">
+            <span className="text-xs font-bold text-[var(--timer)]">组间休息</span>
+            <span className="tabular-nums text-3xl font-black text-[var(--text-primary)]">
+              {formatClock(timer.remainingSec)}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onAdjustRest(-10)}
+              className="tap-scale inline-flex h-11 items-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 text-xs font-extrabold"
+            >
+              -10s
+            </button>
+            <button
+              type="button"
+              onClick={() => onAdjustRest(10)}
+              className="tap-scale inline-flex h-11 items-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 text-xs font-extrabold"
+            >
+              +10s
+            </button>
+            <button
+              type="button"
+              onClick={onSkipRest}
+              className="tap-scale inline-flex h-11 items-center gap-1 rounded-2xl bg-[var(--timer)] px-4 text-xs font-black text-[var(--timer-fg)]"
+            >
+              <SkipForward className="h-3.5 w-3.5" />
+              <span>跳过</span>
+            </button>
+          </div>
+        </div>
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
+          <div
+            className="h-full rounded-full bg-[var(--timer)] transition-all duration-200"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (!step) return null;
+  const stepDone = step.completedSets >= step.sets;
+
+  return (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        disabled={!hasPrev}
+        onClick={onPrev}
+        aria-label="上一项"
+        className="tap-scale inline-flex h-13 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] disabled:opacity-30"
+      >
+        <ChevronLeft className="h-5 w-5" />
+      </button>
+
+      {step.completedSets > 0 && (
+        <button
+          type="button"
+          onClick={onUndoSet}
+          aria-label="撤回 1 组"
+          className="tap-scale inline-flex h-13 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]"
+        >
+          <Minus className="h-5 w-5" />
+        </button>
+      )}
+
+      {!stepDone ? (
+        <button
+          type="button"
+          onClick={onCompleteSet}
+          className="tap-scale flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--rehab)] px-4 text-sm font-black text-[var(--rehab-fg)] shadow-lg"
+        >
+          <Plus className="h-5 w-5 stroke-[3]" />
+          <span>
+            完成第 {step.completedSets + 1}/{step.sets} 组
+          </span>
+        </button>
+      ) : hasNext ? (
+        <button
+          type="button"
+          onClick={onNext}
+          className="tap-scale flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-sm font-black text-[var(--accent-fg)] shadow-lg"
+        >
+          <span>下一项</span>
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={onOpenFinish}
+          className="tap-scale flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-sm font-black text-[var(--accent-fg)] shadow-lg"
+        >
+          <Check className="h-5 w-5 stroke-[3]" />
+          <span>全部完成 · 提交打卡</span>
+        </button>
+      )}
+
+      <button
+        type="button"
+        disabled={!hasNext}
+        onClick={onNext}
+        aria-label="下一项"
+        className="tap-scale inline-flex h-13 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] disabled:opacity-30"
+      >
+        <ChevronRight className="h-5 w-5" />
+      </button>
+    </div>
+  );
+}
 
 export function RehabRunner({ acute = false }: { acute?: boolean }) {
   const plans = useAppStore((s) => s.plans);
@@ -142,6 +306,56 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
     });
   }, [safeIdx]);
 
+  // 恢复草稿时若组休早已过期（> 2 秒前），静默清理避免恢复页面时突然误响铃闪屏
+  useEffect(() => {
+    if (slot && payload?.restTimer && payload.restTimer.endTimestamp <= Date.now() - 2000) {
+      void updateRehabDraft(slot, (p) => ({ ...p, restTimer: undefined }));
+    }
+  }, [slot, payload?.restTimer, updateRehabDraft]);
+
+  const handleRestDone = useCallback(() => {
+    audio.playRestDone();
+    triggerFlash('timer');
+    if (slot) {
+      void updateRehabDraft(slot, (p) => ({ ...p, restTimer: undefined }));
+    }
+  }, [audio, slot, triggerFlash, updateRehabDraft]);
+
+  const clearRestTimerIfActive = useCallback(() => {
+    if (!slot) return;
+    const latestDraft = useAppStore.getState().activeSessions.find((d) => d.slot === slot);
+    const latestPayload = latestDraft?.payload as RehabDraftPayload | undefined;
+    if (!latestPayload?.restTimer) return;
+    void updateRehabDraft(slot, (p) => (p.restTimer ? { ...p, restTimer: undefined } : p));
+  }, [slot, updateRehabDraft]);
+
+  const handleAdjustRest = useCallback(
+    (deltaSec: number) => {
+      if (!slot) return;
+      void updateRehabDraft(slot, (p) => {
+        if (!p.restTimer) return p;
+        const now = Date.now();
+        const currentRemMs = Math.max(0, p.restTimer.endTimestamp - now);
+        const nextRemMs =
+          deltaSec < 0
+            ? Math.max(1000, Math.min(currentRemMs, currentRemMs + deltaSec * 1000))
+            : Math.max(3000, currentRemMs + deltaSec * 1000);
+        const nextEnd = now + nextRemMs;
+        const nextTotal = Math.max(p.restTimer.totalSec, Math.ceil(nextRemMs / 1000));
+        return {
+          ...p,
+          restTimer: { ...p.restTimer, endTimestamp: nextEnd, totalSec: nextTotal },
+        };
+      });
+    },
+    [slot, updateRehabDraft],
+  );
+
+  const handleSkipRest = useCallback(() => {
+    if (!slot) return;
+    void updateRehabDraft(slot, (p) => (p.restTimer ? { ...p, restTimer: undefined } : p));
+  }, [slot, updateRehabDraft]);
+
   const changeSetCount = useCallback(
     async (delta: 1 | -1, source: CompletionSource = 'manual') => {
       if (!slot || autoFinishingRef.current) return;
@@ -157,7 +371,7 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
 
       audio.unlock();
       if (delta > 0 && source === 'manual') {
-        audio.playCheck();
+        audio.playSetComplete();
         triggerFlash('rehab');
       }
       const nextCompleted = Math.min(step.sets, Math.max(0, step.completedSets + delta));
@@ -168,6 +382,7 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
           steps: p.steps.map((s, i) =>
             i === idx ? { ...s, completedSets: nextCompleted } : s,
           ),
+          restTimer: undefined,
         }));
         return;
       }
@@ -179,24 +394,43 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
         hasCriteria,
         source,
       );
+      const stepRestSec = acute ? 0 : (step.restSec ?? getDefaultRehabRestSec(step.exerciseId));
+      const startRest = shouldStartRehabRest(outcome, stepRestSec, acute);
 
       if (outcome.kind === 'stay') {
+        const restTimer: RestTimerState | undefined = startRest
+          ? {
+              endTimestamp: Date.now() + stepRestSec * 1000,
+              totalSec: stepRestSec,
+              label: `${step.name} · 组休`,
+            }
+          : undefined;
         void updateRehabDraft(slot, (p) => ({
           ...p,
           steps: p.steps.map((s, i) =>
             i === idx ? { ...s, completedSets: nextCompleted } : s,
           ),
+          restTimer,
         }));
         return;
       }
 
       if (outcome.kind === 'next-step') {
+        const nextStepName = latestPayload.steps[outcome.nextIdx]?.name ?? '';
+        const restTimer: RestTimerState | undefined = startRest
+          ? {
+              endTimestamp: Date.now() + stepRestSec * 1000,
+              totalSec: stepRestSec,
+              label: nextStepName ? `下项：${nextStepName} · 组休` : `${step.name} · 组休`,
+            }
+          : undefined;
         void updateRehabDraft(slot, (p) => ({
           ...p,
           steps: p.steps.map((s, i) =>
             i === idx ? { ...s, completedSets: nextCompleted } : s,
           ),
           activeStepIdx: outcome.nextIdx,
+          restTimer,
         }));
         return;
       }
@@ -207,6 +441,7 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
           steps: p.steps.map((s, i) =>
             i === idx ? { ...s, completedSets: nextCompleted } : s,
           ),
+          restTimer: undefined,
         }));
         setNoteInput(latestPayload.note);
         setAssessment(latestPayload.initialAssessment ?? {});
@@ -225,6 +460,7 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
           steps: p.steps.map((s, i) =>
             i === idx ? { ...s, completedSets: nextCompleted } : s,
           ),
+          restTimer: undefined,
         }));
         if (acute) {
           exitingAcuteRef.current = true;
@@ -269,97 +505,55 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
   }
 
   const media = resolveExerciseMedia(currentEx);
+  const currentEnName = resolveExerciseEnName(currentEx);
   const enableBreath =
     acute && currentStep?.exerciseId === 'acute-supported-traction-breathing';
+  const currentStepRestSec =
+    acute || !currentStep
+      ? 0
+      : (currentStep.restSec ?? getDefaultRehabRestSec(currentStep.exerciseId));
+  const activeRestTimer =
+    payload.restTimer && payload.restTimer.endTimestamp > Date.now() - 2000
+      ? payload.restTimer
+      : undefined;
 
   const completedStepsCount = payload.steps.filter((s) => s.completedSets >= s.sets).length;
 
   const hasPrev = safeIdx > 0;
   const hasNext = safeIdx < payload.steps.length - 1;
-  const stepDone = currentStep ? currentStep.completedSets >= currentStep.sets : false;
 
-  const bottomDock = currentStep ? (
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        disabled={!hasPrev}
-        onClick={() => {
+  const bottomDock =
+    currentStep || activeRestTimer ? (
+      <RehabBottomDock
+        step={currentStep}
+        hasPrev={hasPrev}
+        hasNext={hasNext}
+        restTimer={activeRestTimer}
+        onPrev={() => {
           void updateRehabDraft(slot, (p) => ({
             ...p,
             activeStepIdx: Math.max(0, p.activeStepIdx - 1),
           }));
         }}
-        aria-label="上一项"
-        className="tap-scale inline-flex h-13 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] disabled:opacity-30"
-      >
-        <ChevronLeft className="h-5 w-5" />
-      </button>
-
-      {currentStep.completedSets > 0 && (
-        <button
-          type="button"
-          onClick={() => void changeSetCount(-1, 'manual')}
-          aria-label="撤回 1 组"
-          className="tap-scale inline-flex h-13 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]"
-        >
-          <Minus className="h-5 w-5" />
-        </button>
-      )}
-
-      {!stepDone ? (
-        <button
-          type="button"
-          onClick={() => void changeSetCount(1, 'manual')}
-          className="tap-scale flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--rehab)] px-4 text-sm font-black text-[var(--rehab-fg)] shadow-lg"
-        >
-          <Plus className="h-5 w-5 stroke-[3]" />
-          <span>
-            完成第 {currentStep.completedSets + 1}/{currentStep.sets} 组
-          </span>
-        </button>
-      ) : hasNext ? (
-        <button
-          type="button"
-          onClick={() => {
-            void updateRehabDraft(slot, (p) => ({
-              ...p,
-              activeStepIdx: Math.min(p.steps.length - 1, p.activeStepIdx + 1),
-            }));
-          }}
-          className="tap-scale flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-sm font-black text-[var(--accent-fg)] shadow-lg"
-        >
-          <span>下一项</span>
-          <ChevronRight className="h-5 w-5" />
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={() => {
-            setNoteInput(payload.note);
-            setAssessment(payload.initialAssessment ?? {});
-            setConfirmDiscard(false);
-            setFinishModalOpen(true);
-          }}
-          className="tap-scale flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-sm font-black text-[var(--accent-fg)] shadow-lg"
-        >
-          <Check className="h-5 w-5 stroke-[3]" />
-          <span>全部完成 · 提交打卡</span>
-        </button>
-      )}
-
-      <button
-        type="button"
-        disabled={!hasNext}
-        onClick={() => {
-          void updateRehabDraft(slot, (p) => ({ ...p, activeStepIdx: safeIdx + 1 }));
+        onNext={() => {
+          void updateRehabDraft(slot, (p) => ({
+            ...p,
+            activeStepIdx: Math.min(p.steps.length - 1, p.activeStepIdx + 1),
+          }));
         }}
-        aria-label="下一项"
-        className="tap-scale inline-flex h-13 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] disabled:opacity-30"
-      >
-        <ChevronRight className="h-5 w-5" />
-      </button>
-    </div>
-  ) : undefined;
+        onUndoSet={() => void changeSetCount(-1, 'manual')}
+        onCompleteSet={() => void changeSetCount(1, 'manual')}
+        onOpenFinish={() => {
+          setNoteInput(payload.note);
+          setAssessment(payload.initialAssessment ?? {});
+          setConfirmDiscard(false);
+          setFinishModalOpen(true);
+        }}
+        onAdjustRest={handleAdjustRest}
+        onSkipRest={handleSkipRest}
+        onRestDone={handleRestDone}
+      />
+    ) : undefined;
 
   return (
     <>
@@ -453,6 +647,11 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
                       )}
                     </div>
                     <h2 className="mt-1 truncate text-base font-black">{currentStep.name}</h2>
+                    {currentEnName && (
+                      <p className="truncate text-[11px] leading-tight font-medium text-[var(--text-muted)]">
+                        {currentEnName}
+                      </p>
+                    )}
                     <p className="text-xs font-semibold text-[var(--text-secondary)]">
                       {currentStep.sets} 组 ×{' '}
                       {isTimed
@@ -462,6 +661,7 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
                               ? `（每次保持 ${currentStep.holdSecPerRep}s）`
                               : ''
                           }`}
+                      {currentStepRestSec > 0 ? ` · 休 ${currentStepRestSec}s` : ''}
                       <span className="ml-2 font-mono text-[var(--accent)]">
                         已完成 {currentStep.completedSets}/{currentStep.sets} 组
                       </span>
@@ -496,6 +696,7 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
                     tone={acute ? 'timer' : 'rehab'}
                     audio={audio}
                     onFlash={triggerFlash}
+                    onStart={clearRestTimerIfActive}
                     onComplete={() => void changeSetCount(1, 'guided')}
                     nextStepName={rehabNextStepName}
                   />
@@ -546,6 +747,7 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
                   audio={audio}
                   onFlash={triggerFlash}
                   onVisualPhaseChange={setVisualPhase}
+                  onStart={clearRestTimerIfActive}
                   onComplete={() => void changeSetCount(1, 'guided')}
                   nextStepName={rehabNextStepName}
                 />

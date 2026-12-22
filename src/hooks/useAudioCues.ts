@@ -16,6 +16,7 @@ export interface AudioCuesApi {
   playSetComplete: (nextStepName?: string) => void;
   playTargetReached: () => void;
   playLastRepsCue: () => void;
+  playFiveSecondsCue: () => void;
   playSwitchSide: () => void;
   playPrepBeat: (count: number) => void;
   playMetronomePhase: (phase: MetronomePhase, offsetSec?: number) => void;
@@ -81,6 +82,11 @@ export function useAudioCues(enabled: boolean, voiceEnabled = true): AudioCuesAp
         run(() => {
           audioController.beep(740, 0.08, 0.15, 0, 'triangle');
           voice('three-more', 0.06);
+        }),
+      playFiveSecondsCue: () =>
+        run(() => {
+          audioController.beep(740, 0.08, 0.15, 0, 'triangle');
+          voice('five-seconds', 0.06);
         }),
       playSwitchSide: () =>
         run(() => {

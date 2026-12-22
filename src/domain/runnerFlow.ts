@@ -170,3 +170,18 @@ export function resolveRehabStepOutcome(
   }
   return { kind: 'auto-finish-rehab' };
 }
+
+/**
+ * 判定完成一组康复动作后是否需要自动启动组间休息倒计时：
+ * - 护腰急救（acute）或 restSec <= 0 时不触发
+ * - 仅在同动作组间（stay）或切到下一项（next-step）时触发
+ * - 全部完成（open-finish-modal / auto-finish-rehab）时不触发
+ */
+export function shouldStartRehabRest(
+  outcome: RehabStepOutcome,
+  restSec: number,
+  acute: boolean,
+): boolean {
+  if (acute || restSec <= 0) return false;
+  return outcome.kind === 'stay' || outcome.kind === 'next-step';
+}

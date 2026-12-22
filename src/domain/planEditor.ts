@@ -88,12 +88,17 @@ function cleanRehabItem(item: RehabItem): RehabItem {
   const sets = Math.max(1, Math.trunc(Number.isFinite(item.sets) ? item.sets : 1));
   const reps = positiveIntOptional(item.reps);
   const durationSec = positiveIntOptional(item.durationSec);
+  const restSec =
+    item.restSec !== undefined && Number.isFinite(item.restSec) && item.restSec >= 0
+      ? Math.trunc(item.restSec)
+      : undefined;
   return {
     id: item.id.trim(),
     exerciseId: item.exerciseId.trim(),
     sets,
     ...(reps !== undefined ? { reps } : {}),
     ...(durationSec !== undefined ? { durationSec } : {}),
+    ...(restSec !== undefined ? { restSec } : {}),
     ...(item.side ? { side: item.side } : {}),
     ...(item.bandCondition ? { bandCondition: item.bandCondition } : {}),
   };
@@ -658,6 +663,7 @@ export function upsertCustomExerciseInPlans(
       if (!ov) continue;
       const prevOv = existing?.tierOverrides?.[t];
       const ovName = trimOptional(ov.name);
+      const ovEnName = trimOptional(ov.enName);
       const ovVideo = trimOptional(ov.videoQuery);
       const ovCues =
         ov.cues && ov.cues.some((c) => c.trim().length > 0)
@@ -669,6 +675,7 @@ export function upsertCustomExerciseInPlans(
           : undefined;
       const cleanedOv: TierOverride = {
         ...(ovName ? { name: ovName } : {}),
+        ...(ovEnName ? { enName: ovEnName } : {}),
         ...(ov.repUnit ? { repUnit: ov.repUnit } : {}),
         ...(ov.loadMode ? { loadMode: ov.loadMode } : {}),
         ...(ov.allowWeight !== undefined ? { allowWeight: ov.allowWeight } : {}),

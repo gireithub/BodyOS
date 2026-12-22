@@ -404,6 +404,35 @@ export function hasExplicitRehabRepGuidance(exerciseId: string): boolean {
   return exerciseId in REHAB_FREE_PACE_REASONS || exerciseId in REHAB_CADENCE_MAP;
 }
 
+const REHAB_REST_15S_IDS = new Set<string>([
+  'rehab-short-foot',
+  'rehab-ankle-circles',
+  'rehab-toe-piano',
+  'rehab-heel-walk',
+  'rehab-toe-walk',
+  'rehab-heel-toe-walk',
+]);
+
+const REHAB_REST_45S_IDS = new Set<string>([
+  'rehab-eccentric-bent-raise',
+  'rehab-eccentric-straight-raise',
+  'rehab-eccentric-step-raise',
+  'rehab-weighted-bent-raise',
+  'rehab-hop-and-stick',
+]);
+
+/**
+ * 康复动作按负荷分级默认组间休息时长（秒）：
+ * - 15s：激活 / 活动度 / 轻步态
+ * - 45s：高负荷单脚离心 / 负重单脚 / 跳跃落地缓冲
+ * - 30s：平衡 / 抗阻 / 双脚慢速提踵 / 核心稳定及自定义康复动作默认兜底
+ */
+export function getDefaultRehabRestSec(exerciseId: string): number {
+  if (REHAB_REST_15S_IDS.has(exerciseId)) return 15;
+  if (REHAB_REST_45S_IDS.has(exerciseId)) return 45;
+  return 30;
+}
+
 export function getRehabRepGuidance(
   exerciseId: string,
   tempoStart?: 'eccentric' | 'concentric',
@@ -430,6 +459,23 @@ export function getRehabRepGuidance(
       },
     },
   };
+}
+
+/** 计时类动作（≥10s）进入最后 5 秒时触发一次 "Five seconds" 提示 */
+export function shouldTriggerFiveSecondsCue(
+  totalSec: number,
+  remainingSec: number,
+  alreadyFired: boolean,
+): boolean {
+  return !alreadyFired && totalSec >= 10 && remainingSec > 0 && remainingSec <= 5;
+}
+
+/** 保持类计次动作（目标 ≥6 次）剩余 3 次时触发 "Three more" 提示 */
+export function shouldTriggerHoldLastRepsCue(
+  targetReps: number,
+  completedReps: number,
+): boolean {
+  return targetReps >= 6 && targetReps - completedReps === 3;
 }
 
 /**

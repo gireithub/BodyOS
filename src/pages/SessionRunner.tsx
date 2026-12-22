@@ -28,7 +28,7 @@ import {
   resolveWarmupStepOutcome,
   type CompletionSource,
 } from '../domain/runnerFlow';
-import { resolveExerciseMedia } from '../domain/videoLinks';
+import { resolveExerciseEnName, resolveExerciseMedia } from '../domain/videoLinks';
 import { summarizeDraftProgress, WORKOUT_DRAFT_SLOT } from '../domain/workoutDraft';
 import { useAudioCues } from '../hooks/useAudioCues';
 import { useDriftFreeTimer } from '../hooks/useDriftFreeTimer';
@@ -117,6 +117,10 @@ export function SessionRunner() {
   const [advanceAdHoc, setAdvanceAdHoc] = useState(false);
   const autoFinishingRef = useRef(false);
   const activeStretchPillRef = useRef<HTMLButtonElement | null>(null);
+  const lastMetronomeDoneSetKeyRef = useRef<string | null>(null);
+  const handleMetronomeSetDone = useCallback((setKey: string) => {
+    lastMetronomeDoneSetKeyRef.current = setKey;
+  }, []);
 
   const [guideModal, setGuideModal] = useState<{
     exercise: ExerciseDef;
@@ -196,11 +200,22 @@ export function SessionRunner() {
       .getState()
       .activeSessions.find((d) => d.slot === WORKOUT_DRAFT_SLOT);
     const latestPayload = (latestDraft?.payload as WorkoutDraftPayload | undefined) ?? payload;
-    const targetSet = latestPayload.mainExercises[exIdx]?.sets[setIdx];
-    if (!targetSet) return;
+    const targetEx = latestPayload.mainExercises[exIdx];
+    const targetSet = targetEx?.sets[setIdx];
+    if (!targetEx || !targetSet) return;
     const nextCompleted = !targetSet.completed;
-    audio.playCheck();
-    if (nextCompleted) triggerFlash('accent');
+    const setKey = `${exIdx}-${targetEx.exerciseId}-${setIdx}`;
+    if (nextCompleted) {
+      if (lastMetronomeDoneSetKeyRef.current === setKey) {
+        lastMetronomeDoneSetKeyRef.current = null;
+        audio.playCheck();
+      } else {
+        audio.playSetComplete();
+      }
+      triggerFlash('accent');
+    } else {
+      audio.playCheck();
+    }
 
     void updateWorkoutDraft((prev) => {
       const liveSet = prev.mainExercises[exIdx]?.sets[setIdx];
@@ -334,6 +349,7 @@ export function SessionRunner() {
   const currentStretchEx = currentStretch
     ? EXERCISE_MAP[currentStretch.exerciseId] ?? customExercises[currentStretch.exerciseId]
     : undefined;
+  const currentStretchEnName = resolveExerciseEnName(currentStretchEx);
   const currentStretchCompletedSets = currentStretch
     ? getFlowStepCompletedSets(currentStretch)
     : 0;
@@ -508,12 +524,13 @@ export function SessionRunner() {
       return;
     }
     audio.unlock();
-    audio.playCheck();
     if (allWarmupDone) {
+      audio.playCheck();
       void updateWorkoutDraft((p) => ({ ...p, phase: 'main' }));
       return;
     }
     if (currentWarmup.completed) {
+      audio.playCheck();
       void updateWorkoutDraft((p) => ({
         ...p,
         warmupItems: p.warmupItems.map((it, i) =>
@@ -522,6 +539,7 @@ export function SessionRunner() {
       }));
       return;
     }
+    audio.playSetComplete();
     triggerFlash('accent');
     const outcome = resolveWarmupStepOutcome(payload.warmupItems, safeWarmupIdx, 'manual');
     if (outcome.kind === 'increment-set') {
@@ -628,9 +646,9 @@ export function SessionRunner() {
           type="button"
           onClick={() => {
             audio.unlock();
-            audio.playCheck();
             const idx = payload.activeStretchIdx;
             if (currentStretch.completed) {
+              audio.playCheck();
               void updateWorkoutDraft((p) => ({
                 ...p,
                 stretchItems: p.stretchItems.map((it, i) =>
@@ -638,6 +656,7 @@ export function SessionRunner() {
                 ),
               }));
             } else {
+              audio.playSetComplete();
               triggerFlash('accent');
               void completeStretchStep(idx, 'manual');
             }
@@ -782,6 +801,7 @@ export function SessionRunner() {
             excludeLogId={payload.editingLogId}
             audio={audio}
             onFlash={triggerFlash}
+            onMetronomeSetDone={handleMetronomeSetDone}
             onSelectExercise={(idx) =>
               void updateWorkoutDraft((p) => ({ ...p, activeExerciseIdx: idx }))
             }
@@ -841,6 +861,11 @@ export function SessionRunner() {
                         拉伸 {payload.activeStretchIdx + 1}/{payload.stretchItems.length}
                       </span>
                       <h2 className="mt-1 truncate text-base font-black">{currentStretch.name}</h2>
+                      {currentStretchEnName && (
+                        <p className="truncate text-[11px] leading-tight font-medium text-[var(--text-muted)]">
+                          {currentStretchEnName}
+                        </p>
+                      )}
                       <p className="text-xs text-[var(--text-secondary)]">
                         {currentStretch.sets > 1
                           ? `第 ${Math.min(currentStretchCompletedSets + 1, currentStretch.sets)}/${currentStretch.sets} 组 · `

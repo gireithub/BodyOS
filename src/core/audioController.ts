@@ -8,14 +8,16 @@ export type VoiceCueId =
   | 'start'
   | 'switch-side'
   | 'three-more'
+  | 'five-seconds'
   | 'target-reached'
   | 'done'
   | 'rest-over';
 
-const VOICE_CUE_IDS: readonly VoiceCueId[] = [
+export const VOICE_CUE_IDS: readonly VoiceCueId[] = [
   'start',
   'switch-side',
   'three-more',
+  'five-seconds',
   'target-reached',
   'done',
   'rest-over',
@@ -25,6 +27,7 @@ const VOICE_CUE_TEXT: Record<VoiceCueId, string> = {
   start: 'Start',
   'switch-side': 'Switch side',
   'three-more': 'Three more',
+  'five-seconds': 'Five seconds',
   'target-reached': 'Target reached',
   done: 'Done',
   'rest-over': 'Rest over',

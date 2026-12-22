@@ -1,5 +1,7 @@
 export interface ExerciseVideoMeta {
   enName: string;
+  l3EnName?: string;
+  l4EnName?: string;
   videoQuery?: string;
   l4VideoQuery?: string;
 }
@@ -11,6 +13,7 @@ export const EXERCISE_VIDEO_META: Record<string, ExerciseVideoMeta> = {
   // 一、主训力量（22）
   'decline-deficit-pushup': {
     enName: 'Decline Deficit Push-Up',
+    l4EnName: 'Decline Deficit Pseudo Planche Push-Up',
     videoQuery: '下斜深度俯卧撑 俯卧撑支架 标准动作',
     l4VideoQuery: '伪俄挺俯卧撑 Pseudo Planche Pushup 标准动作',
   },
@@ -20,6 +23,7 @@ export const EXERCISE_VIDEO_META: Record<string, ExerciseVideoMeta> = {
   },
   'kneeling-db-ohp': {
     enName: 'Tall Kneeling Dumbbell Overhead Press',
+    l4EnName: 'Single-Arm Tall Kneeling Dumbbell Press',
     videoQuery: '跪姿哑铃推举 标准动作教学',
     l4VideoQuery: '单臂跪姿哑铃推举 Single Arm Kneeling Press 标准动作',
   },
@@ -53,11 +57,13 @@ export const EXERCISE_VIDEO_META: Record<string, ExerciseVideoMeta> = {
   },
   'bulgarian-split-squat': {
     enName: 'Bulgarian Split Squat',
+    l4EnName: 'Deficit Bulgarian Split Squat',
     videoQuery: '保加利亚分腿蹲 哑铃 标准动作教学',
     l4VideoQuery: '赤字保加利亚分腿蹲 Deficit Bulgarian Split Squat 标准动作',
   },
   'b-stance-rdl': {
     enName: 'B-Stance Dumbbell RDL',
+    l4EnName: 'Single-Leg Dumbbell RDL',
     videoQuery: '错步哑铃硬拉 B-Stance RDL 标准动作教学',
     l4VideoQuery: '悬空单腿哑铃硬拉 Single Leg RDL 标准动作',
   },
@@ -75,6 +81,7 @@ export const EXERCISE_VIDEO_META: Record<string, ExerciseVideoMeta> = {
   },
   'bar-deficit-pushup': {
     enName: 'Deficit Push-Up on Pushup Bars',
+    l4EnName: 'Pseudo Planche Deficit Push-Up on Bars',
     videoQuery: '支架深度俯卧撑 俯卧撑支架 标准动作',
     l4VideoQuery: '伪俄挺支架俯卧撑 Pseudo Planche Pushup 标准动作',
   },
@@ -84,11 +91,14 @@ export const EXERCISE_VIDEO_META: Record<string, ExerciseVideoMeta> = {
   },
   'pullup-bw': {
     enName: 'Strict Bodyweight Pull-Up',
+    l3EnName: 'Chest-to-Bar Pull-Up',
+    l4EnName: 'Weighted Strict Pull-Up',
     videoQuery: '正手引体向上 标准动作 沉肩',
     l4VideoQuery: '负重正手引体向上 Weighted Pullup 标准动作',
   },
   'db-reverse-lunge': {
     enName: 'Dumbbell Reverse Lunge',
+    l4EnName: 'Deficit Dumbbell Reverse Lunge',
     videoQuery: '哑铃后撤箭步蹲 标准动作 护膝',
     l4VideoQuery: '赤字后撤箭步蹲 Deficit Reverse Lunge 标准动作',
   },

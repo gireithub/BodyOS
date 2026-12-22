@@ -61,6 +61,7 @@ export interface ExerciseVideoOverride extends Unit {
 
 export interface TierOverride {
   name?: string;
+  enName?: string;
   repUnit?: RepUnit;
   loadMode?: LoadMode;
   allowWeight?: boolean;
@@ -135,6 +136,7 @@ export interface RehabItem {
   sets: number;
   reps?: number;
   durationSec?: number;
+  restSec?: number;
   side?: 'affected' | 'other' | 'both';
   bandCondition?: 'always' | 'without-band' | 'with-band';
 }
@@ -433,6 +435,7 @@ export interface RehabDraftStep {
   reps?: number;
   durationSec?: number;
   holdSecPerRep?: number;
+  restSec?: number;
   perSide: boolean;
   sideLabel?: string;
   cues: [string, string, string];
@@ -449,6 +452,7 @@ export interface RehabDraftPayload {
   startedAt: ISO;
   steps: RehabDraftStep[];
   activeStepIdx: number;
+  restTimer?: RestTimerState;
   note: string;
   /** 若是从今日已打卡记录继续补练，保留原记录 ID/日期与已有自评以便原地合并 */
   editingLogId?: string;

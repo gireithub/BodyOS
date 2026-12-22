@@ -210,13 +210,18 @@ describe('planEditor domain helpers', () => {
           stage: 1,
           title: '基础激活',
           summary: '轻载外旋',
-          items: [{ id: 'sh-1', exerciseId: 'shoulder-circles', sets: 2, reps: 12 }],
+          items: [
+            { id: 'sh-1', exerciseId: 'shoulder-circles', sets: 2, reps: 12, restSec: 15 },
+            { id: 'sh-2', exerciseId: 'rehab-short-foot', sets: 2, reps: 8, restSec: 0 },
+          ],
           protectiveItems: ['sh-1', 'non-existent-id'],
           criteria: [{ id: 'c1', label: '无痛', type: 'boolean' }],
         },
       ],
     });
     expect(plans.rehabModules['rehab-shoulder'].stages[0].protectiveItems).toEqual(['sh-1']);
+    expect(plans.rehabModules['rehab-shoulder'].stages[0].items[0].restSec).toBe(15);
+    expect(plans.rehabModules['rehab-shoulder'].stages[0].items[1].restSec).toBe(0);
     expect(() => migratePlans(plans)).not.toThrow();
 
     const afterRehabDel = deleteRehabModuleFromPlans(plans, 'rehab-shoulder');

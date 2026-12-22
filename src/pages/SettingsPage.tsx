@@ -562,7 +562,7 @@ export function SettingsPage() {
               <div className="min-w-0">
                 <div className="text-sm font-bold">关键节点英语语音提示</div>
                 <div className="text-[11px] text-[var(--text-secondary)]">
-                  Start / Switch side / Three more / Target reached / Done / Rest over（离线音频，iPhone 稳定发声）
+                  Start / Switch side / Three more / Five seconds / Target reached / Done / Rest over（离线音频，iPhone 稳定发声）
                 </div>
               </div>
             </div>

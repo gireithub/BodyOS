@@ -58,6 +58,20 @@ export function resolveExerciseMedia(
 }
 
 /**
+ * 解析当前动作在指定抗阻等级下应展示的英文名称（优先使用等级变式专属英文名）。
+ */
+export function resolveExerciseEnName(
+  exercise: Pick<ExerciseDef, 'enName' | 'tierOverrides'> | undefined,
+  tier?: ResistanceTier,
+): string | undefined {
+  if (!exercise) return undefined;
+  if (tier && exercise.tierOverrides?.[tier]?.enName) {
+    return exercise.tierOverrides[tier]!.enName;
+  }
+  return exercise.enName;
+}
+
+/**
  * 生成动作视频覆盖映射键（L4 独立变式使用 `${exerciseId}#L4`）。
  */
 export function getExerciseVideoKey(exerciseId: string, tier?: ResistanceTier): string {
@@ -385,12 +399,13 @@ export function buildExerciseVideoLinks(
     exercise.videoQuery ??
     `${displayName} 标准动作教学`;
 
+  const resolvedEnName = resolveExerciseEnName(exercise, tier);
   let ytQuery: string;
   if (override?.videoQuery) {
     ytQuery = override.videoQuery;
-  } else if (exercise.enName) {
+  } else if (resolvedEnName) {
     if (exercise.kind === 'rehab') {
-      const lowerEn = exercise.enName.toLowerCase();
+      const lowerEn = resolvedEnName.toLowerCase();
       const isAnkle =
         Boolean(exercise.id?.startsWith('rehab-')) ||
         Boolean(exercise.targetTags?.some((t) => /踝|足|小腿|跟腱|腓/.test(t))) ||
@@ -398,12 +413,12 @@ export function buildExerciseVideoLinks(
         lowerEn.includes('foot') ||
         lowerEn.includes('calf');
       if (lowerEn.includes('rehab')) {
-        ytQuery = `${exercise.enName} exercise`;
+        ytQuery = `${resolvedEnName} exercise`;
       } else {
-        ytQuery = `${exercise.enName} ${isAnkle ? 'ankle rehab exercise' : 'back core rehab exercise'}`;
+        ytQuery = `${resolvedEnName} ${isAnkle ? 'ankle rehab exercise' : 'back core rehab exercise'}`;
       }
     } else {
-      ytQuery = `${exercise.enName} proper form`;
+      ytQuery = `${resolvedEnName} proper form`;
     }
   } else {
     ytQuery = `${displayName} exercise proper form`;

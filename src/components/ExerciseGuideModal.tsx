@@ -23,6 +23,7 @@ import {
   getExerciseVideoKey,
   parseVideoUrl,
   resolveActiveVideo,
+  resolveExerciseEnName,
   resolveExerciseMedia,
   resolveUserGuide,
   type ParsedVideoSource,
@@ -213,6 +214,7 @@ export function ExerciseGuideModal({
     ? override?.cues ?? exercise.cues
     : cuesOverride ?? override?.cues ?? exercise.cues;
   const media = resolveExerciseMedia(exercise, activeTier);
+  const enName = resolveExerciseEnName(exercise, activeTier);
   const userGuide = resolveUserGuide(exercise, activeTier, exerciseVideos);
   const activeVideo = resolveActiveVideo(exercise, activeTier, exerciseVideos);
   const videoLinks = buildExerciseVideoLinks(exercise, activeTier);
@@ -479,8 +481,8 @@ export function ExerciseGuideModal({
                 </span>
               )}
             </div>
-            {exercise.enName && (
-              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{exercise.enName}</p>
+            {enName && (
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{enName}</p>
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1.5">

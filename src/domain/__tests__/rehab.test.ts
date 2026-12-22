@@ -188,6 +188,7 @@ describe('domain/rehab', () => {
     const withBandState = { stage: 1, useResistanceBand: true, affectedSide: 'right' as const };
     const stage1WithBand = resolveRehabModeItems(ankleMod, withBandState, 'daily');
     expect(stage1WithBand.length).toBe(7);
+    expect(stage1WithBand.find((i) => i.id === 's1-sls-other')?.sets).toBe(1);
 
     // 办公室完成除弹力带外 4 项满组 + 屈膝提踵做了 1/3 组，两个弹力带项 0/3
     const partialLog: RehabLog = {
@@ -203,7 +204,7 @@ describe('domain/rehab', () => {
         's1-ankle-circles': 2,
         's1-slow-calf-raise-bent': 1,
         's1-sls-affected': 3,
-        's1-sls-other': 2,
+        's1-sls-other': 1,
       },
       updatedAt: '2026-12-15T04:00:00.000Z',
       updatedBy: 'dev-a',
@@ -220,7 +221,7 @@ describe('domain/rehab', () => {
     expect(prog?.totalItems).toBe(7);
     expect(prog?.completedItems).toBe(4);
     expect(prog?.remainingItems).toBe(3);
-    expect(prog?.completedSets).toBe(11);
+    expect(prog?.completedSets).toBe(10);
     expect(prog?.itemCompletedSets['s1-slow-calf-raise-bent']).toBe(1);
     expect(prog?.itemCompletedSets['s1-band-eversion']).toBe(0);
     // 第一个未完成项应为索引 2（s1-band-eversion）

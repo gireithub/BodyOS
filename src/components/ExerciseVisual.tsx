@@ -10,6 +10,8 @@ export interface ExerciseVisualProps {
   variant?: 'thumb' | 'card' | 'compact' | 'hero';
   /** 零 rAF 纯 CSS 阶段高亮：用于双格解剖图同步节拍或引导阶段 */
   activePhase?: 'idle' | 'start' | 'peak';
+  /** 嵌入外层暗色一体图框时去掉外边框与圆角，避免双重描边 */
+  frameless?: boolean;
   className?: string;
 }
 
@@ -50,6 +52,7 @@ export function ExerciseVisual({
   targetTags,
   variant = 'card',
   activePhase = 'idle',
+  frameless = false,
   className = '',
 }: ExerciseVisualProps) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -101,9 +104,13 @@ export function ExerciseVisual({
         : 'aspect-[16/9]';
   const labels = media?.phaseLabels ?? (isTwoPanel ? ['起始位', '顶峰/底部'] : undefined);
 
+  const frameClass = frameless
+    ? 'bg-[#0b0c10]'
+    : 'rounded-2xl border border-[var(--border-subtle)] bg-[#0b0c10]';
+
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[#0b0c10] ${sizeClass} ${className}`}
+      className={`relative w-full overflow-hidden ${frameClass} ${sizeClass} ${className}`}
     >
       {showImg && media ? (
         <>
@@ -165,7 +172,9 @@ export function ExerciseVisual({
           )}
 
           {!isTwoPanel && activePhase !== 'idle' && (
-            <div className="pointer-events-none absolute inset-0 rounded-2xl ring-2 ring-inset ring-[var(--accent)]/80 transition-opacity duration-200" />
+            <div
+              className={`pointer-events-none absolute inset-0 ${frameless ? '' : 'rounded-2xl'} ring-2 ring-inset ring-[var(--accent)]/80 transition-opacity duration-200`}
+            />
           )}
         </>
       ) : (

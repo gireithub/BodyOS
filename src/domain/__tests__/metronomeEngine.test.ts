@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildTempoSegments,
   getAlternatingSideLabel,
+  getMetronomeVisualPhase,
   pauseMetronomeEngine,
   resolveSwitchSideSec,
   resumeMetronomeEngine,
@@ -248,5 +249,36 @@ describe('domain/metronomeEngine', () => {
     const switched = triggerManualSideSwitch(after5.state, config, after5.nowMs);
     expect(switched.state.status).toBe('switch-side');
     expect(switched.events).toEqual([{ type: 'switch-side' }]);
+  });
+
+  it('maps metronome status & phase to two-panel visualPhase accurately', () => {
+    // Non-running states
+    expect(getMetronomeVisualPhase('idle', 'idle', 'eccentric')).toBe('idle');
+    expect(getMetronomeVisualPhase('paused', 'eccentric', 'eccentric')).toBe('idle');
+    expect(getMetronomeVisualPhase('switch-side', 'idle', 'eccentric')).toBe('idle');
+    expect(getMetronomeVisualPhase('done', 'idle', 'eccentric')).toBe('idle');
+    expect(getMetronomeVisualPhase('prep', 'idle', 'eccentric')).toBe('start');
+    expect(getMetronomeVisualPhase('prep', 'idle', 'concentric')).toBe('start');
+
+    // Eccentric-start exercise (e.g. pushup, squat): eccentric & pause -> peak, concentric -> start
+    expect(getMetronomeVisualPhase('running', 'eccentric', 'eccentric')).toBe('peak');
+    expect(getMetronomeVisualPhase('running', 'pause', 'eccentric')).toBe('peak');
+    expect(getMetronomeVisualPhase('running', 'concentric', 'eccentric')).toBe('start');
+
+    // Concentric-start exercise (e.g. pullup, lateral raise): concentric & pause -> peak, eccentric -> start
+    expect(getMetronomeVisualPhase('running', 'concentric', 'concentric')).toBe('peak');
+    expect(getMetronomeVisualPhase('running', 'pause', 'concentric')).toBe('peak');
+    expect(getMetronomeVisualPhase('running', 'eccentric', 'concentric')).toBe('start');
+
+    // Concentric-start with bottom-pause-2s (e.g. kneeling-db-ohp): pause is at bottom/start
+    expect(
+      getMetronomeVisualPhase('running', 'pause', 'concentric', 'bottom-pause-2s'),
+    ).toBe('start');
+    expect(
+      getMetronomeVisualPhase('running', 'concentric', 'concentric', 'bottom-pause-2s'),
+    ).toBe('peak');
+    expect(
+      getMetronomeVisualPhase('running', 'eccentric', 'concentric', 'bottom-pause-2s'),
+    ).toBe('start');
   });
 });

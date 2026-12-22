@@ -3,6 +3,7 @@ import type { FlashTone } from '../components/runner/RunnerShell';
 import {
   createIdleEngineState,
   getAlternatingSideLabel,
+  getMetronomeVisualPhase,
   pauseMetronomeEngine,
   resumeMetronomeEngine,
   shouldAutoStartMetronome,
@@ -43,6 +44,7 @@ export interface MetronomeDisplay {
   targetReps: number;
   side: 1 | 2;
   phase: MetronomePhase | 'idle';
+  visualPhase: 'idle' | 'start' | 'peak';
   phaseLabel: string;
   phaseSecLeft: number;
   prepSecLeft: number;
@@ -282,6 +284,12 @@ export function useTempoMetronome({
     engineState.currentRep,
     engineState.status,
   );
+  const visualPhase = getMetronomeVisualPhase(
+    engineState.status,
+    engineState.phase,
+    tempoStart,
+    technique,
+  );
 
   return {
     status: engineState.status,
@@ -294,6 +302,7 @@ export function useTempoMetronome({
     targetReps,
     side: engineState.side,
     phase: engineState.phase,
+    visualPhase,
     phaseLabel: engineState.phaseLabel,
     phaseSecLeft: engineState.phaseSecLeft,
     prepSecLeft: engineState.prepSecLeft,

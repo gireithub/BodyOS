@@ -8,6 +8,7 @@ import {
   FastForward,
   History,
   Info,
+  ListChecks,
   Minus,
   Pause,
   Play,
@@ -110,6 +111,7 @@ function MetronomeBar({
   switchSideSec,
   audio,
   onFlash,
+  onVisualPhaseChange,
 }: {
   enabled: boolean;
   isResting: boolean;
@@ -126,6 +128,7 @@ function MetronomeBar({
   switchSideSec: number;
   audio: AudioCuesApi;
   onFlash?: (tone?: FlashTone) => void;
+  onVisualPhaseChange?: (phase: 'idle' | 'start' | 'peak') => void;
 }) {
   const active = enabled && !isResting && hasPendingSet;
   const display = useTempoMetronome({
@@ -143,6 +146,18 @@ function MetronomeBar({
     audio,
     onFlash,
   });
+
+  const emittedVisualPhase: 'idle' | 'start' | 'peak' = active ? display.visualPhase : 'idle';
+
+  useEffect(() => {
+    onVisualPhaseChange?.(emittedVisualPhase);
+  }, [emittedVisualPhase, onVisualPhaseChange]);
+
+  useEffect(() => {
+    return () => {
+      onVisualPhaseChange?.('idle');
+    };
+  }, [onVisualPhaseChange]);
 
   if (!enabled) return null;
 
@@ -751,6 +766,155 @@ export interface MainWorkoutViewProps {
   onSyncDefaultWeight: (exerciseId: string, weightKg: number) => Promise<void>;
 }
 
+function MainSetRow({
+  exercise,
+  setItem,
+  idx,
+  totalSets,
+  isNextPending,
+  isSingleFocused,
+  onEdit,
+  onToggle,
+  onRemove,
+}: {
+  exercise: DraftMainExercise;
+  setItem: DraftSetState;
+  idx: number;
+  totalSets: number;
+  isNextPending: boolean;
+  isSingleFocused: boolean;
+  onEdit: () => void;
+  onToggle: () => void;
+  onRemove: () => void;
+}) {
+  const isHighlighted = isNextPending || isSingleFocused;
+  const unitLabel =
+    exercise.measure === 'time'
+      ? exercise.repUnit === 'per-side'
+        ? '秒/侧'
+        : '秒'
+      : exercise.repUnit === 'per-side'
+        ? '次/侧'
+        : exercise.repUnit === 'alternating'
+          ? '次（交替）'
+          : '次';
+
+  return (
+    <div
+      className={`rounded-2xl border transition-all ${
+        setItem.completed
+          ? isSingleFocused
+            ? 'border-[var(--accent)]/45 bg-[var(--accent-soft)]/60 px-2.5 py-2 shadow-xs'
+            : 'border-[var(--accent)]/30 bg-[var(--accent-soft)]/50 px-2.5 py-1.5'
+          : isNextPending
+            ? 'border-[var(--accent)] bg-[var(--bg-card)] px-2.5 py-2 ring-1 ring-[var(--accent)]/50 shadow-md'
+            : isSingleFocused
+              ? 'border-[var(--border-strong)] bg-[var(--bg-card)] px-2.5 py-2 shadow-sm'
+              : 'border-[var(--border-subtle)] bg-[var(--bg-card)]/85 px-2.5 py-1.5'
+      }`}
+    >
+      <div className="flex items-center gap-2">
+        {/* 组号徽章 */}
+        <div
+          className={`flex shrink-0 items-center justify-center rounded-xl font-mono text-xs font-black ${
+            isHighlighted ? 'h-8 w-8' : 'h-7 w-7'
+          } ${
+            setItem.completed
+              ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+              : isNextPending
+                ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+          }`}
+        >
+          {setItem.completed ? <Check className="h-4 w-4 stroke-[3]" /> : idx + 1}
+        </div>
+
+        {/* 单行参数展示（点击弹出大触控微调抽屉） */}
+        <button
+          type="button"
+          onClick={onEdit}
+          className={`tap-scale flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-xl bg-[var(--bg-page)] px-2.5 text-left ${
+            isHighlighted ? 'py-1.5' : 'py-1'
+          }`}
+        >
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+            <span className="tabular-nums text-sm font-black text-[var(--text-primary)]">
+              {setItem.actualWeightKg !== undefined ? (
+                <>
+                  {setItem.actualWeightKg}
+                  <span className="ml-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+                    {LOAD_MODE_SUFFIX[exercise.loadMode]}
+                  </span>
+                  <span className="mx-1 text-[var(--text-muted)]">×</span>
+                </>
+              ) : (
+                <span className="mr-1 text-[11px] font-bold text-[var(--text-secondary)]">
+                  自重 ×
+                </span>
+              )}
+              {exercise.measure === 'time'
+                ? setItem.actualReps
+                : exercise.toFailure && !setItem.completed
+                  ? `≥${setItem.actualReps}`
+                  : setItem.actualReps}
+              <span className="ml-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+                {unitLabel}
+              </span>
+            </span>
+            <span className="text-[11px] text-[var(--text-secondary)]">
+              · 休 {setItem.restSec}s
+            </span>
+            {isNextPending ? (
+              <span className="rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--accent)]">
+                当前
+              </span>
+            ) : isSingleFocused && setItem.completed ? (
+              <span className="rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--accent)]">
+                已完成
+              </span>
+            ) : isSingleFocused ? (
+              <span className="rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--text-secondary)]">
+                待做
+              </span>
+            ) : null}
+          </div>
+          <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+        </button>
+
+        {/* 右侧触控打勾 / 删除多余组 */}
+        <div className="flex shrink-0 items-center gap-1">
+          {!setItem.completed && totalSets > 1 && idx === totalSets - 1 && (
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label="删除此组"
+              className="tap-scale inline-flex h-9 w-8 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--danger)]"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-label={setItem.completed ? `取消第 ${idx + 1} 组打勾` : `完成第 ${idx + 1} 组`}
+            className={`tap-scale inline-flex items-center justify-center rounded-xl border transition-colors ${
+              isHighlighted ? 'h-10 w-10' : 'h-9 w-9'
+            } ${
+              setItem.completed
+                ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
+                : isNextPending
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+            }`}
+          >
+            <Check className="h-4 w-4 stroke-[2.5]" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function MainWorkoutView({
   exercises,
   activeIdx,
@@ -772,19 +936,13 @@ export function MainWorkoutView({
   const workouts = useAppStore((s) => s.workouts);
   const [cuesOpen, setCuesOpen] = useState(false);
   const [editingSetIdx, setEditingSetIdx] = useState<number | null>(null);
+  const [visualPhase, setVisualPhase] = useState<'idle' | 'start' | 'peak'>('idle');
+  const [manualSetIdx, setManualSetIdx] = useState<number | null>(null);
+  const [allSetsExpanded, setAllSetsExpanded] = useState(false);
+  const [listDrawerOpen, setListDrawerOpen] = useState(false);
   const activePillRef = useRef<HTMLButtonElement | null>(null);
 
   const safeIdx = Math.min(Math.max(0, activeIdx), Math.max(0, exercises.length - 1));
-
-  useEffect(() => {
-    setCuesOpen(false);
-    setEditingSetIdx(null);
-    activePillRef.current?.scrollIntoView?.({
-      behavior: 'smooth',
-      inline: 'center',
-      block: 'nearest',
-    });
-  }, [safeIdx]);
   const current = exercises[safeIdx];
   const exDef = current
     ? EXERCISE_MAP[current.exerciseId] ?? customExercises[current.exerciseId]
@@ -799,77 +957,131 @@ export function MainWorkoutView({
   // 直接以 restTimer 存在与否判定组休状态，避免在 250ms 定时器清空前抢跑启动节拍器
   const isResting = Boolean(restTimer);
   const nextPendingIdx = current ? current.sets.findIndex((s) => !s.completed) : -1;
+  const activeSet = current && nextPendingIdx >= 0 ? current.sets[nextPendingIdx] : undefined;
+  const doneSetsCount = current ? current.sets.filter((s) => s.completed).length : 0;
+
+  const prevProgressRef = useRef({ safeIdx, doneSetsCount });
+
+  useEffect(() => {
+    setCuesOpen(false);
+    setEditingSetIdx(null);
+    setManualSetIdx(null);
+    setAllSetsExpanded(false);
+    setVisualPhase('idle');
+    activePillRef.current?.scrollIntoView?.({
+      behavior: 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [safeIdx]);
+
+  // 完成任意一组后，聚焦自动回到最新的下一待做组；取消已完成组打勾时保留当前回看焦点
+  useEffect(() => {
+    const prev = prevProgressRef.current;
+    if (prev.safeIdx === safeIdx && doneSetsCount > prev.doneSetsCount) {
+      setManualSetIdx(null);
+    }
+    prevProgressRef.current = { safeIdx, doneSetsCount };
+  }, [safeIdx, doneSetsCount]);
+
+  // 计时主训在组休或无待做组时卸载 GuidedTimerCard，确保双格高亮归位
+  useEffect(() => {
+    if (current?.measure === 'time' && (!activeSet || isResting)) {
+      setVisualPhase('idle');
+    }
+  }, [current?.measure, activeSet, isResting]);
 
   if (!current) return null;
 
   const firstTempo = current.sets[0]?.tempo ?? '2-0-1';
-  const activeSet = nextPendingIdx >= 0 ? current.sets[nextPendingIdx] : undefined;
   const activeTempo = activeSet?.tempo ?? firstTempo;
   const exerciseKey = `${safeIdx}-${current.exerciseId}`;
   const metronomeSetKey = activeSet
     ? `${exerciseKey}-${nextPendingIdx}`
     : `${exerciseKey}-done`;
   const switchSideSec = resolveSwitchSideSec(current.loadMode);
-  const doneSetsCount = current.sets.filter((s) => s.completed).length;
+
+  const focusedSetIdx =
+    manualSetIdx !== null && manualSetIdx >= 0 && manualSetIdx < current.sets.length
+      ? manualSetIdx
+      : nextPendingIdx >= 0
+        ? nextPendingIdx
+        : Math.max(0, current.sets.length - 1);
+  const focusedSet = current.sets[focusedSetIdx];
+
+  const completedExCount = exercises.filter(
+    (ex) => ex.sets.length > 0 && ex.sets.every((s) => s.completed),
+  ).length;
+  const totalDoneSets = exercises.reduce(
+    (acc, ex) => acc + ex.sets.filter((s) => s.completed).length,
+    0,
+  );
+  const totalAllSets = exercises.reduce((acc, ex) => acc + ex.sets.length, 0);
+
+  const handleRemoveSet = (idx: number) => {
+    if (manualSetIdx !== null && idx <= manualSetIdx) {
+      setManualSetIdx(null);
+    }
+    onRemoveSet(safeIdx, idx);
+  };
 
   return (
     <div className="space-y-2 pb-2">
-      {/* 紧凑横向动作进度条 */}
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
-        {exercises.map((ex, idx) => {
-          const done = ex.sets.filter((s) => s.completed).length;
-          const allDone = done === ex.sets.length && ex.sets.length > 0;
-          const isActive = idx === safeIdx;
-          return (
-            <button
-              key={`${ex.exerciseId}-${idx}`}
-              ref={isActive ? activePillRef : null}
-              type="button"
-              onClick={() => {
-                setCuesOpen(false);
-                onSelectExercise(idx);
-              }}
-              className={`tap-scale inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-colors ${
-                isActive
-                  ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
-                  : allDone
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                    : 'border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]'
-              }`}
-            >
-              {allDone && <Check className="h-3 w-3" />}
-              <span className="max-w-[110px] truncate">{ex.displayName}</span>
-              <span className="tabular-nums text-[10px] opacity-80">
-                {done}/{ex.sets.length}
-              </span>
-            </button>
-          );
-        })}
+      {/* 顶部横向动作胶囊 + 主训清单抽屉按钮 */}
+      <div className="flex items-center gap-1.5">
+        <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-0.5">
+          {exercises.map((ex, idx) => {
+            const done = ex.sets.filter((s) => s.completed).length;
+            const allDone = done === ex.sets.length && ex.sets.length > 0;
+            const isActive = idx === safeIdx;
+            return (
+              <button
+                key={`${ex.exerciseId}-${idx}`}
+                ref={isActive ? activePillRef : null}
+                type="button"
+                onClick={() => {
+                  setCuesOpen(false);
+                  onSelectExercise(idx);
+                }}
+                className={`tap-scale inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                  isActive
+                    ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                    : allDone
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]'
+                }`}
+              >
+                {allDone && <Check className="h-3 w-3" />}
+                <span className="max-w-[110px] truncate">{ex.displayName}</span>
+                <span className="tabular-nums text-[10px] opacity-80">
+                  {done}/{ex.sets.length}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setListDrawerOpen(true)}
+          aria-label="打开主训清单"
+          className="tap-scale inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 text-[11px] font-bold text-[var(--text-secondary)]"
+        >
+          <ListChecks className="h-3.5 w-3.5 text-[var(--accent)]" />
+          <span className="tabular-nums">
+            {completedExCount}/{exercises.length}
+          </span>
+        </button>
       </div>
 
-      {/* 紧凑动作标题卡：点图打开完整图解，口诀按需展开不占首屏 */}
-      <div className="surface-card rounded-2xl p-2.5">
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => exDef && onOpenGuide(exDef, current)}
-            aria-label="查看动作解剖图解"
-            className="tap-scale relative shrink-0"
-          >
-            <ExerciseVisual
-              media={media}
-              name={current.displayName}
-              kind={exDef?.kind}
-              variant="thumb"
-              className="h-13 w-16"
-            />
-            <span className="absolute right-0.5 bottom-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white">
-              <Info className="h-2.5 w-2.5" />
-            </span>
-          </button>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1">
+      {/* 聚焦大图动作卡（与热身卡同款视觉与高度，点大图或右上角 Info 可看完整图解） */}
+      <div className="surface-card space-y-2 rounded-2xl p-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--text-secondary)]">
+                主训 {safeIdx + 1}/{exercises.length}
+              </span>
               <span className="rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[10px] font-black text-[var(--accent)]">
                 L{current.tier}
               </span>
@@ -879,7 +1091,7 @@ export function MainWorkoutView({
                 </span>
               )}
               <span className="rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)]">
-                {firstTempo}
+                {activeTempo}
               </span>
               {current.technique && (
                 <span className="rounded-md bg-[var(--rehab-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--rehab)]">
@@ -887,18 +1099,18 @@ export function MainWorkoutView({
                 </span>
               )}
             </div>
-            <h2 className="mt-0.5 truncate text-base font-black tracking-tight">
+            <h2 className="mt-1 truncate text-base font-black tracking-tight">
               {current.displayName}
             </h2>
             {lastRecord ? (
-              <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-[var(--text-secondary)]">
+              <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-[var(--text-secondary)]">
                 <History className="h-3 w-3 shrink-0 text-[var(--timer)]" />
                 <span className="truncate">
                   上次（{lastRecord.date}）：{lastRecord.summary}
                 </span>
               </p>
             ) : (
-              <p className="mt-0.5 truncate text-[11px] text-[var(--text-secondary)]">
+              <p className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
                 {current.repUnit === 'per-side'
                   ? '单侧计数 · 做完两侧后点 1 次打勾'
                   : current.repUnit === 'alternating'
@@ -909,19 +1121,46 @@ export function MainWorkoutView({
               </p>
             )}
           </div>
+          {exDef && (
+            <button
+              type="button"
+              onClick={() => onOpenGuide(exDef, current)}
+              aria-label="查看完整图解"
+              className="tap-scale inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+            >
+              <Info className="h-4 w-4" />
+            </button>
+          )}
         </div>
+
+        <button
+          type="button"
+          onClick={() => exDef && onOpenGuide(exDef, current)}
+          disabled={!exDef}
+          aria-label="查看动作解剖图解"
+          className="tap-scale block w-full text-left disabled:cursor-default"
+        >
+          <ExerciseVisual
+            media={media}
+            name={current.displayName}
+            kind={exDef?.kind}
+            targetTags={exDef?.targetTags}
+            variant="compact"
+            activePhase={visualPhase}
+          />
+        </button>
 
         {/* 可折叠 3 条口诀 */}
         <button
           type="button"
           onClick={() => setCuesOpen((v) => !v)}
-          className="mt-1.5 flex w-full items-center justify-between rounded-xl bg-[var(--bg-page)] px-3 py-1 text-[11px] font-bold text-[var(--text-secondary)]"
+          className="flex w-full items-center justify-between rounded-xl bg-[var(--bg-page)] px-3 py-1.5 text-[11px] font-bold text-[var(--text-secondary)]"
         >
           <span>动作要点与发力口诀</span>
           <ChevronDown className={`h-3.5 w-3.5 transition-transform ${cuesOpen ? 'rotate-180' : ''}`} />
         </button>
         {cuesOpen && (
-          <ul className="mt-1.5 space-y-1 rounded-xl bg-[var(--bg-page)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+          <ul className="space-y-1 rounded-xl bg-[var(--bg-page)] px-3 py-2 text-xs text-[var(--text-secondary)]">
             {current.cues.map((cue, idx) => (
               <li key={idx} className="flex gap-2 leading-relaxed">
                 <span className="font-mono font-bold text-[var(--accent)]">{idx + 1}.</span>
@@ -932,7 +1171,7 @@ export function MainWorkoutView({
         )}
       </div>
 
-      {/* 计时主训使用内置倒计时器，计次主训使用节拍器 */}
+      {/* 计时主训使用内置倒计时器，计次主训使用紧凑节拍条（同步双格解剖图阶段高亮） */}
       {current.measure === 'time' ? (
         activeSet && !isResting ? (
           <GuidedTimerCard
@@ -943,6 +1182,7 @@ export function MainWorkoutView({
             tone="accent"
             audio={audio}
             onFlash={onFlash ?? (() => {})}
+            onVisualPhaseChange={setVisualPhase}
             onComplete={() => {
               if (nextPendingIdx >= 0) onToggleSet(safeIdx, nextPendingIdx);
             }}
@@ -965,143 +1205,197 @@ export function MainWorkoutView({
           switchSideSec={switchSideSec}
           audio={audio}
           onFlash={onFlash}
+          onVisualPhaseChange={setVisualPhase}
         />
       )}
 
-      {/* 组次列表标题栏（含紧凑加组按钮，省去底部一整行高度） */}
-      <div className="flex items-center justify-between px-1 pt-0.5 text-[11px]">
-        <span className="font-bold text-[var(--text-secondary)]">
-          组次进度 {doneSetsCount}/{current.sets.length}
-        </span>
-        <button
-          type="button"
-          onClick={() => onAddSet(safeIdx)}
-          className="tap-scale inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--border-strong)] bg-[var(--bg-card)] px-2.5 py-0.5 font-bold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
-        >
-          <Plus className="h-3 w-3" />
-          <span>临时加 1 组</span>
-        </button>
-      </div>
-
-      {/* 紧凑单行组次列表：4~5 组一屏全览，当前待做组高亮 */}
+      {/* 聚焦组次切换条 + 当前聚焦组操作行（支持一键展开全部组总览对比） */}
       <div className="space-y-1.5">
-        {current.sets.map((s, idx) => {
-          const isFocus = idx === nextPendingIdx;
-          const unitLabel =
-            current.measure === 'time'
-              ? current.repUnit === 'per-side'
-                ? '秒/侧'
-                : '秒'
-              : current.repUnit === 'per-side'
-                ? '次/侧'
-                : current.repUnit === 'alternating'
-                  ? '次（交替）'
-                  : '次';
-          return (
-            <div
-              key={idx}
-              className={`rounded-2xl border transition-all ${
-                s.completed
-                  ? 'border-[var(--accent)]/30 bg-[var(--accent-soft)]/50 px-2.5 py-1.5'
-                  : isFocus
-                    ? 'border-[var(--accent)] bg-[var(--bg-card)] px-2.5 py-2 ring-1 ring-[var(--accent)]/50 shadow-md'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-card)]/85 px-2.5 py-1.5'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                {/* 组号徽章 */}
-                <div
-                  className={`flex shrink-0 items-center justify-center rounded-xl font-mono text-xs font-black ${
-                    isFocus ? 'h-8 w-8' : 'h-7 w-7'
-                  } ${
-                    s.completed
-                      ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
-                      : isFocus
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
-                  }`}
-                >
-                  {s.completed ? <Check className="h-4 w-4 stroke-[3]" /> : idx + 1}
-                </div>
-
-                {/* 单行参数展示（点击弹出大触控微调抽屉） */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5">
+            {current.sets.map((s, idx) => {
+              const isSelected = !allSetsExpanded && idx === focusedSetIdx;
+              const isNextPending = idx === nextPendingIdx;
+              return (
                 <button
+                  key={idx}
                   type="button"
-                  onClick={() => setEditingSetIdx(idx)}
-                  className={`tap-scale flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-xl bg-[var(--bg-page)] px-2.5 text-left ${
-                    isFocus ? 'py-1.5' : 'py-1'
+                  onClick={() => {
+                    setManualSetIdx(idx);
+                    setAllSetsExpanded(false);
+                  }}
+                  aria-label={`查看第 ${idx + 1} 组`}
+                  className={`tap-scale inline-flex h-8 min-w-[36px] shrink-0 items-center justify-center gap-0.5 rounded-xl px-2 font-mono text-xs font-black transition-colors ${
+                    isSelected
+                      ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-xs'
+                      : s.completed
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : isNextPending
+                          ? 'border border-[var(--accent)]/60 bg-[var(--bg-card)] text-[var(--accent)]'
+                          : 'border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]'
                   }`}
                 >
-                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                    <span className="tabular-nums text-sm font-black text-[var(--text-primary)]">
-                      {s.actualWeightKg !== undefined ? (
-                        <>
-                          {s.actualWeightKg}
-                          <span className="ml-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
-                            {LOAD_MODE_SUFFIX[current.loadMode]}
-                          </span>
-                          <span className="mx-1 text-[var(--text-muted)]">×</span>
-                        </>
-                      ) : (
-                        <span className="mr-1 text-[11px] font-bold text-[var(--text-secondary)]">
-                          自重 ×
-                        </span>
-                      )}
-                      {current.measure === 'time'
-                        ? s.actualReps
-                        : current.toFailure && !s.completed
-                          ? `≥${s.actualReps}`
-                          : s.actualReps}
-                      <span className="ml-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
-                        {unitLabel}
-                      </span>
-                    </span>
-                    <span className="text-[11px] text-[var(--text-secondary)]">
-                      · 休 {s.restSec}s
-                    </span>
-                    {isFocus && (
-                      <span className="rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--accent)]">
-                        当前
-                      </span>
-                    )}
-                  </div>
-                  <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+                  {s.completed && <Check className="h-3 w-3 stroke-[3]" />}
+                  <span>{idx + 1}</span>
                 </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => onAddSet(safeIdx)}
+              aria-label="临时加 1 组"
+              className="tap-scale inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </div>
 
-                {/* 右侧触控打勾 / 删除多余组 */}
-                <div className="flex shrink-0 items-center gap-1">
-                  {!s.completed && current.sets.length > 1 && idx === current.sets.length - 1 && (
-                    <button
-                      type="button"
-                      onClick={() => onRemoveSet(safeIdx, idx)}
-                      aria-label="删除此组"
-                      className="tap-scale inline-flex h-9 w-8 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--danger)]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onToggleSet(safeIdx, idx)}
-                    aria-label={s.completed ? `取消第 ${idx + 1} 组打勾` : `完成第 ${idx + 1} 组`}
-                    className={`tap-scale inline-flex items-center justify-center rounded-xl border transition-colors ${
-                      isFocus ? 'h-10 w-10' : 'h-9 w-9'
-                    } ${
-                      s.completed
-                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
-                        : isFocus
-                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                          : 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    <Check className="h-4 w-4 stroke-[2.5]" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })}
+          <button
+            type="button"
+            onClick={() => setAllSetsExpanded((v) => !v)}
+            className="tap-scale inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2.5 text-[11px] font-bold text-[var(--text-secondary)]"
+          >
+            <span className="tabular-nums">
+              {doneSetsCount}/{current.sets.length}
+            </span>
+            <span>{allSetsExpanded ? '收起' : '全部'}</span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform ${allSetsExpanded ? 'rotate-180' : ''}`}
+            />
+          </button>
+        </div>
+
+        {!allSetsExpanded ? (
+          focusedSet && (
+            <MainSetRow
+              exercise={current}
+              setItem={focusedSet}
+              idx={focusedSetIdx}
+              totalSets={current.sets.length}
+              isNextPending={focusedSetIdx === nextPendingIdx}
+              isSingleFocused
+              onEdit={() => setEditingSetIdx(focusedSetIdx)}
+              onToggle={() => onToggleSet(safeIdx, focusedSetIdx)}
+              onRemove={() => handleRemoveSet(focusedSetIdx)}
+            />
+          )
+        ) : (
+          <div className="space-y-1.5">
+            {current.sets.map((s, idx) => (
+              <MainSetRow
+                key={idx}
+                exercise={current}
+                setItem={s}
+                idx={idx}
+                totalSets={current.sets.length}
+                isNextPending={idx === nextPendingIdx}
+                isSingleFocused={false}
+                onEdit={() => setEditingSetIdx(idx)}
+                onToggle={() => onToggleSet(safeIdx, idx)}
+                onRemove={() => handleRemoveSet(idx)}
+              />
+            ))}
+          </div>
+        )}
       </div>
+
+      {/* 主训动作总览清单抽屉（与热身清单一致，带缩略图快速跳转） */}
+      {listDrawerOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"
+          onClick={() => setListDrawerOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="主训清单"
+        >
+          <div
+            className="flex max-h-[80dvh] w-full max-w-md flex-col rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-black">
+                  主训清单（{completedExCount}/{exercises.length}）
+                </h3>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  已完成 {totalDoneSets}/{totalAllSets} 组 · 点击动作快速跳转
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setListDrawerOpen(false)}
+                aria-label="关闭清单"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="divide-y divide-[var(--border-subtle)] overflow-y-auto">
+              {exercises.map((item, idx) => {
+                const ex = EXERCISE_MAP[item.exerciseId] ?? customExercises[item.exerciseId];
+                const done = item.sets.filter((s) => s.completed).length;
+                const allDone = done === item.sets.length && item.sets.length > 0;
+                const sampleSet = item.sets.find((s) => !s.completed) ?? item.sets[0];
+                const sampleSummary = sampleSet
+                  ? `${sampleSet.actualWeightKg !== undefined ? `${sampleSet.actualWeightKg}kg × ` : '自重 × '}${sampleSet.actualReps}${item.measure === 'time' ? 's' : ' 次'}`
+                  : '';
+                return (
+                  <button
+                    key={`${item.exerciseId}-${idx}`}
+                    type="button"
+                    onClick={() => {
+                      onSelectExercise(idx);
+                      setListDrawerOpen(false);
+                    }}
+                    className="tap-scale flex w-full items-center gap-2.5 py-2 text-left"
+                  >
+                    <ExerciseVisual
+                      media={resolveExerciseMedia(ex, item.tier)}
+                      name={item.displayName}
+                      kind={ex?.kind}
+                      variant="thumb"
+                      className="h-10 w-13 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <p
+                          className={`truncate text-xs font-bold ${
+                            idx === safeIdx ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {item.displayName}
+                        </p>
+                        <span className="shrink-0 rounded bg-[var(--bg-elevated)] px-1 py-0.5 font-mono text-[10px] font-bold text-[var(--text-secondary)]">
+                          L{item.tier}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[var(--text-secondary)]">
+                        {item.sets.length} 组{sampleSummary ? ` · ${sampleSummary}` : ''}
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex h-7 min-w-[44px] shrink-0 items-center justify-center gap-0.5 rounded-xl px-2 font-mono text-[11px] font-black ${
+                        allDone
+                          ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                          : idx === safeIdx
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                            : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {allDone ? (
+                        <Check className="h-3.5 w-3.5 stroke-[3]" />
+                      ) : (
+                        `${done}/${item.sets.length}`
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 组参数大触控微调弹窗 */}
       {editingSetIdx !== null && current.sets[editingSetIdx] && (

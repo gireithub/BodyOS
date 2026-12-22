@@ -435,3 +435,27 @@ export function shouldAutoStartMetronome(
 ): boolean {
   return Boolean(armedExerciseKey && armedExerciseKey === exerciseKey);
 }
+
+/**
+ * 将节拍器实时阶段映射为双格解剖图视觉高亮阶段（'idle' | 'start' | 'peak'）。
+ * - prep 阶段高亮起始位（'start'）
+ * - running 阶段与 useGuidedRepPacer 保持一致：起手阶段（tempoStart）指向目标位（'peak'），回程指向起始位（'start'）
+ * - concentric 起手 + bottom-pause-2s 的停顿在底部起始位，映射为 'start'
+ */
+export function getMetronomeVisualPhase(
+  status: MetronomeStatus,
+  phase: MetronomePhase | 'idle',
+  tempoStart: 'eccentric' | 'concentric',
+  technique?: TechniqueKind,
+): 'idle' | 'start' | 'peak' {
+  if (status === 'prep') return 'start';
+  if (status !== 'running') return 'idle';
+  if (phase === 'pause') {
+    if (tempoStart === 'concentric' && technique === 'bottom-pause-2s') {
+      return 'start';
+    }
+    return 'peak';
+  }
+  if (phase === tempoStart) return 'peak';
+  return 'start';
+}

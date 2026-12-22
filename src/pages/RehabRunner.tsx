@@ -12,8 +12,8 @@ import {
 import { EXERCISE_MAP } from '../catalog/exercises';
 import { ExerciseGuideModal } from '../components/ExerciseGuideModal';
 import { ExerciseVisual } from '../components/ExerciseVisual';
-import { GuidedRepPacerCard } from '../components/runner/GuidedRepPacerCard';
 import { GuidedTimerCard } from '../components/runner/GuidedTimerCard';
+import { GuidedVisualPacer } from '../components/runner/GuidedVisualPacer';
 import { RunnerShell, useVisualFlash } from '../components/runner/RunnerShell';
 import { getRehabRepGuidance } from '../domain/flowGuidance';
 import { resolveRehabStepOutcome, type CompletionSource } from '../domain/runnerFlow';
@@ -471,21 +471,44 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
                     <button
                       type="button"
                       onClick={() => setGuideExercise(currentEx)}
-                      className="tap-scale inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+                      aria-label="查看完整图解"
+                      className="tap-scale inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[11px] font-bold text-[var(--text-secondary)]"
                     >
-                      <Info className="h-4 w-4" />
+                      <Info
+                        className={`h-3.5 w-3.5 ${acute ? 'text-[var(--timer)]' : 'text-[var(--rehab)]'}`}
+                      />
+                      <span>图解</span>
                     </button>
                   )}
                 </div>
 
-                <ExerciseVisual
-                  media={media}
-                  name={currentStep.name}
-                  kind={currentEx?.kind}
-                  targetTags={currentStep.targetTags}
-                  variant="compact"
-                  activePhase={visualPhase}
-                />
+                {!isTimed && !isHold && repGuidance?.kind === 'paced' ? (
+                  <GuidedVisualPacer
+                    media={media}
+                    name={currentStep.name}
+                    kind={currentEx?.kind}
+                    targetTags={currentStep.targetTags}
+                    stepKey={currentStepKey}
+                    targetReps={currentStep.reps ?? 10}
+                    perSide={currentStep.perSide}
+                    cadence={repGuidance.cadence}
+                    note={repGuidance.note}
+                    tone={acute ? 'timer' : 'rehab'}
+                    audio={audio}
+                    onFlash={triggerFlash}
+                    onComplete={() => void changeSetCount(1, 'guided')}
+                    nextStepName={rehabNextStepName}
+                  />
+                ) : (
+                  <ExerciseVisual
+                    media={media}
+                    name={currentStep.name}
+                    kind={currentEx?.kind}
+                    targetTags={currentStep.targetTags}
+                    variant="compact"
+                    activePhase={visualPhase}
+                  />
+                )}
 
                 <button
                   type="button"
@@ -509,7 +532,7 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
                 )}
               </div>
 
-              {/* 统一防漂移计时 / 保持发力 / 计次节拍跟练器 */}
+              {/* 统一防漂移计时 / 保持发力跟练器（计次节拍已融入上方一体暗色图框） */}
               {isTimed || isHold ? (
                 <GuidedTimerCard
                   stepKey={currentStepKey}
@@ -519,20 +542,6 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
                   targetReps={currentStep.reps}
                   perSide={currentStep.perSide}
                   enableBreathGuide={enableBreath}
-                  tone={acute ? 'timer' : 'rehab'}
-                  audio={audio}
-                  onFlash={triggerFlash}
-                  onVisualPhaseChange={setVisualPhase}
-                  onComplete={() => void changeSetCount(1, 'guided')}
-                  nextStepName={rehabNextStepName}
-                />
-              ) : repGuidance?.kind === 'paced' ? (
-                <GuidedRepPacerCard
-                  stepKey={currentStepKey}
-                  targetReps={currentStep.reps ?? 10}
-                  perSide={currentStep.perSide}
-                  cadence={repGuidance.cadence}
-                  note={repGuidance.note}
                   tone={acute ? 'timer' : 'rehab'}
                   audio={audio}
                   onFlash={triggerFlash}

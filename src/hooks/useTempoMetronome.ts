@@ -40,6 +40,7 @@ export interface MetronomeDisplay {
   status: MetronomeStatus;
   pausedFrom: MetronomePauseOrigin | null;
   active: boolean;
+  armed: boolean;
   currentRep: number;
   targetReps: number;
   side: 1 | 2;
@@ -52,6 +53,7 @@ export interface MetronomeDisplay {
   targetReached: boolean;
   alternatingSide: '左' | '右' | null;
   start: () => void;
+  stop: () => void;
   pause: () => void;
   resume: () => void;
   restart: () => void;
@@ -104,6 +106,7 @@ export function useTempoMetronome({
   const [engineState, setEngineState] = useState<MetronomeEngineState>(() =>
     createIdleEngineState(configRef.current),
   );
+  const [armed, setArmed] = useState(false);
   const stateRef = useRef<MetronomeEngineState>(engineState);
   const armedExerciseKeyRef = useRef<string | null>(null);
   const exerciseKeyRef = useRef(exerciseKey);
@@ -152,14 +155,23 @@ export function useTempoMetronome({
   const start = useCallback(() => {
     cbRef.current.audio.unlock();
     armedExerciseKeyRef.current = exerciseKeyRef.current;
+    setArmed(true);
     const { state, events } = startMetronomeEngine(configRef.current, Date.now());
     commitState(state);
     dispatchEvents(events);
   }, [commitState, dispatchEvents]);
 
+  const stop = useCallback(() => {
+    armedExerciseKeyRef.current = null;
+    setArmed(false);
+    cbRef.current.audio.cancelSpeech();
+    commitState(createIdleEngineState(configRef.current));
+  }, [commitState]);
+
   const restart = useCallback(() => {
     cbRef.current.audio.unlock();
     armedExerciseKeyRef.current = exerciseKeyRef.current;
+    setArmed(true);
     const { state, events } = startMetronomeEngine(configRef.current, Date.now());
     commitState(state);
     dispatchEvents(events);
@@ -216,10 +228,14 @@ export function useTempoMetronome({
   useEffect(() => {
     if (!metronomeOn) {
       armedExerciseKeyRef.current = null;
+      setArmed(false);
       cbRef.current.audio.cancelSpeech();
       const idle = createIdleEngineState(configRef.current);
       commitState(idle);
       return;
+    }
+    if (armedExerciseKeyRef.current !== exerciseKey) {
+      setArmed(false);
     }
     if (!enabled) {
       cbRef.current.audio.cancelSpeech();
@@ -228,6 +244,7 @@ export function useTempoMetronome({
       return;
     }
     if (shouldAutoStartMetronome(armedExerciseKeyRef.current, exerciseKey)) {
+      setArmed(true);
       const { state, events } = startMetronomeEngine(configRef.current, Date.now());
       commitState(state);
       dispatchEvents(events);
@@ -298,6 +315,7 @@ export function useTempoMetronome({
       engineState.status === 'prep' ||
       engineState.status === 'running' ||
       engineState.status === 'switch-side',
+    armed,
     currentRep: engineState.currentRep,
     targetReps,
     side: engineState.side,
@@ -310,6 +328,7 @@ export function useTempoMetronome({
     targetReached: engineState.targetReached,
     alternatingSide,
     start,
+    stop,
     pause,
     resume,
     restart,

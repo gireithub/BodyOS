@@ -2,12 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
-  FastForward,
   Info,
   ListChecks,
-  Pause,
-  Play,
-  RotateCcw,
   SkipForward,
   X,
 } from 'lucide-react';
@@ -15,11 +11,11 @@ import { EXERCISE_MAP } from '../../catalog/exercises';
 import { getFlowStepCompletedSets, getWarmupCadence } from '../../domain/flowGuidance';
 import { resolveWarmupStepOutcome, type CompletionSource } from '../../domain/runnerFlow';
 import { resolveExerciseMedia } from '../../domain/videoLinks';
-import { useGuidedRepPacer, type PacerSpeed } from '../../hooks/useGuidedRepPacer';
 import type { AudioCuesApi } from '../../hooks/useAudioCues';
 import { ExerciseVisual } from '../ExerciseVisual';
 import type { DraftFlowStep, ExerciseDef } from '../../types/models';
 import { GuidedTimerCard } from './GuidedTimerCard';
+import { GuidedVisualPacer } from './GuidedVisualPacer';
 import type { FlashTone } from './RunnerShell';
 
 interface WarmupPacerPanelProps {
@@ -36,12 +32,6 @@ interface WarmupPacerPanelProps {
   audio: AudioCuesApi;
   onFlash: (tone?: FlashTone) => void;
 }
-
-const SPEED_OPTIONS: Array<{ value: PacerSpeed; label: string }> = [
-  { value: 0.75, label: '偏慢' },
-  { value: 1, label: '标准' },
-  { value: 1.25, label: '偏快' },
-];
 
 export function WarmupPacerPanel({
   items,
@@ -69,6 +59,7 @@ export function WarmupPacerPanel({
   const [timerVisualPhase, setTimerVisualPhase] = useState<'idle' | 'start' | 'peak'>('idle');
   const [cuesOpen, setCuesOpen] = useState(false);
   const [listDrawerOpen, setListDrawerOpen] = useState(false);
+  const [stopSignal, setStopSignal] = useState(0);
   const activePillRef = useRef<HTMLButtonElement | null>(null);
 
   const currentCompletedSets = current ? getFlowStepCompletedSets(current) : 0;
@@ -108,6 +99,7 @@ export function WarmupPacerPanel({
 
   useEffect(() => {
     setCuesOpen(false);
+    setTimerVisualPhase('idle');
     activePillRef.current?.scrollIntoView?.({
       behavior: 'smooth',
       inline: 'center',
@@ -115,33 +107,8 @@ export function WarmupPacerPanel({
     });
   }, [safeIdx]);
 
-  const pacer = useGuidedRepPacer({
-    stepKey: currentStepKey,
-    targetReps: current?.reps ?? 10,
-    perSide: Boolean(current?.perSide),
-    cadence,
-    onSetComplete: () => handleStepComplete('guided'),
-    playPrepBeat: audio.playPrepBeat,
-    playStartCue: audio.playStartCue,
-    playMetronomePhase: audio.playMetronomePhase,
-    playSwitchSide: audio.playSwitchSide,
-    playRestDone: audio.playRestDone,
-    playSetComplete: audio.playSetComplete,
-    playLastRepsCue: audio.playLastRepsCue,
-    playRepTick: audio.playRepTick,
-    nextStepName: guidedNextStepName,
-  });
-
-  const activePhase = isTimed ? timerVisualPhase : pacer.visualPhase;
+  const stopPacer = () => setStopSignal((n) => n + 1);
   const doneCount = items.filter((i) => i.completed).length;
-  const pacerProgressPct =
-    pacer.targetReps > 0 ? Math.min(100, (pacer.currentRep / pacer.targetReps) * 100) : 0;
-  const alternatingSide =
-    current?.alternating && pacer.status !== 'idle'
-      ? pacer.currentRep % 2 === 0
-        ? '左'
-        : '右'
-      : null;
 
   return (
     <div className="space-y-2 pb-2">
@@ -153,7 +120,7 @@ export function WarmupPacerPanel({
           <button
             type="button"
             onClick={() => {
-              pacer.stop();
+              stopPacer();
               onSkipAnklePre();
             }}
             className="tap-scale shrink-0 rounded-xl bg-[var(--rehab)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--rehab-fg)]"
@@ -220,7 +187,7 @@ export function WarmupPacerPanel({
                   <button
                     type="button"
                     onClick={() => {
-                      pacer.stop();
+                      stopPacer();
                       onFinishWarmup();
                     }}
                     className="inline-flex items-center gap-0.5 rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent)]"
@@ -252,21 +219,42 @@ export function WarmupPacerPanel({
                   type="button"
                   onClick={() => onOpenGuide(currentEx)}
                   aria-label="查看完整图解"
-                  className="tap-scale inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+                  className="tap-scale inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[11px] font-bold text-[var(--text-secondary)]"
                 >
-                  <Info className="h-4 w-4" />
+                  <Info className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <span>图解</span>
                 </button>
               )}
             </div>
 
-            <ExerciseVisual
-              media={media}
-              name={current.name}
-              kind={currentEx?.kind}
-              targetTags={currentEx?.targetTags}
-              variant="compact"
-              activePhase={activePhase}
-            />
+            {isTimed ? (
+              <ExerciseVisual
+                media={media}
+                name={current.name}
+                kind={currentEx?.kind}
+                targetTags={currentEx?.targetTags}
+                variant="compact"
+                activePhase={timerVisualPhase}
+              />
+            ) : (
+              <GuidedVisualPacer
+                media={media}
+                name={current.name}
+                kind={currentEx?.kind}
+                targetTags={currentEx?.targetTags}
+                stepKey={currentStepKey}
+                targetReps={current.reps ?? 10}
+                perSide={Boolean(current.perSide)}
+                alternating={Boolean(current.alternating)}
+                cadence={cadence}
+                tone="accent"
+                audio={audio}
+                onFlash={onFlash}
+                onComplete={() => handleStepComplete('guided')}
+                nextStepName={guidedNextStepName}
+                stopSignal={stopSignal}
+              />
+            )}
 
             <button
               type="button"
@@ -290,7 +278,7 @@ export function WarmupPacerPanel({
             )}
           </div>
 
-          {isTimed ? (
+          {isTimed && (
             <GuidedTimerCard
               stepKey={currentStepKey}
               mode="timed"
@@ -303,142 +291,6 @@ export function WarmupPacerPanel({
               onComplete={() => handleStepComplete('guided')}
               nextStepName={guidedNextStepName}
             />
-          ) : (
-            <div className="surface-card rounded-2xl p-3">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-bold text-[var(--text-secondary)]">
-                  节拍跟练 · {cadence.tempo}
-                  {current.perSide ? `（第 ${pacer.side}/2 侧）` : ''}
-                </span>
-                <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-0.5 text-[11px]">
-                  {SPEED_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => pacer.setSpeed(opt.value)}
-                      className={`rounded-lg px-2 py-0.5 font-bold ${
-                        pacer.speed === opt.value
-                          ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
-                          : 'text-[var(--text-secondary)]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="mt-2 text-center">
-                {pacer.status === 'prep' ? (
-                  <div className="py-1">
-                    <div className="text-xs font-bold uppercase tracking-wider text-[var(--rehab)]">
-                      摆好姿势 · 预备开始
-                    </div>
-                    <div className="tabular-nums mt-0.5 text-5xl font-black text-[var(--rehab)]">
-                      {pacer.prepSecLeft}
-                    </div>
-                  </div>
-                ) : pacer.status === 'switch-side' ? (
-                  <div className="py-1">
-                    <div className="text-xs font-bold uppercase tracking-wider text-[var(--timer)]">
-                      请换另一侧 · 自动衔接
-                    </div>
-                    <div className="tabular-nums mt-0.5 text-5xl font-black text-[var(--timer)]">
-                      {pacer.switchSecLeft}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="py-0.5">
-                    <div className="flex items-baseline justify-center gap-2.5">
-                      <span
-                        className={`rounded-xl px-2.5 py-1 text-xs font-black ${
-                          pacer.status === 'running'
-                            ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                            : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
-                        }`}
-                      >
-                        {pacer.status === 'idle'
-                          ? '待开始'
-                          : pacer.status === 'paused'
-                            ? '已暂停'
-                            : `${pacer.phaseLabel} ${pacer.phaseSecLeft}s`}
-                      </span>
-                      {alternatingSide && (
-                        <span className="rounded-lg bg-[var(--bg-elevated)] px-2 py-0.5 text-xs font-black text-[var(--text-primary)]">
-                          {alternatingSide}侧
-                        </span>
-                      )}
-                      <span className="tabular-nums text-4xl font-black text-[var(--text-primary)]">
-                        {pacer.currentRep}
-                        <span className="text-base font-bold text-[var(--text-secondary)]">
-                          /{pacer.targetReps}
-                        </span>
-                      </span>
-                    </div>
-                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
-                      <div
-                        className="h-full rounded-full bg-[var(--accent)] transition-all duration-150"
-                        style={{ width: `${pacerProgressPct}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-2.5 flex items-center gap-2">
-                {pacer.status === 'idle' ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      audio.unlock();
-                      pacer.start();
-                    }}
-                    className="tap-scale inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] text-sm font-black text-[var(--accent-fg)] shadow-lg"
-                  >
-                    <Play className="h-4 w-4 fill-current" />
-                    <span>开始跟练（3秒预备）</span>
-                  </button>
-                ) : pacer.status === 'prep' || pacer.status === 'switch-side' ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={pacer.skipPrep}
-                      className="tap-scale inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[var(--accent)] text-sm font-black text-[var(--accent-fg)]"
-                    >
-                      <FastForward className="h-4 w-4" />
-                      <span>跳过等待，立刻开始</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={pacer.stop}
-                      aria-label="重置"
-                      className="tap-scale inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
-                    >
-                      <RotateCcw className="h-4 w-4" />
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={pacer.status === 'running' ? pacer.pause : pacer.resume}
-                      className="tap-scale inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[var(--bg-elevated)] text-sm font-extrabold"
-                    >
-                      {pacer.status === 'running' ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
-                      <span>{pacer.status === 'running' ? '暂停' : '继续'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={pacer.stop}
-                      aria-label="重置"
-                      className="tap-scale inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
-                    >
-                      <RotateCcw className="h-4 w-4" />
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
           )}
         </div>
       )}
@@ -465,7 +317,7 @@ export function WarmupPacerPanel({
                 <button
                   type="button"
                   onClick={() => {
-                    pacer.stop();
+                    stopPacer();
                     setListDrawerOpen(false);
                     onFinishWarmup();
                   }}
@@ -532,7 +384,7 @@ export function WarmupPacerPanel({
                       onClick={() => {
                         audio.playCheck();
                         if (!item.completed && idx === safeIdx) {
-                          pacer.stop();
+                          stopPacer();
                           handleStepComplete('manual');
                         } else {
                           onToggleStep(idx);

@@ -13,8 +13,8 @@ import {
 import { EXERCISE_MAP } from '../catalog/exercises';
 import { ExerciseGuideModal } from '../components/ExerciseGuideModal';
 import { ExerciseVisual } from '../components/ExerciseVisual';
-import { GuidedRepPacerCard } from '../components/runner/GuidedRepPacerCard';
 import { GuidedTimerCard } from '../components/runner/GuidedTimerCard';
+import { GuidedVisualPacer } from '../components/runner/GuidedVisualPacer';
 import {
   MainWorkoutBottomDock,
   MainWorkoutView,
@@ -109,9 +109,6 @@ export function SessionRunner() {
   const wakeLock = useWakeLock(Boolean(payload));
   const { flash, triggerFlash } = useVisualFlash();
 
-  const [metronomeOn, setMetronomeOn] = useState(
-    () => state?.syncedPrefs.metronomeDefault ?? false,
-  );
   const [stretchVisualPhase, setStretchVisualPhase] = useState<'idle' | 'start' | 'peak'>('idle');
   const [stretchCuesOpen, setStretchCuesOpen] = useState(false);
   const [finishModalOpen, setFinishModalOpen] = useState(false);
@@ -464,11 +461,6 @@ export function SessionRunner() {
         exerciseIdx={payload.activeExerciseIdx}
         totalExercises={payload.mainExercises.length}
         restTimer={activeRestTimer}
-        metronomeOn={metronomeOn}
-        onToggleMetronome={() => {
-          audio.unlock();
-          setMetronomeOn((v) => !v);
-        }}
         onCompleteNextSet={(setIdx) => toggleMainSet(payload.activeExerciseIdx, setIdx)}
         onAdjustRest={(deltaSec) =>
           void updateWorkoutDraft((p) => {
@@ -786,7 +778,7 @@ export function SessionRunner() {
             customExercises={customExercises}
             dumbbellSteps={state.equipment.dumbbellStepsKg}
             restTimer={activeRestTimer}
-            metronomeOn={metronomeOn}
+            metronomeDefault={state.syncedPrefs.metronomeDefault}
             excludeLogId={payload.editingLogId}
             audio={audio}
             onFlash={triggerFlash}
@@ -863,21 +855,42 @@ export function SessionRunner() {
                       <button
                         type="button"
                         onClick={() => setGuideModal({ exercise: currentStretchEx })}
-                        className="tap-scale inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+                        aria-label="查看完整图解"
+                        className="tap-scale inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[11px] font-bold text-[var(--text-secondary)]"
                       >
-                        <Info className="h-4 w-4" />
+                        <Info className="h-3.5 w-3.5 text-[var(--timer)]" />
+                        <span>图解</span>
                       </button>
                     )}
                   </div>
 
-                  <ExerciseVisual
-                    media={resolveExerciseMedia(currentStretchEx)}
-                    name={currentStretch.name}
-                    kind={currentStretchEx?.kind}
-                    targetTags={currentStretchEx?.targetTags}
-                    variant="compact"
-                    activePhase={stretchVisualPhase}
-                  />
+                  {currentStretch.reps && !currentStretch.durationSec ? (
+                    <GuidedVisualPacer
+                      media={resolveExerciseMedia(currentStretchEx)}
+                      name={currentStretch.name}
+                      kind={currentStretchEx?.kind}
+                      targetTags={currentStretchEx?.targetTags}
+                      stepKey={currentStretchStepKey}
+                      targetReps={currentStretch.reps}
+                      perSide={currentStretch.perSide}
+                      alternating={Boolean(currentStretch.alternating)}
+                      cadence={getWarmupCadence(currentStretch.exerciseId)}
+                      tone="timer"
+                      audio={audio}
+                      onFlash={triggerFlash}
+                      onComplete={() => void completeStretchStep(payload.activeStretchIdx, 'guided')}
+                      nextStepName={stretchNextStepName}
+                    />
+                  ) : (
+                    <ExerciseVisual
+                      media={resolveExerciseMedia(currentStretchEx)}
+                      name={currentStretch.name}
+                      kind={currentStretchEx?.kind}
+                      targetTags={currentStretchEx?.targetTags}
+                      variant="compact"
+                      activePhase={stretchVisualPhase}
+                    />
+                  )}
 
                   <button
                     type="button"
@@ -901,20 +914,7 @@ export function SessionRunner() {
                   )}
                 </div>
 
-                {currentStretch.reps && !currentStretch.durationSec ? (
-                  <GuidedRepPacerCard
-                    stepKey={currentStretchStepKey}
-                    targetReps={currentStretch.reps}
-                    perSide={currentStretch.perSide}
-                    cadence={getWarmupCadence(currentStretch.exerciseId)}
-                    tone="timer"
-                    audio={audio}
-                    onFlash={triggerFlash}
-                    onVisualPhaseChange={setStretchVisualPhase}
-                    onComplete={() => void completeStretchStep(payload.activeStretchIdx, 'guided')}
-                    nextStepName={stretchNextStepName}
-                  />
-                ) : (
+                {!(currentStretch.reps && !currentStretch.durationSec) && (
                   <GuidedTimerCard
                     stepKey={currentStretchStepKey}
                     mode="timed"

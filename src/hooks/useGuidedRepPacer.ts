@@ -14,6 +14,7 @@ interface UseGuidedRepPacerOptions {
   cadence: WarmupCadence;
   onSetComplete: () => void;
   playPrepBeat: (count: number) => void;
+  playStartCue?: () => void;
   playMetronomePhase: (phase: MetronomePhase) => void;
   playSwitchSide: () => void;
   playRestDone: () => void;
@@ -60,6 +61,7 @@ export function useGuidedRepPacer({
   cadence,
   onSetComplete,
   playPrepBeat,
+  playStartCue,
   playMetronomePhase,
   playSwitchSide,
   playRestDone,
@@ -113,6 +115,7 @@ export function useGuidedRepPacer({
   const cbRef = useRef({
     onSetComplete,
     playPrepBeat,
+    playStartCue,
     playMetronomePhase,
     playSwitchSide,
     playRestDone,
@@ -129,6 +132,7 @@ export function useGuidedRepPacer({
   cbRef.current = {
     onSetComplete,
     playPrepBeat,
+    playStartCue,
     playMetronomePhase,
     playSwitchSide,
     playRestDone,
@@ -223,12 +227,14 @@ export function useGuidedRepPacer({
   const skipPrep = useCallback(() => {
     audioController.unlock();
     if (ref.current.status === 'prep') {
+      cbRef.current.playStartCue?.();
       enterSeg(0);
     } else if (ref.current.status === 'switch-side') {
       ref.current.side = 2;
       ref.current.currentRep = 0;
       setSide(2);
       setCurrentRep(0);
+      cbRef.current.playStartCue?.();
       enterSeg(0);
     }
   }, [enterSeg]);
@@ -282,6 +288,7 @@ export function useGuidedRepPacer({
           s.lastSpokenSec = rem;
           cb.playPrepBeat(rem);
         } else if (rem <= 0) {
+          cb.playStartCue?.();
           enterSeg(0);
         }
         return;
@@ -298,6 +305,7 @@ export function useGuidedRepPacer({
           s.currentRep = 0;
           setSide(2);
           setCurrentRep(0);
+          cb.playStartCue?.();
           enterSeg(0);
         }
         return;

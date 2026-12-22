@@ -4,15 +4,52 @@ interface AudioSessionLike {
 
 export type MetronomePhase = 'eccentric' | 'pause' | 'concentric';
 
+export type VoiceCueId =
+  | 'start'
+  | 'switch-side'
+  | 'three-more'
+  | 'target-reached'
+  | 'done'
+  | 'rest-over';
+
+const VOICE_CUE_IDS: readonly VoiceCueId[] = [
+  'start',
+  'switch-side',
+  'three-more',
+  'target-reached',
+  'done',
+  'rest-over',
+];
+
+const VOICE_CUE_TEXT: Record<VoiceCueId, string> = {
+  start: 'Start',
+  'switch-side': 'Switch side',
+  'three-more': 'Three more',
+  'target-reached': 'Target reached',
+  done: 'Done',
+  'rest-over': 'Rest over',
+};
+
+function resolveVoiceClipUrl(cueId: VoiceCueId): string {
+  const base = import.meta.env.BASE_URL ?? './';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return `${normalizedBase}audio/voice/${cueId}.m4a`;
+}
+
 /**
- * 全局单例音频合成器：
+ * 全局单例音频合成器与离线英语语音播放器：
  * - 全应用共享 1 个 AudioContext，彻底杜绝 iOS Safari 多上下文泄漏（上限约 4~6 个）
  * - 使用 audioSession.type = 'ambient' 与 Apple Music / 播客自然混音不打断背景音乐
- * - 播音前自动 await ctx.resume() 修复 iOS 锁屏/切后台后失声
+ * - 英语语音提示采用内置离线短音频（public/audio/voice/*.m4a）经 Web Audio 播放，
+ *   绕过 iOS PWA 定时器内 speechSynthesis 静默拦截问题，并保留 en-US speechSynthesis 兜底
  */
 class BodyOSAudioController {
   private ctx: AudioContext | null = null;
   private visibilityBound = false;
+  private voiceBuffers = new Map<VoiceCueId, AudioBuffer>();
+  private voiceLoading = new Map<VoiceCueId, Promise<AudioBuffer | null>>();
+  private activeVoiceSource: AudioBufferSourceNode | null = null;
+  private activeUtterance: SpeechSynthesisUtterance | null = null;
 
   private bindVisibilityOnce() {
     if (this.visibilityBound || typeof document === 'undefined') return;
@@ -44,9 +81,54 @@ class BodyOSAudioController {
         // Ignore if unsupported
       }
       this.ctx = new AudioCtx();
+      this.voiceBuffers.clear();
+      this.voiceLoading.clear();
       this.bindVisibilityOnce();
     }
     return this.ctx;
+  }
+
+  private loadVoiceBuffer(cueId: VoiceCueId, ctx: AudioContext): Promise<AudioBuffer | null> {
+    const cached = this.voiceBuffers.get(cueId);
+    if (cached) return Promise.resolve(cached);
+
+    const inflight = this.voiceLoading.get(cueId);
+    if (inflight) return inflight;
+
+    if (typeof fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') {
+      return Promise.resolve(null);
+    }
+
+    const promise = fetch(resolveVoiceClipUrl(cueId))
+      .then((res) => {
+        if (!res.ok) return null;
+        return res.arrayBuffer();
+      })
+      .then((arr) => {
+        if (!arr) return null;
+        return ctx.decodeAudioData(arr.slice(0));
+      })
+      .then((decoded) => {
+        if (decoded) {
+          this.voiceBuffers.set(cueId, decoded);
+        }
+        return decoded ?? null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        this.voiceLoading.delete(cueId);
+      });
+
+    this.voiceLoading.set(cueId, promise);
+    return promise;
+  }
+
+  preloadVoiceClips(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    for (const cueId of VOICE_CUE_IDS) {
+      void this.loadVoiceBuffer(cueId, ctx);
+    }
   }
 
   unlock(): void {
@@ -56,6 +138,7 @@ class BodyOSAudioController {
     if (state === 'suspended' || state === 'interrupted') {
       void ctx.resume().catch(() => {});
     }
+    this.preloadVoiceClips();
   }
 
   beep(
@@ -106,8 +189,88 @@ class BodyOSAudioController {
     }
   }
 
+  private stopActiveVoiceSource(): void {
+    if (!this.activeVoiceSource) return;
+    try {
+      this.activeVoiceSource.onended = null;
+      this.activeVoiceSource.stop();
+      this.activeVoiceSource.disconnect();
+    } catch {
+      // Ignore already stopped source
+    }
+    this.activeVoiceSource = null;
+  }
+
   /**
-   * 关键节点中文语音播报（安全容错：SSR/Node/受限浏览器自动静默降级）。
+   * 播放内置离线英语语音短音频（与提示音共享 ambient AudioContext，iPhone PWA 稳定发声）。
+   * 若离线音频加载失败，自动降级至 en-US speechSynthesis。
+   */
+  playVoiceCue(cueId: VoiceCueId, offsetSec = 0): void {
+    const ctx = this.getContext();
+    if (!ctx) {
+      this.speak(VOICE_CUE_TEXT[cueId]);
+      return;
+    }
+
+    const playBuffer = (buffer: AudioBuffer, delaySec: number) => {
+      try {
+        this.stopActiveVoiceSource();
+        const source = ctx.createBufferSource();
+        const gain = ctx.createGain();
+        source.buffer = buffer;
+        gain.gain.setValueAtTime(1, ctx.currentTime);
+        source.connect(gain);
+        gain.connect(ctx.destination);
+        source.onended = () => {
+          if (this.activeVoiceSource === source) {
+            this.activeVoiceSource = null;
+          }
+          try {
+            source.disconnect();
+            gain.disconnect();
+          } catch {
+            // Ignore cleanup errors
+          }
+        };
+        this.activeVoiceSource = source;
+        source.start(ctx.currentTime + Math.max(0, delaySec));
+      } catch {
+        this.speak(VOICE_CUE_TEXT[cueId]);
+      }
+    };
+
+    const requestedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const cached = this.voiceBuffers.get(cueId);
+    const state = ctx.state as AudioContextState | 'interrupted';
+
+    if (cached && state === 'running') {
+      playBuffer(cached, offsetSec);
+      return;
+    }
+
+    const readyPromise =
+      state === 'suspended' || state === 'interrupted'
+        ? ctx.resume().catch(() => {})
+        : Promise.resolve();
+
+    void Promise.all([readyPromise, this.loadVoiceBuffer(cueId, ctx)])
+      .then(([, buffer]) => {
+        const nowTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const elapsedSec = (nowTs - requestedAt) / 1000;
+        if (elapsedSec > 0.8) return;
+        if (buffer && ctx.state === 'running') {
+          playBuffer(buffer, Math.max(0, offsetSec - elapsedSec));
+        } else {
+          this.speak(VOICE_CUE_TEXT[cueId]);
+        }
+      })
+      .catch(() => {
+        this.speak(VOICE_CUE_TEXT[cueId]);
+      });
+  }
+
+  /**
+   * 关键节点英语语音播报兜底（en-US；安全容错：SSR/Node/受限浏览器自动静默降级）。
    */
   speak(text: string): void {
     if (
@@ -119,18 +282,34 @@ class BodyOSAudioController {
     }
     try {
       const synth = window.speechSynthesis;
-      synth.cancel();
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+      }
+      if (synth.paused) {
+        synth.resume();
+      }
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'zh-CN';
-      utterance.rate = 1.08;
+      utterance.lang = 'en-US';
+      utterance.rate = 1.05;
       utterance.volume = 1;
       const voices = synth.getVoices();
-      const zhVoice =
-        voices.find((v) => v.lang.toLowerCase() === 'zh-cn') ??
-        voices.find((v) => v.lang.toLowerCase().startsWith('zh'));
-      if (zhVoice) {
-        utterance.voice = zhVoice;
+      const enVoice =
+        voices.find((v) => v.lang.toLowerCase() === 'en-us') ??
+        voices.find((v) => v.lang.toLowerCase().startsWith('en'));
+      if (enVoice) {
+        utterance.voice = enVoice;
       }
+      utterance.onend = () => {
+        if (this.activeUtterance === utterance) {
+          this.activeUtterance = null;
+        }
+      };
+      utterance.onerror = () => {
+        if (this.activeUtterance === utterance) {
+          this.activeUtterance = null;
+        }
+      };
+      this.activeUtterance = utterance;
       synth.speak(utterance);
     } catch {
       // Ignore speech synthesis errors on restricted devices
@@ -138,9 +317,14 @@ class BodyOSAudioController {
   }
 
   cancelSpeech(): void {
+    this.stopActiveVoiceSource();
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
-      window.speechSynthesis.cancel();
+      const synth = window.speechSynthesis;
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+      }
+      this.activeUtterance = null;
     } catch {
       // Ignore
     }

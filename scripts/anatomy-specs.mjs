@@ -405,12 +405,12 @@ export const ANATOMY_SPECS = [
     layout: 'two-panel',
     thumbFocus: 'right',
     phaseLabels: ['仰卧合拢', '展臂触地'],
-    camera: 'elevated 3/4 front-side view',
+    camera: 'elevated symmetric 3/4 overhead-front view so both left and right arms are completely symmetrical and unobstructed',
     equipment: 'minimalist dark yoga mat on FLAT FLOOR (STRICTLY NO BENCH) and a pair of hex dumbbells',
     panel1:
       'Athlete lying flat on their back on the floor mat with knees bent and feet flat, holding two dumbbells pressed straight above the chest with palms facing each other and slight elbow bend.',
     panel2:
-      'Arms opened wide in a hugging arc until the backs of the upper arms/elbows gently touch the flat floor (protecting the anterior shoulder capsule), wrists stacked above elbows.',
+      'BOTH left and right arms opened wide and symmetrically out to the sides in a hugging arc until the backs of BOTH upper arms/elbows gently touch the flat floor at the same height, wrists stacked above elbows.',
     primaryMuscles: 'mid and inner pectoralis major',
     secondaryMuscles: 'anterior deltoids and biceps stabilizers',
     arrow: 'symmetric electric lime green dashed wide curved arc arrows tracing both arms opening to the floor',
@@ -450,7 +450,7 @@ export const ANATOMY_SPECS = [
       'Athlete standing tall with feet hip-width apart on the flat floor, holding a dumbbell in each hand at sides.',
     panel2:
       'Rear leg stepped cleanly backward into a deep lunge with rear knee hovering just above the floor, front shin nearly vertical, front thigh parallel to the floor, slight forward torso lean.',
-    primaryMuscles: 'front working leg gluteus maximus, quadriceps, and hamstrings',
+    primaryMuscles: 'front working leg gluteus maximus, quadriceps, and hamstrings (keep both calves strictly matte dark graphite with zero lime green)',
     secondaryMuscles: 'braced core and front ankle/hip stabilizers',
     arrow: 'a crisp electric lime green dashed curved arrow showing the rear foot stepping back and hips lowering',
   },
@@ -774,9 +774,9 @@ export const ANATOMY_SPECS = [
     camera: 'pure side profile view, standing barefoot with light fingertip wall support',
     equipment: 'clean vertical wall line in front for light fingertip balance, flat floor',
     panel1:
-      'Athlete standing barefoot with fingertips lightly touching the front wall and both knees softly bent ~20 degrees, heels flat on the floor.',
+      'Athlete standing barefoot with fingertips lightly touching the front wall and BOTH knees clearly and visibly bent ~25 degrees (noticeably bent forward over toes, not straight), heels flat on the floor.',
     panel2:
-      'Maintaining the exact ~20 degree knee bend without straightening the legs, athlete raises both heels smoothly up onto the balls of the feet to isolate the deeper soleus.',
+      'Maintaining the exact clearly visible ~25 degree knee bend without straightening the legs, athlete raises both heels smoothly high onto the balls of the feet to isolate the deeper soleus.',
     primaryMuscles: 'lower soleus and Achilles tendon',
     secondaryMuscles: 'plantar arch and ankle neutral stabilizers',
     arrow: 'crisp electric lime green dashed upward vertical arrow behind the raised heels while knee angle stays fixed',
@@ -835,9 +835,9 @@ export const ANATOMY_SPECS = [
     camera: 'pure side profile view of lower body on a sturdy step with light wall/rail hand support',
     equipment: 'a clean minimalist sturdy step (~15cm high) and a vertical wall/rail line for light hand balance',
     panel1:
-      'Forefoot of the working right leg planted on the edge of the step with the knee completely straight, heel raised high at the top peak, left foot lightly lifted off behind.',
+      'Forefeet of BOTH feet planted side-by-side on the edge of the step with both knees completely straight, raising both heels high together to the top peak (two-leg assisted concentric).',
     panel2:
-      'Balancing strictly on the working right leg with the right knee kept COMPLETELY STRAIGHT, right heel slowly lowered BELOW the horizontal edge of the step in a controlled 4-second eccentric drop.',
+      'Non-working left foot lifted clearly off behind, balancing strictly on the working right leg with right knee COMPLETELY STRAIGHT, slowly lowering the right heel clearly BELOW the horizontal top edge of the step in a 4-second eccentric drop.',
     primaryMuscles: 'working right gastrocnemius and Achilles tendon',
     secondaryMuscles: 'right ankle neutral stabilizers',
     arrow: 'a crisp electric lime green dashed downward vertical arrow behind the right heel dropping below the step edge',
@@ -859,9 +859,9 @@ export const ANATOMY_SPECS = [
     camera: 'pure side profile view of lower body on a sturdy step with light wall/rail hand support',
     equipment: 'a clean minimalist sturdy step (~15cm high) and a vertical wall/rail line for light hand balance',
     panel1:
-      'Forefoot of the working right leg planted on the edge of the step, heel raised high at the top peak (assisted up cleanly), left foot lightly lifted off behind.',
+      'Forefeet of BOTH feet planted side-by-side on the edge of the step with both knees visibly bent ~20 degrees, raising both heels high together to the top peak (two-leg assisted concentric).',
     panel2:
-      'Balancing strictly on the working right leg (knee softly bent ~20 degrees), right heel slowly lowered BELOW the horizontal edge of the step in a controlled eccentric stretch of the Achilles and soleus.',
+      'Non-working left foot lifted clearly off behind, balancing strictly on the working right leg with right knee kept visibly bent ~20 degrees, slowly lowering the right heel clearly BELOW the horizontal top edge of the step in a controlled eccentric stretch of the Achilles and soleus.',
     primaryMuscles: 'working right soleus and lower Achilles tendon',
     secondaryMuscles: 'right ankle neutral stabilizers',
     arrow: 'a crisp electric lime green dashed downward vertical arrow behind the right heel dropping below the step edge',
@@ -918,7 +918,7 @@ export const ANATOMY_SPECS = [
     camera: 'front 3/4 full-body view',
     equipment: 'flat floor line with a clean vertical wall nearby for safety hover, barefoot',
     pose:
-      'Athlete standing tall barefoot on the working right leg with knee softly unlocked, tripod foot grounded cleanly with lifted arch, opposite left foot lifted off the floor, one hand hovering lightly near a safety wall line, head calm and centered facing forward in eyes-closed proprioceptive focus.',
+      'Athlete standing tall barefoot on the working right leg with knee softly unlocked, tripod foot grounded cleanly with lifted arch, opposite left foot lifted off the floor, one hand hovering lightly near a safety wall line; smooth dark graphite head displays two clean minimalist downward-curved closed-eyelid arcs (#9ca3af, zero text) to clearly signify eyes-closed proprioceptive focus.',
     primaryMuscles: 'standing right ankle/foot proprioceptive stabilizers and right gluteus medius',
     secondaryMuscles: 'upright abdominal core',
     arrow: 'subtle electric lime green dashed curved balance-stabilizing arrows bracketing the standing right ankle',
@@ -1347,7 +1347,7 @@ export const ANATOMY_SPECS = [
     camera: '3/4 front-side view on dark yoga mat',
     equipment: 'minimalist dark yoga mat on flat floor',
     panel1:
-      'From hands and knees with hips centered directly over knees, athlete threads the working right arm far underneath the supporting left arm until the right shoulder lowers close to the mat.',
+      'From hands and knees with hips centered directly over knees, supporting left hand planted on mat while athlete threads the working right arm far UNDERNEATH the supporting left armpit across to the left side along the mat until the right shoulder lowers close to the mat.',
     panel2:
       'Unwinding smoothly while keeping hips level, athlete rotates the thoracic chest open toward the right side and reaches the right arm straight up toward the ceiling.',
     primaryMuscles: 'thoracic spine rotators and upper-back extensors',

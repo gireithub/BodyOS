@@ -181,11 +181,11 @@ export function useUnifiedStepTimer({
     if (m === 'timed') {
       engineRef.current.totalSec = dur;
       engineRef.current.phaseEndMs = now + dur * 1000;
-      // 预置首段呼吸为 'inhale'，避免刚进入 running 时 playCheck() 与 playBreathCue('inhale') 同帧重叠
+      // 预置首段呼吸为 'inhale'，避免刚进入 running 时与 playBreathCue('inhale') 同帧重叠
       engineRef.current.lastBreathPhase = 'inhale';
       setTotalSec(dur);
       setRemainingSec(dur);
-      a.playCheck();
+      a.playStartCue();
     } else {
       engineRef.current.holdPhase = 'hold';
       engineRef.current.holdRepsDone = 0;
@@ -193,7 +193,7 @@ export function useUnifiedStepTimer({
       setHoldPhase('hold');
       setHoldRepsDone(0);
       setHoldSecLeft(holdSec);
-      a.playMetronomePhase('concentric');
+      a.playStartCue();
     }
   }, []);
 

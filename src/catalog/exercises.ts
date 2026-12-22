@@ -311,7 +311,7 @@ const RAW_EXERCISES: ExerciseDef[] = [
     kind: 'dumbbell',
     loadMode: 'pair',
     measure: 'reps',
-    repUnit: 'per-side',
+    repUnit: 'alternating',
     tempoStart: 'eccentric',
     maxTier: 4,
     tierOverrides: {
@@ -321,7 +321,7 @@ const RAW_EXERCISES: ExerciseDef[] = [
         cues: ['前脚站在 5~8 cm 稳固垫高物上向后撤步', '后膝几乎触地以获得更深臀腿拉伸', '前脚全脚掌稳定蹬起，护膝稳踝'],
       },
     },
-    cues: ['单脚向后稳步撤出，比前跨步更护膝且脚踝更稳', '前侧小腿尽量垂直地面，重心压在前脚足弓中后部', '后膝轻点或接近地面后，前腿臀腿发力蹬回站立'],
+    cues: ['左右腿交替向后稳步撤出，比前跨步更护膝且脚踝更稳', '前侧小腿尽量垂直地面，重心压在前脚足弓中后部', '后膝轻点或接近地面后前腿蹬回站立，下一拍换另一侧后撤'],
     targetTags: ['臀大肌', '股四头肌', '腘绳肌'],
   },
   {
@@ -586,8 +586,8 @@ const RAW_EXERCISES: ExerciseDef[] = [
     kind: 'mobility',
     loadMode: 'bodyweight',
     measure: 'reps',
-    perSide: true,
-    cues: ['站姿单脚向后稳步撤出，保持躯干直立核心收紧', '前脚足弓踩实、小腿近垂直地面，后膝轻柔下沉接近地面后前腿蹬回', '温和润滑髋膝踝三关节，为下肢主训建立稳定发力轨'],
+    repUnit: 'alternating',
+    cues: ['站姿左右脚交替向后稳步撤出，保持躯干直立核心收紧', '前脚足弓踩实、小腿近垂直地面，后膝轻柔下沉接近地面后前腿蹬回', '温和润滑髋膝踝三关节，为下肢主训建立稳定发力轨'],
     targetTags: ['臀大肌', '股四头肌', '髋膝踝激活'],
   },
   {
@@ -679,13 +679,13 @@ const RAW_EXERCISES: ExerciseDef[] = [
   },
   {
     id: 'st-half-kneeling-hip-flexor',
-    name: '半跪髂腰肌拉伸',
+    name: '半跪髂腰肌与股四头肌拉伸',
     kind: 'stretch',
     loadMode: 'bodyweight',
     measure: 'time',
     perSide: true,
-    cues: ['半跪姿后膝垫软垫，前腿屈膝约 90° 踩稳地面', '先夹紧后侧臀部主动做骨盆后倾，保持肋骨下沉不塌腰', '重心极小幅前移，感受后腿腹股沟前侧温和拉长并配合深呼吸'],
-    targetTags: ['髂腰肌', '髋屈肌'],
+    cues: ['半跪姿后膝垫软垫，先夹紧后侧臀部主动骨盆后倾，收肋不塌腰', '重心极小幅前移拉长腹股沟前侧髂腰肌，保持深慢呼吸', '柔韧度允许时可轻扶墙抓起后脚背拉向臀部，一并舒展股四头肌'],
+    targetTags: ['髂腰肌', '髋屈肌', '股四头肌'],
   },
   {
     id: 'st-standing-quad',
@@ -729,13 +729,13 @@ const RAW_EXERCISES: ExerciseDef[] = [
   },
   {
     id: 'st-calf-soleus',
-    name: '靠墙屈膝小腿拉伸（比目鱼肌）',
+    name: '靠墙小腿拉伸（可微屈膝）',
     kind: 'stretch',
     loadMode: 'bodyweight',
     measure: 'time',
     perSide: true,
-    cues: ['双手扶墙站距略收窄，后腿保持脚跟踩实地面同时主动微屈后膝', '将后膝沿脚尖方向缓慢向前下方轻压，脚尖朝正前方不外八', '专注拉伸小腿下段深层比目鱼肌与跟腱，减轻足底牵拉张力'],
-    targetTags: ['比目鱼肌', '跟腱'],
+    cues: ['双手扶墙呈弓步，后脚跟踩实地面、脚尖严格朝正前方不外八', '前段可先直膝温和延展腓肠肌，再主动微屈后膝向前下方轻压', '重点拉长深层比目鱼肌与跟腱，配合深长吐气减轻足底张力'],
+    targetTags: ['比目鱼肌', '腓肠肌', '跟腱'],
   },
   {
     id: 'st-plantar-release',

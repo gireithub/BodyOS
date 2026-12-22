@@ -362,6 +362,7 @@ export interface DraftFlowStep {
   reps?: number;
   durationSec?: number;
   perSide: boolean;
+  alternating?: boolean;
   warmupWeightKg?: number;
   isPrepended: boolean;
   cues: [string, string, string];

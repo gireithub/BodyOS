@@ -7,17 +7,19 @@ export interface ExerciseVisualProps {
   name?: string;
   kind?: ExerciseDef['kind'];
   targetTags?: string[];
-  variant?: 'thumb' | 'card' | 'hero';
+  variant?: 'thumb' | 'card' | 'compact' | 'hero';
   /** 零 rAF 纯 CSS 阶段高亮：用于双格解剖图同步节拍或引导阶段 */
   activePhase?: 'idle' | 'start' | 'peak';
   className?: string;
 }
 
+const MEDIA_CACHE_VERSION = '2';
+
 function resolveMediaUrl(src: string): string {
   const base = import.meta.env.BASE_URL ?? './';
   const normalizedBase = base.endsWith('/') ? base : `${base}/`;
   const cleanSrc = src.replace(/^\/+/, '');
-  return `${normalizedBase}${cleanSrc}`;
+  return `${normalizedBase}${cleanSrc}?v=${MEDIA_CACHE_VERSION}`;
 }
 
 function KindIcon({ kind, className }: { kind?: ExerciseDef['kind']; className?: string }) {
@@ -91,12 +93,17 @@ export function ExerciseVisual({
     );
   }
 
-  const aspectClass = variant === 'hero' ? 'aspect-[16/9]' : 'aspect-[16/9]';
+  const sizeClass =
+    variant === 'compact'
+      ? 'h-[156px] sm:h-[200px]'
+      : variant === 'hero'
+        ? 'aspect-[16/9]'
+        : 'aspect-[16/9]';
   const labels = media?.phaseLabels ?? (isTwoPanel ? ['起始位', '顶峰/底部'] : undefined);
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[#0b0c10] ${aspectClass} ${className}`}
+      className={`relative w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[#0b0c10] ${sizeClass} ${className}`}
     >
       {showImg && media ? (
         <>

@@ -5,6 +5,7 @@ import {
   pauseMetronomeEngine,
   resolveSwitchSideSec,
   resumeMetronomeEngine,
+  shouldAutoStartMetronome,
   skipMetronomeWait,
   startMetronomeEngine,
   tickMetronomeEngine,
@@ -39,6 +40,12 @@ describe('domain/metronomeEngine', () => {
     expect(resolveSwitchSideSec('bodyweight')).toBe(4);
     expect(resolveSwitchSideSec('single')).toBe(8);
     expect(resolveSwitchSideSec('pair')).toBe(8);
+  });
+
+  it('auto-starts only when the current exercise has already been manually armed', () => {
+    expect(shouldAutoStartMetronome(null, '0-b-stance-rdl')).toBe(false);
+    expect(shouldAutoStartMetronome('0-b-stance-rdl', '0-b-stance-rdl')).toBe(true);
+    expect(shouldAutoStartMetronome('0-b-stance-rdl', '1-db-reverse-lunge')).toBe(false);
   });
 
   it('total mode: runs 3-2-1 prep, emits last-reps at 3 remaining (>=6 target), and stops at done', () => {

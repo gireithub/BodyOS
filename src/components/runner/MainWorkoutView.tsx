@@ -93,10 +93,11 @@ function findLastSessionSummary(
   return null;
 }
 
-/** 隔离节拍器时钟渲染（100ms 刷新局限在组件内），组休期间自动暂停，支持计次、换侧与完成提醒 */
+/** 隔离节拍器时钟渲染（100ms 刷新局限在组件内），进入主训/切动作时等待手动开始，同动作组休结束后自动开跑 */
 function MetronomeBar({
   enabled,
   isResting,
+  exerciseKey,
   setKey,
   setIdx,
   hasPendingSet,
@@ -112,6 +113,7 @@ function MetronomeBar({
 }: {
   enabled: boolean;
   isResting: boolean;
+  exerciseKey: string;
   setKey: string;
   setIdx: number;
   hasPendingSet: boolean;
@@ -127,7 +129,9 @@ function MetronomeBar({
 }) {
   const active = enabled && !isResting && hasPendingSet;
   const display = useTempoMetronome({
+    metronomeOn: enabled,
     enabled: active,
+    exerciseKey,
     setKey,
     tempo,
     tempoStart,
@@ -144,9 +148,9 @@ function MetronomeBar({
 
   if (isResting) {
     return (
-      <div className="flex items-center justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs text-[var(--text-secondary)]">
-        <div className="flex items-center gap-2 font-bold">
-          <Activity className="h-4 w-4" />
+      <div className="flex items-center justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
+        <div className="flex items-center gap-1.5 font-bold">
+          <Activity className="h-3.5 w-3.5" />
           <span>节拍器已随组休自动暂停</span>
         </div>
         <span className="font-mono text-[11px] opacity-80">{tempo}</span>
@@ -156,12 +160,34 @@ function MetronomeBar({
 
   if (!hasPendingSet) {
     return (
-      <div className="flex items-center justify-between rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-soft)]/60 px-3.5 py-2 text-xs text-[var(--accent)]">
-        <div className="flex items-center gap-2 font-bold">
-          <Check className="h-4 w-4" />
+      <div className="flex items-center justify-between rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-soft)]/60 px-3 py-1.5 text-xs text-[var(--accent)]">
+        <div className="flex items-center gap-1.5 font-bold">
+          <Check className="h-3.5 w-3.5" />
           <span>本动作全部组次已完成</span>
         </div>
         <span className="font-mono text-[11px] opacity-80">{tempo}</span>
+      </div>
+    );
+  }
+
+  if (display.status === 'idle') {
+    return (
+      <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--accent)]/35 bg-[var(--accent-soft)]/50 px-3 py-1.5 text-xs">
+        <div className="flex min-w-0 items-center gap-1.5 font-bold text-[var(--text-primary)]">
+          <Activity className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+          <span className="truncate">第 {setIdx + 1} 组节拍待开始</span>
+          <span className="shrink-0 rounded-md bg-[var(--bg-card)]/90 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)]">
+            {tempo}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={display.start}
+          className="tap-scale inline-flex h-8 shrink-0 items-center gap-1 rounded-xl bg-[var(--accent)] px-3 text-xs font-black text-[var(--accent-fg)] shadow-xs"
+        >
+          <Play className="h-3.5 w-3.5 fill-current" />
+          <span>开始节拍（3s）</span>
+        </button>
       </div>
     );
   }
@@ -182,7 +208,7 @@ function MetronomeBar({
 
   return (
     <div
-      className={`space-y-2 rounded-2xl border px-3.5 py-2.5 text-xs transition-colors ${
+      className={`space-y-1.5 rounded-2xl border px-3 py-2 text-xs transition-colors ${
         isSwitchTone
           ? 'border-[var(--timer)]/50 bg-[var(--timer-soft)] text-[var(--timer)]'
           : isDone
@@ -779,13 +805,15 @@ export function MainWorkoutView({
   const firstTempo = current.sets[0]?.tempo ?? '2-0-1';
   const activeSet = nextPendingIdx >= 0 ? current.sets[nextPendingIdx] : undefined;
   const activeTempo = activeSet?.tempo ?? firstTempo;
+  const exerciseKey = `${safeIdx}-${current.exerciseId}`;
   const metronomeSetKey = activeSet
-    ? `${safeIdx}-${current.exerciseId}-${nextPendingIdx}`
-    : `${safeIdx}-${current.exerciseId}-done`;
+    ? `${exerciseKey}-${nextPendingIdx}`
+    : `${exerciseKey}-done`;
   const switchSideSec = resolveSwitchSideSec(current.loadMode);
+  const doneSetsCount = current.sets.filter((s) => s.completed).length;
 
   return (
-    <div className="space-y-3 pb-3">
+    <div className="space-y-2 pb-2">
       {/* 紧凑横向动作进度条 */}
       <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
         {exercises.map((ex, idx) => {
@@ -801,7 +829,7 @@ export function MainWorkoutView({
                 setCuesOpen(false);
                 onSelectExercise(idx);
               }}
-              className={`tap-scale inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+              className={`tap-scale inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition-colors ${
                 isActive
                   ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                   : allDone
@@ -820,8 +848,8 @@ export function MainWorkoutView({
       </div>
 
       {/* 紧凑动作标题卡：点图打开完整图解，口诀按需展开不占首屏 */}
-      <div className="surface-card rounded-3xl p-3.5">
-        <div className="flex items-center gap-3">
+      <div className="surface-card rounded-2xl p-2.5">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => exDef && onOpenGuide(exDef, current)}
@@ -833,33 +861,33 @@ export function MainWorkoutView({
               name={current.displayName}
               kind={exDef?.kind}
               variant="thumb"
-              className="h-16 w-20"
+              className="h-13 w-16"
             />
-            <span className="absolute right-1 bottom-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white">
-              <Info className="h-3 w-3" />
+            <span className="absolute right-0.5 bottom-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white">
+              <Info className="h-2.5 w-2.5" />
             </span>
           </button>
 
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="rounded-lg bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-[11px] font-black text-[var(--accent)]">
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[10px] font-black text-[var(--accent)]">
                 L{current.tier}
               </span>
               {current.deload && (
-                <span className="rounded-lg bg-[var(--timer-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--timer)]">
+                <span className="rounded-md bg-[var(--timer-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--timer)]">
                   减载
                 </span>
               )}
-              <span className="rounded-lg bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--text-secondary)]">
+              <span className="rounded-md bg-[var(--bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)]">
                 {firstTempo}
               </span>
               {current.technique && (
-                <span className="rounded-lg bg-[var(--rehab-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--rehab)]">
+                <span className="rounded-md bg-[var(--rehab-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--rehab)]">
                   {TECHNIQUE_LABEL[current.technique] ?? current.technique}
                 </span>
               )}
             </div>
-            <h2 className="mt-1 truncate text-lg font-black tracking-tight">
+            <h2 className="mt-0.5 truncate text-base font-black tracking-tight">
               {current.displayName}
             </h2>
             {lastRecord ? (
@@ -870,7 +898,7 @@ export function MainWorkoutView({
                 </span>
               </p>
             ) : (
-              <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+              <p className="mt-0.5 truncate text-[11px] text-[var(--text-secondary)]">
                 {current.repUnit === 'per-side'
                   ? '单侧计数 · 做完两侧后点 1 次打勾'
                   : current.repUnit === 'alternating'
@@ -887,13 +915,13 @@ export function MainWorkoutView({
         <button
           type="button"
           onClick={() => setCuesOpen((v) => !v)}
-          className="mt-2.5 flex w-full items-center justify-between rounded-xl bg-[var(--bg-page)] px-3 py-1.5 text-[11px] font-bold text-[var(--text-secondary)]"
+          className="mt-1.5 flex w-full items-center justify-between rounded-xl bg-[var(--bg-page)] px-3 py-1 text-[11px] font-bold text-[var(--text-secondary)]"
         >
           <span>动作要点与发力口诀</span>
           <ChevronDown className={`h-3.5 w-3.5 transition-transform ${cuesOpen ? 'rotate-180' : ''}`} />
         </button>
         {cuesOpen && (
-          <ul className="mt-2 space-y-1 rounded-2xl bg-[var(--bg-page)] px-3 py-2.5 text-xs text-[var(--text-secondary)]">
+          <ul className="mt-1.5 space-y-1 rounded-xl bg-[var(--bg-page)] px-3 py-2 text-xs text-[var(--text-secondary)]">
             {current.cues.map((cue, idx) => (
               <li key={idx} className="flex gap-2 leading-relaxed">
                 <span className="font-mono font-bold text-[var(--accent)]">{idx + 1}.</span>
@@ -924,6 +952,7 @@ export function MainWorkoutView({
         <MetronomeBar
           enabled={metronomeOn}
           isResting={isResting}
+          exerciseKey={exerciseKey}
           setKey={metronomeSetKey}
           setIdx={nextPendingIdx >= 0 ? nextPendingIdx : 0}
           hasPendingSet={Boolean(activeSet)}
@@ -939,25 +968,52 @@ export function MainWorkoutView({
         />
       )}
 
-      {/* 组次卡片列表：当前待做组自动高亮放大，点参数弹大触控微调板 */}
-      <div className="space-y-2">
+      {/* 组次列表标题栏（含紧凑加组按钮，省去底部一整行高度） */}
+      <div className="flex items-center justify-between px-1 pt-0.5 text-[11px]">
+        <span className="font-bold text-[var(--text-secondary)]">
+          组次进度 {doneSetsCount}/{current.sets.length}
+        </span>
+        <button
+          type="button"
+          onClick={() => onAddSet(safeIdx)}
+          className="tap-scale inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--border-strong)] bg-[var(--bg-card)] px-2.5 py-0.5 font-bold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+        >
+          <Plus className="h-3 w-3" />
+          <span>临时加 1 组</span>
+        </button>
+      </div>
+
+      {/* 紧凑单行组次列表：4~5 组一屏全览，当前待做组高亮 */}
+      <div className="space-y-1.5">
         {current.sets.map((s, idx) => {
           const isFocus = idx === nextPendingIdx;
+          const unitLabel =
+            current.measure === 'time'
+              ? current.repUnit === 'per-side'
+                ? '秒/侧'
+                : '秒'
+              : current.repUnit === 'per-side'
+                ? '次/侧'
+                : current.repUnit === 'alternating'
+                  ? '次（交替）'
+                  : '次';
           return (
             <div
               key={idx}
-              className={`rounded-3xl border p-3.5 transition-all ${
+              className={`rounded-2xl border transition-all ${
                 s.completed
-                  ? 'border-[var(--accent)]/30 bg-[var(--accent-soft)]/50'
+                  ? 'border-[var(--accent)]/30 bg-[var(--accent-soft)]/50 px-2.5 py-1.5'
                   : isFocus
-                    ? 'border-[var(--accent)] bg-[var(--bg-card)] ring-1 ring-[var(--accent)]/50 shadow-lg'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-card)]/85'
+                    ? 'border-[var(--accent)] bg-[var(--bg-card)] px-2.5 py-2 ring-1 ring-[var(--accent)]/50 shadow-md'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-card)]/85 px-2.5 py-1.5'
               }`}
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 {/* 组号徽章 */}
                 <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl font-mono text-sm font-black ${
+                  className={`flex shrink-0 items-center justify-center rounded-xl font-mono text-xs font-black ${
+                    isFocus ? 'h-8 w-8' : 'h-7 w-7'
+                  } ${
                     s.completed
                       ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                       : isFocus
@@ -965,72 +1021,72 @@ export function MainWorkoutView({
                         : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
                   }`}
                 >
-                  {s.completed ? <Check className="h-5 w-5 stroke-[3]" /> : idx + 1}
+                  {s.completed ? <Check className="h-4 w-4 stroke-[3]" /> : idx + 1}
                 </div>
 
-                {/* 参数展示（点击弹出大触控微调抽屉） */}
+                {/* 单行参数展示（点击弹出大触控微调抽屉） */}
                 <button
                   type="button"
                   onClick={() => setEditingSetIdx(idx)}
-                  className="tap-scale flex min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-[var(--bg-page)] px-3.5 py-2.5 text-left"
+                  className={`tap-scale flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-xl bg-[var(--bg-page)] px-2.5 text-left ${
+                    isFocus ? 'py-1.5' : 'py-1'
+                  }`}
                 >
-                  <div className="min-w-0">
-                    <div className="tabular-nums flex items-baseline gap-1.5 text-base font-black text-[var(--text-primary)]">
+                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                    <span className="tabular-nums text-sm font-black text-[var(--text-primary)]">
                       {s.actualWeightKg !== undefined ? (
                         <>
-                          <span>{s.actualWeightKg}</span>
-                          <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                          {s.actualWeightKg}
+                          <span className="ml-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
                             {LOAD_MODE_SUFFIX[current.loadMode]}
                           </span>
-                          <span className="text-[var(--text-muted)]">×</span>
+                          <span className="mx-1 text-[var(--text-muted)]">×</span>
                         </>
                       ) : (
-                        <span className="text-xs font-bold text-[var(--text-secondary)]">自重 ×</span>
+                        <span className="mr-1 text-[11px] font-bold text-[var(--text-secondary)]">
+                          自重 ×
+                        </span>
                       )}
-                      <span>
-                        {current.measure === 'time'
-                          ? s.actualReps
-                          : current.toFailure && !s.completed
-                            ? `≥${s.actualReps}`
-                            : s.actualReps}
+                      {current.measure === 'time'
+                        ? s.actualReps
+                        : current.toFailure && !s.completed
+                          ? `≥${s.actualReps}`
+                          : s.actualReps}
+                      <span className="ml-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+                        {unitLabel}
                       </span>
-                      <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                        {current.measure === 'time'
-                          ? current.repUnit === 'per-side'
-                            ? '秒/侧'
-                            : '秒'
-                          : current.repUnit === 'per-side'
-                            ? '次/侧'
-                            : '次'}
+                    </span>
+                    <span className="text-[11px] text-[var(--text-secondary)]">
+                      · 休 {s.restSec}s
+                    </span>
+                    {isFocus && (
+                      <span className="rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--accent)]">
+                        当前
                       </span>
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[var(--text-secondary)]">
-                      <span>休 {s.restSec}s</span>
-                      {isFocus && (
-                        <span className="font-bold text-[var(--accent)]">· 当前组 · 点此微调</span>
-                      )}
-                    </div>
+                    )}
                   </div>
-                  <SlidersHorizontal className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                  <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
                 </button>
 
-                {/* 右侧大触控打勾 / 删除多余组 */}
-                <div className="flex shrink-0 items-center gap-1.5">
+                {/* 右侧触控打勾 / 删除多余组 */}
+                <div className="flex shrink-0 items-center gap-1">
                   {!s.completed && current.sets.length > 1 && idx === current.sets.length - 1 && (
                     <button
                       type="button"
                       onClick={() => onRemoveSet(safeIdx, idx)}
                       aria-label="删除此组"
-                      className="tap-scale inline-flex h-11 w-9 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--danger)]"
+                      className="tap-scale inline-flex h-9 w-8 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--danger)]"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => onToggleSet(safeIdx, idx)}
                     aria-label={s.completed ? `取消第 ${idx + 1} 组打勾` : `完成第 ${idx + 1} 组`}
-                    className={`tap-scale inline-flex h-12 w-12 items-center justify-center rounded-2xl border transition-colors ${
+                    className={`tap-scale inline-flex items-center justify-center rounded-xl border transition-colors ${
+                      isFocus ? 'h-10 w-10' : 'h-9 w-9'
+                    } ${
                       s.completed
                         ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
                         : isFocus
@@ -1038,23 +1094,13 @@ export function MainWorkoutView({
                           : 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
                     }`}
                   >
-                    <Check className="h-5 w-5 stroke-[2.5]" />
+                    <Check className="h-4 w-4 stroke-[2.5]" />
                   </button>
                 </div>
               </div>
             </div>
           );
         })}
-
-        {/* 临时加 1 组 */}
-        <button
-          type="button"
-          onClick={() => onAddSet(safeIdx)}
-          className="tap-scale flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[var(--border-strong)] text-xs font-bold text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
-        >
-          <Plus className="h-4 w-4" />
-          <span>临时加 1 组</span>
-        </button>
       </div>
 
       {/* 组参数大触控微调弹窗 */}

@@ -27,6 +27,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { DEFAULT_DUMBBELL_STEPS_KG } from '../catalog/defaultPlans';
+import { audioController } from '../core/audioController';
 import {
   DumbbellStepsEditor,
   SegmentedControl,
@@ -554,22 +555,34 @@ export function SettingsPage() {
           </div>
 
           <div className="flex items-center justify-between gap-3 py-3.5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
                 <Megaphone className="h-4 w-4" />
               </div>
-              <div>
-                <div className="text-sm font-bold">关键节点语音播报</div>
+              <div className="min-w-0">
+                <div className="text-sm font-bold">关键节点英语语音提示</div>
                 <div className="text-[11px] text-[var(--text-secondary)]">
-                  换侧、最后 3 次、本组完成时播报中文提示（静音时自动关闭）
+                  Start / Switch side / Three more / Target reached / Done / Rest over（离线音频，iPhone 稳定发声）
                 </div>
               </div>
             </div>
-            <ToggleSwitch
-              checked={voiceCueEnabled}
-              onChange={(v) => void setVoiceCueEnabled(v)}
-              label="关键节点语音播报"
-            />
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  audioController.unlock();
+                  audioController.playVoiceCue('start');
+                }}
+                className="tap-scale rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-bold text-[var(--text-primary)]"
+              >
+                试听
+              </button>
+              <ToggleSwitch
+                checked={voiceCueEnabled}
+                onChange={(v) => void setVoiceCueEnabled(v)}
+                label="关键节点英语语音提示"
+              />
+            </div>
           </div>
 
           <div className="flex items-center justify-between gap-3 py-3.5">

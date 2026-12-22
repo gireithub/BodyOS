@@ -96,12 +96,44 @@ describe('catalog & default templates integrity', () => {
     }
   });
 
-  it('keeps bird-dog and dead-bug-cross-crunch as per-side across main and rehab, while archer-pushup stays alternating', () => {
+  it('keeps bird-dog and dead-bug-cross-crunch as per-side across main and rehab, while archer-pushup and reverse-lunge use alternating', () => {
     expect(EXERCISE_MAP['bird-dog'].repUnit).toBe('per-side');
     expect(EXERCISE_MAP['bird-dog'].perSide).toBe(true);
     expect(EXERCISE_MAP['dead-bug-cross-crunch'].repUnit).toBe('per-side');
     expect(EXERCISE_MAP['dead-bug-cross-crunch'].perSide).toBe(true);
     expect(EXERCISE_MAP['archer-pushup'].repUnit).toBe('alternating');
     expect(EXERCISE_MAP['archer-pushup'].perSide).toBeFalsy();
+    expect(EXERCISE_MAP['db-reverse-lunge'].repUnit).toBe('alternating');
+    expect(EXERCISE_MAP['db-reverse-lunge'].perSide).toBeFalsy();
+    expect(EXERCISE_MAP['wu-bw-reverse-lunge'].repUnit).toBe('alternating');
+    expect(EXERCISE_MAP['wu-bw-reverse-lunge'].perSide).toBeFalsy();
+  });
+
+  it('groups D5 7.5kg dumbbell exercises together, doubles reverse-lunge alternating reps, and simplifies redundant flows', () => {
+    const plans = createDefaultPlans();
+    const d5Ids = plans.sessions.D5.exercises.map((e) => e.exerciseId);
+    const curlIdx = d5Ids.indexOf('db-bicep-curl');
+    const latIdx = d5Ids.indexOf('db-lateral-raise');
+    const skullIdx = d5Ids.indexOf('floor-db-skullcrusher');
+    expect(curlIdx).toBeGreaterThan(-1);
+    expect(latIdx).toBe(curlIdx + 1);
+    expect(skullIdx).toBe(latIdx + 1);
+
+    const lunge = plans.sessions.D5.exercises.find((e) => e.exerciseId === 'db-reverse-lunge');
+    expect(lunge?.weeks[1].reps).toBe(18);
+    expect(lunge?.weeks[2].reps).toBe(20);
+    expect(lunge?.weeks[3].reps).toBe(20);
+    expect(lunge?.weeks[4].reps).toBe(16);
+
+    const wuLunge = plans.flows['warmup-d5'].items.find((i) => i.exerciseId === 'wu-bw-reverse-lunge');
+    expect(wuLunge?.reps).toBe(12);
+
+    // Simplified calf & front-thigh stretches in D3 & D5
+    expect(plans.flows['stretch-d3'].items.map((i) => i.exerciseId)).not.toContain('st-calf-gastroc');
+    expect(plans.flows['stretch-d3'].items.map((i) => i.exerciseId)).not.toContain('st-standing-quad');
+    expect(plans.flows['stretch-d5'].items.map((i) => i.exerciseId)).not.toContain('st-calf-gastroc');
+    expect(plans.flows['stretch-d5'].items.map((i) => i.exerciseId)).not.toContain('st-standing-quad');
+    expect(plans.flows['stretch-d3'].items).toHaveLength(5);
+    expect(plans.flows['stretch-d5'].items).toHaveLength(7);
   });
 });

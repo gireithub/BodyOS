@@ -92,15 +92,15 @@ export function RunnerShell({
       )}
 
       {/* 极简紧凑顶栏：最大化释放运动屏幕视野 */}
-      <header className="pt-safe-header shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-glass)] px-3 pb-2 backdrop-blur-xl">
+      <header className="pt-safe-header shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-glass)] px-3 pb-1.5 backdrop-blur-xl">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
           <button
             type="button"
             onClick={onBack}
             aria-label="返回今日页"
-            className="tap-scale inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)]"
+            className="tap-scale inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)]"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-4 w-4" />
           </button>
 
           <div className="min-w-0 flex-1 text-center">
@@ -134,7 +134,7 @@ export function RunnerShell({
                 void setSoundEnabled(next);
               }}
               aria-label={soundEnabled ? '静音提示音' : '开启提示音'}
-              className={`tap-scale inline-flex h-10 w-10 items-center justify-center rounded-2xl border ${
+              className={`tap-scale inline-flex h-9 w-9 items-center justify-center rounded-2xl border ${
                 soundEnabled
                   ? 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)]'
                   : 'border-[var(--rehab)]/40 bg-[var(--rehab-soft)] text-[var(--rehab)]'
@@ -145,7 +145,7 @@ export function RunnerShell({
             <button
               type="button"
               onClick={onFinishClick}
-              className="tap-scale inline-flex h-10 items-center gap-1 rounded-2xl bg-[var(--bg-card-elevated)] px-3.5 text-xs font-extrabold text-[var(--text-primary)] border border-[var(--border-subtle)]"
+              className="tap-scale inline-flex h-9 items-center gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card-elevated)] px-3 text-xs font-extrabold text-[var(--text-primary)]"
             >
               <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent)]" />
               <span>{finishLabel}</span>
@@ -153,20 +153,20 @@ export function RunnerShell({
           </div>
         </div>
 
-        {subHeader && <div className="mx-auto mt-2 max-w-3xl">{subHeader}</div>}
+        {subHeader && <div className="mx-auto mt-1.5 max-w-3xl">{subHeader}</div>}
       </header>
 
       {/* 主内容滚动区 */}
       <div
         ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto overscroll-y-contain px-3 py-3"
+        className="flex-1 overflow-y-auto overscroll-y-contain px-3 py-2"
       >
         <div className="mx-auto w-full max-w-3xl">{children}</div>
       </div>
 
       {/* 底部拇指热区 Dock（不再悬浮遮挡正文） */}
       {bottomDock && (
-        <div className="pb-safe-compact shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-glass)] px-3 pt-2.5 backdrop-blur-xl">
+        <div className="pb-safe-compact shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-glass)] px-3 pt-2 backdrop-blur-xl">
           <div className="mx-auto w-full max-w-3xl">{bottomDock}</div>
         </div>
       )}

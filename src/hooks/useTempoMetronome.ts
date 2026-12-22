@@ -5,6 +5,7 @@ import {
   getAlternatingSideLabel,
   pauseMetronomeEngine,
   resumeMetronomeEngine,
+  shouldAutoStartMetronome,
   skipMetronomeWait,
   startMetronomeEngine,
   tickMetronomeEngine,
@@ -19,7 +20,9 @@ import type { RepUnit, TechniqueKind } from '../types/models';
 import type { AudioCuesApi, MetronomePhase } from './useAudioCues';
 
 export interface UseTempoMetronomeOptions {
+  metronomeOn: boolean;
   enabled: boolean;
+  exerciseKey: string;
   setKey: string;
   tempo: string;
   tempoStart: 'eccentric' | 'concentric';
@@ -46,6 +49,7 @@ export interface MetronomeDisplay {
   switchSecLeft: number;
   targetReached: boolean;
   alternatingSide: '左' | '右' | null;
+  start: () => void;
   pause: () => void;
   resume: () => void;
   restart: () => void;
@@ -56,10 +60,12 @@ export interface MetronomeDisplay {
 /**
  * 绝对时间戳防漂移主训计次节拍器：
  * - 支持目标计次、单侧换边缓冲（自重 4s / 负重 8s）、左右交替标注与力竭继续计数
- * - 切动作 / 组休结束全自动 3-2-1 开跑；微调 targetReps 时不中断当前计次
+ * - 进入主训或切换新动作时等待手动点开始；同一动作的组间休息结束后自动 3-2-1 开跑
  */
 export function useTempoMetronome({
+  metronomeOn,
   enabled,
+  exerciseKey,
   setKey,
   tempo,
   tempoStart,
@@ -97,6 +103,9 @@ export function useTempoMetronome({
     createIdleEngineState(configRef.current),
   );
   const stateRef = useRef<MetronomeEngineState>(engineState);
+  const armedExerciseKeyRef = useRef<string | null>(null);
+  const exerciseKeyRef = useRef(exerciseKey);
+  exerciseKeyRef.current = exerciseKey;
 
   const dispatchEvents = useCallback((events: MetronomeEvent[]) => {
     const { audio: a, onFlash: flash } = cbRef.current;
@@ -138,8 +147,17 @@ export function useTempoMetronome({
     setEngineState(next);
   }, []);
 
+  const start = useCallback(() => {
+    cbRef.current.audio.unlock();
+    armedExerciseKeyRef.current = exerciseKeyRef.current;
+    const { state, events } = startMetronomeEngine(configRef.current, Date.now());
+    commitState(state);
+    dispatchEvents(events);
+  }, [commitState, dispatchEvents]);
+
   const restart = useCallback(() => {
     cbRef.current.audio.unlock();
+    armedExerciseKeyRef.current = exerciseKeyRef.current;
     const { state, events } = startMetronomeEngine(configRef.current, Date.now());
     commitState(state);
     dispatchEvents(events);
@@ -162,9 +180,19 @@ export function useTempoMetronome({
 
   const skipWait = useCallback(() => {
     cbRef.current.audio.unlock();
+    const prevStatus = stateRef.current.status;
+    const prevOrigin = stateRef.current.pausedFrom;
     const { state, events } = skipMetronomeWait(stateRef.current, Date.now());
     if (state !== stateRef.current) {
       commitState(state);
+      const enteredRunning =
+        state.status === 'running' &&
+        (prevStatus === 'prep' ||
+          prevStatus === 'switch-side' ||
+          (prevStatus === 'paused' && (prevOrigin === 'prep' || prevOrigin === 'switch-side')));
+      if (enteredRunning) {
+        cbRef.current.audio.playStartCue();
+      }
       dispatchEvents(events);
     }
   }, [commitState, dispatchEvents]);
@@ -182,18 +210,30 @@ export function useTempoMetronome({
     }
   }, [commitState, dispatchEvents]);
 
-  // 开启、切组/切动作、或 tempo/technique 变更时全自动从 3-2-1 开跑；关闭时回到 idle
+  // 关闭节拍器总开关时重置已武装动作；组休/无待做组期间仅回到 idle，保留同动作武装状态
   useEffect(() => {
+    if (!metronomeOn) {
+      armedExerciseKeyRef.current = null;
+      cbRef.current.audio.cancelSpeech();
+      const idle = createIdleEngineState(configRef.current);
+      commitState(idle);
+      return;
+    }
     if (!enabled) {
       cbRef.current.audio.cancelSpeech();
       const idle = createIdleEngineState(configRef.current);
       commitState(idle);
       return;
     }
-    const { state, events } = startMetronomeEngine(configRef.current, Date.now());
-    commitState(state);
-    dispatchEvents(events);
-  }, [enabled, setKey, tempo, tempoStart, technique, commitState, dispatchEvents]);
+    if (shouldAutoStartMetronome(armedExerciseKeyRef.current, exerciseKey)) {
+      const { state, events } = startMetronomeEngine(configRef.current, Date.now());
+      commitState(state);
+      dispatchEvents(events);
+      return;
+    }
+    const idle = createIdleEngineState(configRef.current);
+    commitState(idle);
+  }, [metronomeOn, enabled, exerciseKey, setKey, tempo, tempoStart, technique, commitState, dispatchEvents]);
 
   // 100ms 定时推进 + visibilitychange 切回前台立即同步
   useEffect(() => {
@@ -206,6 +246,7 @@ export function useTempoMetronome({
     }
 
     const tick = () => {
+      const prevStatus = stateRef.current.status;
       const { state, events } = tickMetronomeEngine(
         stateRef.current,
         configRef.current,
@@ -213,6 +254,12 @@ export function useTempoMetronome({
       );
       if (state !== stateRef.current) {
         commitState(state);
+      }
+      if (
+        state.status === 'running' &&
+        (prevStatus === 'prep' || prevStatus === 'switch-side')
+      ) {
+        cbRef.current.audio.playStartCue();
       }
       if (events.length > 0) {
         dispatchEvents(events);
@@ -253,6 +300,7 @@ export function useTempoMetronome({
     switchSecLeft: engineState.switchSecLeft,
     targetReached: engineState.targetReached,
     alternatingSide,
+    start,
     pause,
     resume,
     restart,

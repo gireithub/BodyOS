@@ -93,7 +93,7 @@ describe('resistance band defaults/linkage & same-day early check-in resume', ()
     const logsAfterOffice = useAppStore.getState().rehabLogs.filter((r) => !r.deletedAt);
     expect(logsAfterOffice).toHaveLength(1);
     const firstLog = logsAfterOffice[0];
-    expect(firstLog.completedItemIds).toHaveLength(6);
+    expect(firstLog.completedItemIds).toHaveLength(5);
     expect(firstLog.itemSets?.['s1-band-eversion']).toBeUndefined();
     expect(firstLog.itemSets?.['s1-short-foot']).toBe(3);
 
@@ -105,7 +105,7 @@ describe('resistance band defaults/linkage & same-day early check-in resume', ()
     expect(resumedDraft.editingLogId).toBe(firstLog.id);
     // 自动定位到第一个未完成的弹力带动作
     expect(resumedDraft.steps[resumedDraft.activeStepIdx].itemId).toBe('s1-band-eversion');
-    expect(resumedDraft.steps.filter((s) => s.completedSets >= s.sets)).toHaveLength(6);
+    expect(resumedDraft.steps.filter((s) => s.completedSets >= s.sets)).toHaveLength(5);
 
     // 补齐两个弹力带动作并保存
     await useAppStore.getState().updateRehabDraft(slot, (p) => ({
@@ -119,7 +119,7 @@ describe('resistance band defaults/linkage & same-day early check-in resume', ()
     const logsAfterHome = useAppStore.getState().rehabLogs.filter((r) => !r.deletedAt);
     expect(logsAfterHome).toHaveLength(1);
     expect(logsAfterHome[0].id).toBe(firstLog.id);
-    expect(logsAfterHome[0].completedItemIds).toHaveLength(8);
+    expect(logsAfterHome[0].completedItemIds).toHaveLength(7);
     expect(logsAfterHome[0].itemSets?.['s1-band-eversion']).toBe(3);
     expect(logsAfterHome[0].itemSets?.['s1-band-inversion']).toBe(3);
     expect(logsAfterHome[0].assessment).toEqual({ 'sls-30s-steady': true });

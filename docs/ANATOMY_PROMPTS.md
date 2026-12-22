@@ -573,13 +573,13 @@ STRICT ART DIRECTION (must follow exactly):
 - ABSOLUTELY CRITICAL: ZERO text, ZERO labels, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 
 BIOMECHANICS & COMPOSITION:
-- Camera angle: elevated 3/4 front-side view.
+- Camera angle: elevated symmetric 3/4 overhead-front view so both left and right arms are completely symmetrical and unobstructed.
 - Equipment & environment: minimalist dark yoga mat on FLAT FLOOR (STRICTLY NO BENCH) and a pair of hex dumbbells.
 - Primary muscles (#a3e635 electric lime green): mid and inner pectoralis major.
 - Secondary / stabilizer muscles (#fb923c warm coral-orange): anterior deltoids and biceps stabilizers.
 - Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
   - LEFT PANEL (Pose 1 · 仰卧合拢): Athlete lying flat on their back on the floor mat with knees bent and feet flat, holding two dumbbells pressed straight above the chest with palms facing each other and slight elbow bend.
-  - RIGHT PANEL (Pose 2 · 展臂触地): Arms opened wide in a hugging arc until the backs of the upper arms/elbows gently touch the flat floor (protecting the anterior shoulder capsule), wrists stacked above elbows.
+  - RIGHT PANEL (Pose 2 · 展臂触地): BOTH left and right arms opened wide and symmetrically out to the sides in a hugging arc until the backs of BOTH upper arms/elbows gently touch the flat floor at the same height, wrists stacked above elbows.
 - Motion / tension arrow: Add symmetric electric lime green dashed wide curved arc arrows tracing both arms opening to the floor.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
@@ -636,7 +636,7 @@ STRICT ART DIRECTION (must follow exactly):
 BIOMECHANICS & COMPOSITION:
 - Camera angle: pure side profile view.
 - Equipment & environment: a pair of simple hex dumbbells held at sides, flat floor.
-- Primary muscles (#a3e635 electric lime green): front working leg gluteus maximus, quadriceps, and hamstrings.
+- Primary muscles (#a3e635 electric lime green): front working leg gluteus maximus, quadriceps, and hamstrings (keep both calves strictly matte dark graphite with zero lime green).
 - Secondary / stabilizer muscles (#fb923c warm coral-orange): braced core and front ankle/hip stabilizers.
 - Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
   - LEFT PANEL (Pose 1 · 直立预备): Athlete standing tall with feet hip-width apart on the flat floor, holding a dumbbell in each hand at sides.
@@ -1132,8 +1132,8 @@ BIOMECHANICS & COMPOSITION:
 - Primary muscles (#a3e635 electric lime green): lower soleus and Achilles tendon.
 - Secondary / stabilizer muscles (#fb923c warm coral-orange): plantar arch and ankle neutral stabilizers.
 - Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
-  - LEFT PANEL (Pose 1 · 微屈膝预备): Athlete standing barefoot with fingertips lightly touching the front wall and both knees softly bent ~20 degrees, heels flat on the floor.
-  - RIGHT PANEL (Pose 2 · 屈膝慢起顶峰): Maintaining the exact ~20 degree knee bend without straightening the legs, athlete raises both heels smoothly up onto the balls of the feet to isolate the deeper soleus.
+  - LEFT PANEL (Pose 1 · 微屈膝预备): Athlete standing barefoot with fingertips lightly touching the front wall and BOTH knees clearly and visibly bent ~25 degrees (noticeably bent forward over toes, not straight), heels flat on the floor.
+  - RIGHT PANEL (Pose 2 · 屈膝慢起顶峰): Maintaining the exact clearly visible ~25 degree knee bend without straightening the legs, athlete raises both heels smoothly high onto the balls of the feet to isolate the deeper soleus.
 - Motion / tension arrow: Add crisp electric lime green dashed upward vertical arrow behind the raised heels while knee angle stays fixed.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
@@ -1224,8 +1224,8 @@ BIOMECHANICS & COMPOSITION:
 - Primary muscles (#a3e635 electric lime green): working right gastrocnemius and Achilles tendon.
 - Secondary / stabilizer muscles (#fb923c warm coral-orange): right ankle neutral stabilizers.
 - Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
-  - LEFT PANEL (Pose 1 · 双脚直膝助起): Forefoot of the working right leg planted on the edge of the step with the knee completely straight, heel raised high at the top peak, left foot lightly lifted off behind.
-  - RIGHT PANEL (Pose 2 · 单脚直膝慢落): Balancing strictly on the working right leg with the right knee kept COMPLETELY STRAIGHT, right heel slowly lowered BELOW the horizontal edge of the step in a controlled 4-second eccentric drop.
+  - LEFT PANEL (Pose 1 · 双脚直膝助起): Forefeet of BOTH feet planted side-by-side on the edge of the step with both knees completely straight, raising both heels high together to the top peak (two-leg assisted concentric).
+  - RIGHT PANEL (Pose 2 · 单脚直膝慢落): Non-working left foot lifted clearly off behind, balancing strictly on the working right leg with right knee COMPLETELY STRAIGHT, slowly lowering the right heel clearly BELOW the horizontal top edge of the step in a 4-second eccentric drop.
 - Motion / tension arrow: Add a crisp electric lime green dashed downward vertical arrow behind the right heel dropping below the step edge.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
@@ -1255,8 +1255,8 @@ BIOMECHANICS & COMPOSITION:
 - Primary muscles (#a3e635 electric lime green): working right soleus and lower Achilles tendon.
 - Secondary / stabilizer muscles (#fb923c warm coral-orange): right ankle neutral stabilizers.
 - Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
-  - LEFT PANEL (Pose 1 · 双脚屈膝助起): Forefoot of the working right leg planted on the edge of the step, heel raised high at the top peak (assisted up cleanly), left foot lightly lifted off behind.
-  - RIGHT PANEL (Pose 2 · 单脚屈膝慢落): Balancing strictly on the working right leg (knee softly bent ~20 degrees), right heel slowly lowered BELOW the horizontal edge of the step in a controlled eccentric stretch of the Achilles and soleus.
+  - LEFT PANEL (Pose 1 · 双脚屈膝助起): Forefeet of BOTH feet planted side-by-side on the edge of the step with both knees visibly bent ~20 degrees, raising both heels high together to the top peak (two-leg assisted concentric).
+  - RIGHT PANEL (Pose 2 · 单脚屈膝慢落): Non-working left foot lifted clearly off behind, balancing strictly on the working right leg with right knee kept visibly bent ~20 degrees, slowly lowering the right heel clearly BELOW the horizontal top edge of the step in a controlled eccentric stretch of the Achilles and soleus.
 - Motion / tension arrow: Add a crisp electric lime green dashed downward vertical arrow behind the right heel dropping below the step edge.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
@@ -1347,7 +1347,7 @@ BIOMECHANICS & COMPOSITION:
 - Primary muscles (#a3e635 electric lime green): standing right ankle/foot proprioceptive stabilizers and right gluteus medius.
 - Secondary / stabilizer muscles (#fb923c warm coral-orange): upright abdominal core.
 - Layout: Single centered 16:9 focal anatomical close-up composition (NO center split divider) giving maximum clarity to the held posture and muscle tension:
-  - CENTER POSE: Athlete standing tall barefoot on the working right leg with knee softly unlocked, tripod foot grounded cleanly with lifted arch, opposite left foot lifted off the floor, one hand hovering lightly near a safety wall line, head calm and centered facing forward in eyes-closed proprioceptive focus.
+  - CENTER POSE: Athlete standing tall barefoot on the working right leg with knee softly unlocked, tripod foot grounded cleanly with lifted arch, opposite left foot lifted off the floor, one hand hovering lightly near a safety wall line; smooth dark graphite head displays two clean minimalist downward-curved closed-eyelid arcs (#9ca3af, zero text) to clearly signify eyes-closed proprioceptive focus.
 - Motion / tension arrow: Add subtle electric lime green dashed curved balance-stabilizing arrows bracketing the standing right ankle.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
@@ -2012,7 +2012,7 @@ BIOMECHANICS & COMPOSITION:
 - Primary muscles (#a3e635 electric lime green): thoracic spine rotators and upper-back extensors.
 - Secondary / stabilizer muscles (#fb923c warm coral-orange): stabilized core and hips.
 - Layout: Side-by-side 2-panel horizontal composition split cleanly down the exact center by a thin subtle #27272a vertical hairline divider, with identical figure scale, camera distance, ground line, and equipment placement in both halves:
-  - LEFT PANEL (Pose 1 · 腋下穿针): From hands and knees with hips centered directly over knees, athlete threads the working right arm far underneath the supporting left arm until the right shoulder lowers close to the mat.
+  - LEFT PANEL (Pose 1 · 腋下穿针): From hands and knees with hips centered directly over knees, supporting left hand planted on mat while athlete threads the working right arm far UNDERNEATH the supporting left armpit across to the left side along the mat until the right shoulder lowers close to the mat.
   - RIGHT PANEL (Pose 2 · 旋胸开臂): Unwinding smoothly while keeping hips level, athlete rotates the thoracic chest open toward the right side and reaches the right arm straight up toward the ceiling.
 - Motion / tension arrow: Add a crisp electric lime green dashed sweeping rotation arc arrow tracing the right arm from under-reach to overhead open.
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.

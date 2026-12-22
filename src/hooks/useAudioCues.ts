@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { audioController, type MetronomePhase } from '../core/audioController';
+import {
+  audioController,
+  type MetronomePhase,
+  type VoiceCueId,
+} from '../core/audioController';
 
-export type { MetronomePhase };
+export type { MetronomePhase, VoiceCueId };
 
 export interface AudioCuesApi {
   unlock: () => void;
   cancelSpeech: () => void;
   playCheck: () => void;
+  playStartCue: () => void;
   playRestDone: () => void;
   playSetComplete: (nextStepName?: string) => void;
   playTargetReached: () => void;
@@ -38,44 +43,50 @@ export function useAudioCues(enabled: boolean, voiceEnabled = true): AudioCuesAp
       if (!enabledRef.current) return;
       fn();
     };
-    const speak = (text: string) => {
+    const voice = (cueId: VoiceCueId, offsetSec = 0) => {
       if (!enabledRef.current || !voiceEnabledRef.current) return;
-      audioController.speak(text);
+      audioController.playVoiceCue(cueId, offsetSec);
     };
 
     return {
-      // 无条件解锁 AudioContext，确保静音起步后解除静音也能立即发声
+      // 无条件解锁 AudioContext 并预加载离线英语语音，确保静音起步后解除静音也能立即发声
       unlock: () => audioController.unlock(),
       cancelSpeech: () => audioController.cancelSpeech(),
       playCheck: () => run(() => audioController.beep(880, 0.09, 0.16)),
+      playStartCue: () =>
+        run(() => {
+          audioController.beep(880, 0.1, 0.18, 0, 'triangle');
+          voice('start', 0.05);
+        }),
       playRestDone: () =>
         run(() => {
           audioController.beep(880, 0.16, 0.24, 0, 'triangle');
           audioController.beep(1174.66, 0.26, 0.26, 0.18, 'triangle');
+          voice('rest-over', 0.25);
         }),
-      playSetComplete: (nextStepName?: string) =>
+      playSetComplete: (_nextStepName?: string) =>
         run(() => {
           audioController.beep(880, 0.14, 0.22, 0, 'triangle');
           audioController.beep(1174.66, 0.16, 0.24, 0.14, 'triangle');
           audioController.beep(1318.51, 0.28, 0.26, 0.28, 'triangle');
-          speak(nextStepName ? `本组完成，下一项：${nextStepName}` : '本组完成');
+          voice('done', 0.24);
         }),
       playTargetReached: () =>
         run(() => {
           audioController.beep(880, 0.12, 0.2, 0, 'triangle');
           audioController.beep(1174.66, 0.2, 0.22, 0.13, 'triangle');
-          speak('已达标');
+          voice('target-reached', 0.18);
         }),
       playLastRepsCue: () =>
         run(() => {
           audioController.beep(740, 0.08, 0.15, 0, 'triangle');
-          speak('最后 3 次');
+          voice('three-more', 0.06);
         }),
       playSwitchSide: () =>
         run(() => {
           audioController.beep(659.25, 0.14, 0.22, 0, 'triangle');
           audioController.beep(880, 0.18, 0.22, 0.16, 'triangle');
-          speak('换另一侧');
+          voice('switch-side', 0.18);
         }),
       playPrepBeat: (count: number) =>
         run(() => {

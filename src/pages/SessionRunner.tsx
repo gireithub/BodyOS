@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, CheckCircle2, Info, SkipForward, Timer, Trash2 } from 'lucide-react';
+import {
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Info,
+  SkipForward,
+  Timer,
+  Trash2,
+} from 'lucide-react';
 import { EXERCISE_MAP } from '../catalog/exercises';
 import { ExerciseGuideModal } from '../components/ExerciseGuideModal';
 import { ExerciseVisual } from '../components/ExerciseVisual';
@@ -15,6 +25,7 @@ import { getFlowStepCompletedSets, getWarmupCadence } from '../domain/flowGuidan
 import {
   resolveMainSetCompletion,
   resolveStretchStepOutcome,
+  resolveWarmupStepOutcome,
   type CompletionSource,
 } from '../domain/runnerFlow';
 import { resolveExerciseMedia } from '../domain/videoLinks';
@@ -102,6 +113,7 @@ export function SessionRunner() {
     () => state?.syncedPrefs.metronomeDefault ?? false,
   );
   const [stretchVisualPhase, setStretchVisualPhase] = useState<'idle' | 'start' | 'peak'>('idle');
+  const [stretchCuesOpen, setStretchCuesOpen] = useState(false);
   const [finishModalOpen, setFinishModalOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [noteInput, setNoteInput] = useState('');
@@ -119,6 +131,7 @@ export function SessionRunner() {
   } | null>(null);
 
   useEffect(() => {
+    setStretchCuesOpen(false);
     if (payload?.phase === 'stretch') {
       activeStretchPillRef.current?.scrollIntoView?.({
         behavior: 'smooth',
@@ -422,7 +435,7 @@ export function SessionRunner() {
               key={tab.key}
               type="button"
               onClick={() => void updateWorkoutDraft((p) => ({ ...p, phase: tab.key }))}
-              className={`tap-scale rounded-xl py-1.5 font-extrabold transition-colors ${
+              className={`tap-scale rounded-xl py-1 font-extrabold transition-colors ${
                 active
                   ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                   : 'text-[var(--text-secondary)]'
@@ -489,6 +502,188 @@ export function SessionRunner() {
       />
     ) : undefined;
 
+  const safeWarmupIdx = Math.min(
+    Math.max(0, payload.activeWarmupIdx ?? 0),
+    Math.max(0, payload.warmupItems.length - 1),
+  );
+  const currentWarmup = payload.warmupItems[safeWarmupIdx];
+  const allWarmupDone =
+    payload.warmupItems.length > 0 && payload.warmupItems.every((i) => i.completed);
+
+  const handleManualWarmupDockAction = () => {
+    if (!currentWarmup) {
+      void updateWorkoutDraft((p) => ({ ...p, phase: 'main' }));
+      return;
+    }
+    audio.unlock();
+    audio.playCheck();
+    if (allWarmupDone) {
+      void updateWorkoutDraft((p) => ({ ...p, phase: 'main' }));
+      return;
+    }
+    if (currentWarmup.completed) {
+      void updateWorkoutDraft((p) => ({
+        ...p,
+        warmupItems: p.warmupItems.map((it, i) =>
+          i === safeWarmupIdx ? { ...it, completed: false, completedSets: 0 } : it,
+        ),
+      }));
+      return;
+    }
+    triggerFlash('accent');
+    const outcome = resolveWarmupStepOutcome(payload.warmupItems, safeWarmupIdx, 'manual');
+    if (outcome.kind === 'increment-set') {
+      void updateWorkoutDraft((p) => ({
+        ...p,
+        warmupItems: p.warmupItems.map((it, i) =>
+          i === safeWarmupIdx
+            ? {
+                ...it,
+                completedSets: outcome.nextCompletedSets,
+                completed: outcome.nextCompletedSets >= it.sets,
+              }
+            : it,
+        ),
+      }));
+      return;
+    }
+    void updateWorkoutDraft((p) => ({
+      ...p,
+      warmupItems: p.warmupItems.map((it, i) =>
+        i === safeWarmupIdx ? { ...it, completed: true, completedSets: it.sets } : it,
+      ),
+      ...(outcome.kind === 'next-step'
+        ? { activeWarmupIdx: outcome.nextIdx }
+        : { phase: 'main' as const }),
+    }));
+  };
+
+  const warmupBottomDock =
+    payload.phase === 'warmup' ? (
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={safeWarmupIdx <= 0}
+          onClick={() =>
+            void updateWorkoutDraft((p) => ({
+              ...p,
+              activeWarmupIdx: Math.max(0, safeWarmupIdx - 1),
+            }))
+          }
+          aria-label="上一项热身"
+          className="tap-scale inline-flex h-12 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] disabled:opacity-30"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={handleManualWarmupDockAction}
+          className={`tap-scale flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-black shadow-lg ${
+            currentWarmup?.completed && !allWarmupDone
+              ? 'border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)]'
+              : 'bg-[var(--accent)] text-[var(--accent-fg)]'
+          }`}
+        >
+          <CheckCircle2 className="h-4 w-4" />
+          <span>
+            {allWarmupDone
+              ? '热身完成 · 进入主训'
+              : currentWarmup?.completed
+                ? '已完成（点此取消）'
+                : currentWarmup && currentWarmup.sets > 1
+                  ? `完成第 ${(currentWarmup.completedSets ?? 0) + 1}/${currentWarmup.sets} 组`
+                  : '直接打勾'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          disabled={safeWarmupIdx >= payload.warmupItems.length - 1}
+          onClick={() =>
+            void updateWorkoutDraft((p) => ({
+              ...p,
+              activeWarmupIdx: Math.min(p.warmupItems.length - 1, safeWarmupIdx + 1),
+            }))
+          }
+          aria-label="下一项热身"
+          className="tap-scale inline-flex h-12 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] disabled:opacity-30"
+        >
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      </div>
+    ) : undefined;
+
+  const stretchBottomDock =
+    payload.phase === 'stretch' && currentStretch ? (
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={payload.activeStretchIdx <= 0}
+          onClick={() =>
+            void updateWorkoutDraft((p) => ({
+              ...p,
+              activeStretchIdx: Math.max(0, p.activeStretchIdx - 1),
+            }))
+          }
+          aria-label="上一项拉伸"
+          className="tap-scale inline-flex h-12 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] disabled:opacity-30"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            audio.unlock();
+            audio.playCheck();
+            const idx = payload.activeStretchIdx;
+            if (currentStretch.completed) {
+              void updateWorkoutDraft((p) => ({
+                ...p,
+                stretchItems: p.stretchItems.map((it, i) =>
+                  i === idx ? { ...it, completed: false, completedSets: 0 } : it,
+                ),
+              }));
+            } else {
+              triggerFlash('accent');
+              void completeStretchStep(idx, 'manual');
+            }
+          }}
+          className={`tap-scale flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-black ${
+            currentStretch.completed
+              ? 'border border-[var(--timer)]/40 bg-[var(--timer-soft)] text-[var(--timer)]'
+              : 'border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)]'
+          }`}
+        >
+          <CheckCircle2 className="h-4 w-4 text-[var(--timer)]" />
+          <span>{currentStretch.completed ? '已完成（点击取消）' : '手动标记本项完成'}</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={payload.activeStretchIdx >= payload.stretchItems.length - 1}
+          onClick={() =>
+            void updateWorkoutDraft((p) => ({
+              ...p,
+              activeStretchIdx: Math.min(p.stretchItems.length - 1, p.activeStretchIdx + 1),
+            }))
+          }
+          aria-label="下一项拉伸"
+          className="tap-scale inline-flex h-12 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] disabled:opacity-30"
+        >
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      </div>
+    ) : undefined;
+
+  const activeBottomDock =
+    payload.phase === 'main'
+      ? mainBottomDock
+      : payload.phase === 'warmup'
+        ? warmupBottomDock
+        : stretchBottomDock;
+
   const belowHalf = progress.isUnderHalf;
   const scrollResetKey = `${payload.phase}-${
     payload.phase === 'warmup'
@@ -514,7 +709,7 @@ export function SessionRunner() {
         }}
         finishLabel="结束训练"
         subHeader={phaseTabs}
-        bottomDock={mainBottomDock}
+        bottomDock={activeBottomDock}
         scrollResetKey={scrollResetKey}
       >
         {payload.phase === 'warmup' && (
@@ -617,7 +812,7 @@ export function SessionRunner() {
         )}
 
         {payload.phase === 'stretch' && (
-          <div className="space-y-3 pb-4">
+          <div className="space-y-2 pb-2">
             {/* 拉伸步骤胶囊 */}
             <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
               {payload.stretchItems.map((item, idx) => {
@@ -630,7 +825,7 @@ export function SessionRunner() {
                     onClick={() => {
                       void updateWorkoutDraft((p) => ({ ...p, activeStretchIdx: idx }));
                     }}
-                    className={`tap-scale inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${
+                    className={`tap-scale inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${
                       isActive
                         ? 'bg-[var(--timer)] text-[var(--timer-fg)]'
                         : item.completed
@@ -639,21 +834,21 @@ export function SessionRunner() {
                     }`}
                   >
                     {item.completed && <Check className="h-3 w-3" />}
-                    <span className="max-w-[120px] truncate">{item.name}</span>
+                    <span className="max-w-[115px] truncate">{item.name}</span>
                   </button>
                 );
               })}
             </div>
 
             {currentStretch && (
-              <div className="space-y-3">
-                <div className="surface-card space-y-3 rounded-3xl p-4">
+              <div className="space-y-2">
+                <div className="surface-card space-y-2 rounded-2xl p-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="rounded-lg bg-[var(--timer-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--timer)]">
+                    <div className="min-w-0">
+                      <span className="rounded-md bg-[var(--timer-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--timer)]">
                         拉伸 {payload.activeStretchIdx + 1}/{payload.stretchItems.length}
                       </span>
-                      <h2 className="mt-1.5 text-lg font-black">{currentStretch.name}</h2>
+                      <h2 className="mt-1 truncate text-base font-black">{currentStretch.name}</h2>
                       <p className="text-xs text-[var(--text-secondary)]">
                         {currentStretch.sets > 1
                           ? `第 ${Math.min(currentStretchCompletedSets + 1, currentStretch.sets)}/${currentStretch.sets} 组 · `
@@ -668,7 +863,7 @@ export function SessionRunner() {
                       <button
                         type="button"
                         onClick={() => setGuideModal({ exercise: currentStretchEx })}
-                        className="tap-scale inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+                        className="tap-scale inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
                       >
                         <Info className="h-4 w-4" />
                       </button>
@@ -680,18 +875,30 @@ export function SessionRunner() {
                     name={currentStretch.name}
                     kind={currentStretchEx?.kind}
                     targetTags={currentStretchEx?.targetTags}
-                    variant="card"
+                    variant="compact"
                     activePhase={stretchVisualPhase}
                   />
 
-                  <ul className="space-y-1 rounded-2xl bg-[var(--bg-page)] px-3 py-2.5 text-xs text-[var(--text-secondary)]">
-                    {currentStretch.cues.map((cue, idx) => (
-                      <li key={idx} className="flex gap-2 leading-relaxed">
-                        <span className="font-mono font-bold text-[var(--timer)]">{idx + 1}.</span>
-                        <span>{cue}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <button
+                    type="button"
+                    onClick={() => setStretchCuesOpen((v) => !v)}
+                    className="flex w-full items-center justify-between rounded-xl bg-[var(--bg-page)] px-3 py-1.5 text-[11px] font-bold text-[var(--text-secondary)]"
+                  >
+                    <span>动作要点与发力口诀</span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${stretchCuesOpen ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                  {stretchCuesOpen && (
+                    <ul className="space-y-1 rounded-xl bg-[var(--bg-page)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+                      {currentStretch.cues.map((cue, idx) => (
+                        <li key={idx} className="flex gap-2 leading-relaxed">
+                          <span className="font-mono font-bold text-[var(--timer)]">{idx + 1}.</span>
+                          <span>{cue}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
 
                 {currentStretch.reps && !currentStretch.durationSec ? (
@@ -722,30 +929,6 @@ export function SessionRunner() {
                     nextStepName={stretchNextStepName}
                   />
                 )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    audio.unlock();
-                    audio.playCheck();
-                    const idx = payload.activeStretchIdx;
-                    if (currentStretch.completed) {
-                      void updateWorkoutDraft((p) => ({
-                        ...p,
-                        stretchItems: p.stretchItems.map((it, i) =>
-                          i === idx ? { ...it, completed: false, completedSets: 0 } : it,
-                        ),
-                      }));
-                    } else {
-                      triggerFlash('accent');
-                      void completeStretchStep(idx, 'manual');
-                    }
-                  }}
-                  className="tap-scale inline-flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-extrabold"
-                >
-                  <CheckCircle2 className="h-4 w-4 text-[var(--timer)]" />
-                  <span>{currentStretch.completed ? '已完成（点击取消）' : '手动标记本项完成'}</span>
-                </button>
               </div>
             )}
           </div>

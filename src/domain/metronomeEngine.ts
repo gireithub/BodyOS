@@ -424,3 +424,14 @@ export function getAlternatingSideLabel(
   if (status !== 'prep' && status !== 'running' && status !== 'paused') return null;
   return currentRep % 2 === 0 ? '左' : '右';
 }
+
+/**
+ * 仅在同一动作已由用户手动启动过的情况下，组间休息结束自动 3-2-1 开跑；
+ * 初次进入主训或切换至新动作时均停留在 idle 等待手动点开始。
+ */
+export function shouldAutoStartMetronome(
+  armedExerciseKey: string | null,
+  exerciseKey: string,
+): boolean {
+  return Boolean(armedExerciseKey && armedExerciseKey === exerciseKey);
+}

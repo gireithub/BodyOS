@@ -42,6 +42,7 @@ function resolveFlowSteps(
       }
     }
 
+    const perSide = Boolean(ex.perSide || ex.repUnit === 'per-side');
     result.push({
       id: `${prefix}-${idx}-${item.exerciseId}`,
       exerciseId: item.exerciseId,
@@ -50,7 +51,8 @@ function resolveFlowSteps(
       completedSets: 0,
       reps: item.reps,
       durationSec: item.durationSec,
-      perSide: Boolean(ex.perSide || ex.repUnit === 'per-side'),
+      perSide,
+      ...(ex.repUnit === 'alternating' && !perSide ? { alternating: true } : {}),
       warmupWeightKg,
       isPrepended,
       cues: ex.cues,

@@ -37,7 +37,7 @@ import type {
   TechniqueKind,
   WorkoutLog,
 } from '../../types/models';
-import { GuidedTimerCard } from './GuidedTimerCard';
+import { GuidedVisualTimer } from './GuidedVisualTimer';
 import { formatClock, type FlashTone } from './RunnerShell';
 
 const TECHNIQUE_LABEL: Record<string, string> = {
@@ -107,7 +107,6 @@ function MainVisualStage({
   kind,
   targetTags,
   isTimed,
-  timedVisualPhase,
   metronomeDefault = false,
   isResting,
   exerciseKey,
@@ -130,7 +129,6 @@ function MainVisualStage({
   kind?: ExerciseDef['kind'];
   targetTags?: string[];
   isTimed: boolean;
-  timedVisualPhase: 'idle' | 'start' | 'peak';
   metronomeDefault?: boolean;
   isResting: boolean;
   exerciseKey: string;
@@ -194,11 +192,8 @@ function MainVisualStage({
       display.status !== 'idle' ||
       (Boolean(metronomeDefault) && !dismissedForExercise));
 
-  const resolvedVisualPhase: 'idle' | 'start' | 'peak' = isTimed
-    ? timedVisualPhase
-    : active
-      ? display.visualPhase
-      : 'idle';
+  const resolvedVisualPhase: 'idle' | 'start' | 'peak' =
+    !isTimed && active ? display.visualPhase : 'idle';
 
   const isWaitState =
     display.status === 'prep' ||
@@ -1110,7 +1105,6 @@ export function MainWorkoutView({
   const workouts = useAppStore((s) => s.workouts);
   const [cuesOpen, setCuesOpen] = useState(false);
   const [editingSetIdx, setEditingSetIdx] = useState<number | null>(null);
-  const [timedVisualPhase, setTimedVisualPhase] = useState<'idle' | 'start' | 'peak'>('idle');
   const [manualSetIdx, setManualSetIdx] = useState<number | null>(null);
   const [allSetsExpanded, setAllSetsExpanded] = useState(false);
   const [listDrawerOpen, setListDrawerOpen] = useState(false);
@@ -1142,7 +1136,6 @@ export function MainWorkoutView({
     setEditingSetIdx(null);
     setManualSetIdx(null);
     setAllSetsExpanded(false);
-    setTimedVisualPhase('idle');
     activePillRef.current?.scrollIntoView?.({
       behavior: 'smooth',
       inline: 'center',
@@ -1158,13 +1151,6 @@ export function MainWorkoutView({
     }
     prevProgressRef.current = { safeIdx, doneSetsCount };
   }, [safeIdx, doneSetsCount]);
-
-  // 计时主训在组休或无待做组时卸载 GuidedTimerCard，确保双格高亮归位
-  useEffect(() => {
-    if (current?.measure === 'time' && (!activeSet || isResting)) {
-      setTimedVisualPhase('idle');
-    }
-  }, [current?.measure, activeSet, isResting]);
 
   if (!current) return null;
 
@@ -1314,30 +1300,48 @@ export function MainWorkoutView({
           )}
         </div>
 
-        <MainVisualStage
-          media={media}
-          name={current.displayName}
-          kind={exDef?.kind}
-          targetTags={exDef?.targetTags}
-          isTimed={current.measure === 'time'}
-          timedVisualPhase={timedVisualPhase}
-          metronomeDefault={metronomeDefault}
-          isResting={isResting}
-          exerciseKey={exerciseKey}
-          setKey={metronomeSetKey}
-          setIdx={nextPendingIdx >= 0 ? nextPendingIdx : 0}
-          hasPendingSet={Boolean(activeSet)}
-          tempo={activeTempo}
-          tempoStart={current.tempoStart}
-          technique={current.technique}
-          targetReps={activeSet?.actualReps ?? current.sets[0]?.actualReps ?? 10}
-          repUnit={current.repUnit}
-          toFailure={current.toFailure}
-          switchSideSec={switchSideSec}
-          audio={audio}
-          onFlash={onFlash}
-          onMetronomeSetDone={onMetronomeSetDone}
-        />
+        {current.measure === 'time' && activeSet && !isResting ? (
+          <GuidedVisualTimer
+            media={media}
+            name={current.displayName}
+            kind={exDef?.kind}
+            targetTags={exDef?.targetTags}
+            stepKey={metronomeSetKey}
+            mode="timed"
+            durationSec={Math.max(5, activeSet.actualReps)}
+            perSide={current.repUnit === 'per-side'}
+            tone="accent"
+            audio={audio}
+            onFlash={onFlash ?? (() => {})}
+            onComplete={() => {
+              if (nextPendingIdx >= 0) onToggleSet(safeIdx, nextPendingIdx);
+            }}
+          />
+        ) : (
+          <MainVisualStage
+            media={media}
+            name={current.displayName}
+            kind={exDef?.kind}
+            targetTags={exDef?.targetTags}
+            isTimed={current.measure === 'time'}
+            metronomeDefault={metronomeDefault}
+            isResting={isResting}
+            exerciseKey={exerciseKey}
+            setKey={metronomeSetKey}
+            setIdx={nextPendingIdx >= 0 ? nextPendingIdx : 0}
+            hasPendingSet={Boolean(activeSet)}
+            tempo={activeTempo}
+            tempoStart={current.tempoStart}
+            technique={current.technique}
+            targetReps={activeSet?.actualReps ?? current.sets[0]?.actualReps ?? 10}
+            repUnit={current.repUnit}
+            toFailure={current.toFailure}
+            switchSideSec={switchSideSec}
+            audio={audio}
+            onFlash={onFlash}
+            onMetronomeSetDone={onMetronomeSetDone}
+          />
+        )}
 
         {/* 可折叠 3 条口诀 */}
         <button
@@ -1359,23 +1363,6 @@ export function MainWorkoutView({
           </ul>
         )}
       </div>
-
-      {/* 计时主训继续使用独立倒计时跟练卡（同步上方双格解剖图阶段高亮） */}
-      {current.measure === 'time' && activeSet && !isResting && (
-        <GuidedTimerCard
-          stepKey={metronomeSetKey}
-          mode="timed"
-          durationSec={Math.max(5, activeSet.actualReps)}
-          perSide={current.repUnit === 'per-side'}
-          tone="accent"
-          audio={audio}
-          onFlash={onFlash ?? (() => {})}
-          onVisualPhaseChange={setTimedVisualPhase}
-          onComplete={() => {
-            if (nextPendingIdx >= 0) onToggleSet(safeIdx, nextPendingIdx);
-          }}
-        />
-      )}
 
       {/* 聚焦组次切换条 + 当前聚焦组操作行（支持一键展开全部组总览对比） */}
       <div className="space-y-1.5">

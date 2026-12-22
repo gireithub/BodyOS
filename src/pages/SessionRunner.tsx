@@ -12,9 +12,8 @@ import {
 } from 'lucide-react';
 import { EXERCISE_MAP } from '../catalog/exercises';
 import { ExerciseGuideModal } from '../components/ExerciseGuideModal';
-import { ExerciseVisual } from '../components/ExerciseVisual';
-import { GuidedTimerCard } from '../components/runner/GuidedTimerCard';
 import { GuidedVisualPacer } from '../components/runner/GuidedVisualPacer';
+import { GuidedVisualTimer } from '../components/runner/GuidedVisualTimer';
 import {
   MainWorkoutBottomDock,
   MainWorkoutView,
@@ -109,7 +108,6 @@ export function SessionRunner() {
   const wakeLock = useWakeLock(Boolean(payload));
   const { flash, triggerFlash } = useVisualFlash();
 
-  const [stretchVisualPhase, setStretchVisualPhase] = useState<'idle' | 'start' | 'peak'>('idle');
   const [stretchCuesOpen, setStretchCuesOpen] = useState(false);
   const [finishModalOpen, setFinishModalOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -907,13 +905,21 @@ export function SessionRunner() {
                       nextStepName={stretchNextStepName}
                     />
                   ) : (
-                    <ExerciseVisual
+                    <GuidedVisualTimer
                       media={resolveExerciseMedia(currentStretchEx)}
                       name={currentStretch.name}
                       kind={currentStretchEx?.kind}
                       targetTags={currentStretchEx?.targetTags}
-                      variant="compact"
-                      activePhase={stretchVisualPhase}
+                      stepKey={currentStretchStepKey}
+                      mode="timed"
+                      durationSec={currentStretch.durationSec ?? 35}
+                      perSide={currentStretch.perSide}
+                      enableBreathGuide
+                      tone="timer"
+                      audio={audio}
+                      onFlash={triggerFlash}
+                      onComplete={() => void completeStretchStep(payload.activeStretchIdx, 'guided')}
+                      nextStepName={stretchNextStepName}
                     />
                   )}
 
@@ -938,22 +944,6 @@ export function SessionRunner() {
                     </ul>
                   )}
                 </div>
-
-                {!(currentStretch.reps && !currentStretch.durationSec) && (
-                  <GuidedTimerCard
-                    stepKey={currentStretchStepKey}
-                    mode="timed"
-                    durationSec={currentStretch.durationSec ?? 35}
-                    perSide={currentStretch.perSide}
-                    enableBreathGuide
-                    tone="timer"
-                    audio={audio}
-                    onFlash={triggerFlash}
-                    onVisualPhaseChange={setStretchVisualPhase}
-                    onComplete={() => void completeStretchStep(payload.activeStretchIdx, 'guided')}
-                    nextStepName={stretchNextStepName}
-                  />
-                )}
               </div>
             )}
           </div>

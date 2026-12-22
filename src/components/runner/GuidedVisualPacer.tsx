@@ -5,6 +5,7 @@ import type { AudioCuesApi } from '../../hooks/useAudioCues';
 import { useGuidedRepPacer, type PacerSpeed } from '../../hooks/useGuidedRepPacer';
 import type { ExerciseDef, ExerciseMedia } from '../../types/models';
 import { ExerciseVisual } from '../ExerciseVisual';
+import { IdleOrRestImageOverlay } from './ImageRestOverlay';
 import type { FlashTone } from './RunnerShell';
 
 export interface GuidedVisualPacerProps {
@@ -24,6 +25,7 @@ export interface GuidedVisualPacerProps {
   onStart?: () => void;
   onComplete: () => void;
   nextStepName?: string;
+  restEndTimestamp?: number;
   stopSignal?: number;
 }
 
@@ -56,6 +58,7 @@ export function GuidedVisualPacer({
   onStart,
   onComplete,
   nextStepName,
+  restEndTimestamp,
   stopSignal = 0,
 }: GuidedVisualPacerProps) {
   const pacer = useGuidedRepPacer({
@@ -97,6 +100,8 @@ export function GuidedVisualPacer({
   const isWaitState = pacer.status === 'prep' || pacer.status === 'switch-side';
   const isSwitchTone = pacer.status === 'switch-side';
   const showFooter = pacer.status !== 'idle';
+  const isRestBorder =
+    pacer.status === 'idle' && Boolean(restEndTimestamp && restEndTimestamp > Date.now());
   const progressPct =
     pacer.targetReps > 0 ? Math.min(100, Math.round((pacer.currentRep / pacer.targetReps) * 100)) : 0;
   const alternatingSide =
@@ -139,7 +144,7 @@ export function GuidedVisualPacer({
     <div className="space-y-1.5">
       <div
         className={`overflow-hidden rounded-2xl border bg-[#0b0c10] transition-colors ${
-          isSwitchTone
+          isSwitchTone || isRestBorder
             ? 'border-[var(--timer)]/55'
             : showFooter
               ? 'border-[var(--accent)]/45'
@@ -171,15 +176,12 @@ export function GuidedVisualPacer({
           </button>
 
           {pacer.status === 'idle' && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/60 px-3 py-1.5 text-xs font-extrabold text-zinc-100 shadow-lg backdrop-blur-md">
-                <Play className="h-3.5 w-3.5 fill-current" style={{ color: accentVar }} />
-                <span>点图开始节拍</span>
-                <span className="font-mono text-[11px] font-semibold text-zinc-300">
-                  {cadence.tempo}
-                </span>
-              </div>
-            </div>
+            <IdleOrRestImageOverlay
+              restEndTimestamp={restEndTimestamp}
+              idleLabel="点图开始节拍"
+              idleSubLabel={cadence.tempo}
+              accentVar={accentVar}
+            />
           )}
 
           {isWaitState && (

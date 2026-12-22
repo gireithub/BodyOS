@@ -13,8 +13,9 @@ import {
 import { EXERCISE_MAP } from '../catalog/exercises';
 import { ExerciseGuideModal } from '../components/ExerciseGuideModal';
 import { ExerciseVisual } from '../components/ExerciseVisual';
-import { GuidedTimerCard } from '../components/runner/GuidedTimerCard';
 import { GuidedVisualPacer } from '../components/runner/GuidedVisualPacer';
+import { GuidedVisualTimer } from '../components/runner/GuidedVisualTimer';
+import { ImageRestOverlay } from '../components/runner/ImageRestOverlay';
 import { formatClock, RunnerShell, useVisualFlash } from '../components/runner/RunnerShell';
 import { getDefaultRehabRestSec, getRehabRepGuidance } from '../domain/flowGuidance';
 import {
@@ -214,7 +215,6 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
   const wakeLock = useWakeLock(Boolean(payload));
   const { flash, triggerFlash } = useVisualFlash();
 
-  const [visualPhase, setVisualPhase] = useState<'idle' | 'start' | 'peak'>('idle');
   const [cuesOpen, setCuesOpen] = useState(false);
   const [finishModalOpen, setFinishModalOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -252,7 +252,6 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
     isRepOnly && currentStep
       ? getRehabRepGuidance(currentStep.exerciseId, currentEx?.tempoStart)
       : null;
-  const hasGuidedCard = isTimed || isHold || repGuidance?.kind === 'paced';
   const currentStepKey = currentStep
     ? `${currentStep.itemId}-${safeIdx}-${currentStep.completedSets}`
     : 'none';
@@ -270,12 +269,6 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
     payload && rehabNextOutcome?.kind === 'next-step'
       ? payload.steps[rehabNextOutcome.nextIdx]?.name
       : undefined;
-
-  useEffect(() => {
-    if (!hasGuidedCard) {
-      setVisualPhase('idle');
-    }
-  }, [currentStepKey, hasGuidedCard]);
 
   // 直接访问/刷新 #/runner/acute 且尚无草稿（或存在旧版空步骤草稿）时自动初始化急救草稿，避免卡死；
   // 主动结束或放弃离开时由 exitingAcuteRef 阻止重建草稿死循环
@@ -682,7 +675,28 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
                   )}
                 </div>
 
-                {!isTimed && !isHold && repGuidance?.kind === 'paced' ? (
+                {isTimed || isHold ? (
+                  <GuidedVisualTimer
+                    media={media}
+                    name={currentStep.name}
+                    kind={currentEx?.kind}
+                    targetTags={currentStep.targetTags}
+                    stepKey={currentStepKey}
+                    mode={isTimed ? 'timed' : 'hold'}
+                    durationSec={currentStep.durationSec}
+                    holdSecPerRep={currentStep.holdSecPerRep}
+                    targetReps={currentStep.reps}
+                    perSide={currentStep.perSide}
+                    enableBreathGuide={enableBreath}
+                    tone={acute ? 'timer' : 'rehab'}
+                    audio={audio}
+                    onFlash={triggerFlash}
+                    onStart={clearRestTimerIfActive}
+                    onComplete={() => void changeSetCount(1, 'guided')}
+                    nextStepName={rehabNextStepName}
+                    restEndTimestamp={activeRestTimer?.endTimestamp}
+                  />
+                ) : repGuidance?.kind === 'paced' ? (
                   <GuidedVisualPacer
                     media={media}
                     name={currentStep.name}
@@ -699,16 +713,49 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
                     onStart={clearRestTimerIfActive}
                     onComplete={() => void changeSetCount(1, 'guided')}
                     nextStepName={rehabNextStepName}
+                    restEndTimestamp={activeRestTimer?.endTimestamp}
                   />
                 ) : (
-                  <ExerciseVisual
-                    media={media}
-                    name={currentStep.name}
-                    kind={currentEx?.kind}
-                    targetTags={currentStep.targetTags}
-                    variant="compact"
-                    activePhase={visualPhase}
-                  />
+                  <div
+                    className={`relative overflow-hidden rounded-2xl border bg-[#0b0c10] transition-colors ${
+                      activeRestTimer
+                        ? 'border-[var(--timer)]/55'
+                        : 'border-[var(--border-subtle)]'
+                    }`}
+                  >
+                    {activeRestTimer ? (
+                      <button
+                        type="button"
+                        onClick={handleSkipRest}
+                        aria-label="点图跳过组休"
+                        className="tap-scale block w-full text-left"
+                      >
+                        <ExerciseVisual
+                          media={media}
+                          name={currentStep.name}
+                          kind={currentEx?.kind}
+                          targetTags={currentStep.targetTags}
+                          variant="compact"
+                          activePhase="idle"
+                          frameless
+                        />
+                      </button>
+                    ) : (
+                      <ExerciseVisual
+                        media={media}
+                        name={currentStep.name}
+                        kind={currentEx?.kind}
+                        targetTags={currentStep.targetTags}
+                        variant="compact"
+                        activePhase="idle"
+                        frameless
+                      />
+                    )}
+                    <ImageRestOverlay
+                      restEndTimestamp={activeRestTimer?.endTimestamp}
+                      hint="点图跳过组休"
+                    />
+                  </div>
                 )}
 
                 <button
@@ -733,30 +780,12 @@ export function RehabRunner({ acute = false }: { acute?: boolean }) {
                 )}
               </div>
 
-              {/* 统一防漂移计时 / 保持发力跟练器（计次节拍已融入上方一体暗色图框） */}
-              {isTimed || isHold ? (
-                <GuidedTimerCard
-                  stepKey={currentStepKey}
-                  mode={isTimed ? 'timed' : 'hold'}
-                  durationSec={currentStep.durationSec}
-                  holdSecPerRep={currentStep.holdSecPerRep}
-                  targetReps={currentStep.reps}
-                  perSide={currentStep.perSide}
-                  enableBreathGuide={enableBreath}
-                  tone={acute ? 'timer' : 'rehab'}
-                  audio={audio}
-                  onFlash={triggerFlash}
-                  onVisualPhaseChange={setVisualPhase}
-                  onStart={clearRestTimerIfActive}
-                  onComplete={() => void changeSetCount(1, 'guided')}
-                  nextStepName={rehabNextStepName}
-                />
-              ) : repGuidance?.kind === 'free' ? (
+              {repGuidance?.kind === 'free' && (
                 <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">
                   <span className="font-bold text-[var(--text-primary)]">自由节奏 · </span>
                   <span>{repGuidance.reason}</span>
                 </div>
-              ) : null}
+              )}
             </>
           )}
         </div>

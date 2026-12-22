@@ -654,7 +654,7 @@ export function TodayPage() {
                     <p className="text-[11px] text-[var(--text-secondary)]">
                       {coreTodayProg && coreTodayProg.remainingItems > 0
                         ? `今日已打卡 ✓（${coreTodayProg.completedItems}/${coreTodayProg.totalItems} 项，剩 ${coreTodayProg.remainingItems} 项可补练）· 本周 ${coreProgress.count}/${coreProgress.target} 次`
-                        : `本周 ${coreProgress.count}/${coreProgress.target} 次 · 约 5~6 分钟`}
+                        : `本周 ${coreProgress.count}/${coreProgress.target} 次 · 约 8~10 分钟`}
                     </p>
                   </div>
                 </div>

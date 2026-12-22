@@ -14,8 +14,8 @@ import { resolveExerciseEnName, resolveExerciseMedia } from '../../domain/videoL
 import type { AudioCuesApi } from '../../hooks/useAudioCues';
 import { ExerciseVisual } from '../ExerciseVisual';
 import type { DraftFlowStep, ExerciseDef } from '../../types/models';
-import { GuidedTimerCard } from './GuidedTimerCard';
 import { GuidedVisualPacer } from './GuidedVisualPacer';
+import { GuidedVisualTimer } from './GuidedVisualTimer';
 import type { FlashTone } from './RunnerShell';
 
 interface WarmupPacerPanelProps {
@@ -57,7 +57,6 @@ export function WarmupPacerPanel({
   const cadence = getWarmupCadence(current?.exerciseId ?? '');
   const isTimed = Boolean(current?.durationSec && !current?.reps);
 
-  const [timerVisualPhase, setTimerVisualPhase] = useState<'idle' | 'start' | 'peak'>('idle');
   const [cuesOpen, setCuesOpen] = useState(false);
   const [listDrawerOpen, setListDrawerOpen] = useState(false);
   const [stopSignal, setStopSignal] = useState(0);
@@ -100,7 +99,6 @@ export function WarmupPacerPanel({
 
   useEffect(() => {
     setCuesOpen(false);
-    setTimerVisualPhase('idle');
     activePillRef.current?.scrollIntoView?.({
       behavior: 'smooth',
       inline: 'center',
@@ -234,13 +232,21 @@ export function WarmupPacerPanel({
             </div>
 
             {isTimed ? (
-              <ExerciseVisual
+              <GuidedVisualTimer
                 media={media}
                 name={current.name}
                 kind={currentEx?.kind}
                 targetTags={currentEx?.targetTags}
-                variant="compact"
-                activePhase={timerVisualPhase}
+                stepKey={currentStepKey}
+                mode="timed"
+                durationSec={current.durationSec}
+                perSide={current.perSide}
+                tone="accent"
+                audio={audio}
+                onFlash={onFlash}
+                onComplete={() => handleStepComplete('guided')}
+                nextStepName={guidedNextStepName}
+                stopSignal={stopSignal}
               />
             ) : (
               <GuidedVisualPacer
@@ -283,21 +289,6 @@ export function WarmupPacerPanel({
               </ul>
             )}
           </div>
-
-          {isTimed && (
-            <GuidedTimerCard
-              stepKey={currentStepKey}
-              mode="timed"
-              durationSec={current.durationSec}
-              perSide={current.perSide}
-              tone="accent"
-              audio={audio}
-              onFlash={onFlash}
-              onVisualPhaseChange={setTimerVisualPhase}
-              onComplete={() => handleStepComplete('guided')}
-              nextStepName={guidedNextStepName}
-            />
-          )}
         </div>
       )}
 

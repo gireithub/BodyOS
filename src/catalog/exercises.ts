@@ -1049,7 +1049,7 @@ const LEGACY_RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['四足位前后左右轻柔绕动激活腕关节 20 秒', '进入俯卧撑撑位保持手臂伸直，做肩胛骨下沉夹紧与顶出推圆', '唤醒前锯肌稳定肩胛，为深度俯卧撑做好准备'],
     targetTags: ['腕关节', '前锯肌', '肩胛稳定'],
-    media: { src: 'exercises/anatomy/wu-wrist-scapula.jpg', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['肩胛沉夹', '推地前伸'] },
+    media: { src: 'exercises/anatomy/wu-scapular-pushup.webp', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['肩胛沉夹', '推地前伸'] },
   },
   {
     id: 'wu-wall-slides-ext-rot',
@@ -1059,7 +1059,7 @@ const LEGACY_RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['背贴墙微收下巴下腰贴墙，手臂呈 W→Y 上下滑动', '随后大臂贴身屈肘 90° 做肩外旋，唤醒冈下肌与小圆肌', '全程肩胛下沉不耸肩'],
     targetTags: ['肩袖', '下斜方肌', '胸椎'],
-    media: { src: 'exercises/anatomy/wu-wall-slides-ext-rot.jpg', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['靠墙 W 位', '滑举 Y 位'] },
+    media: { src: 'exercises/anatomy/wu-wall-slides.webp', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['靠墙 W 位', '滑举 Y 位'] },
   },
   {
     id: 'wu-cat-cow-twist',
@@ -1069,7 +1069,7 @@ const LEGACY_RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['吸气塌腰抬头展胸，呼气拱背收腹低头节段活动脊柱', '穿插单手穿针轻柔旋转胸椎', '动作柔和流畅，唤醒背部与腰椎节律'],
     targetTags: ['胸椎', '腰椎节段'],
-    media: { src: 'exercises/anatomy/wu-cat-cow-twist.jpg', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['猫牛伸展', '单手穿针旋转'] },
+    media: { src: 'exercises/anatomy/wu-thread-the-needle.webp', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['猫牛伸展', '单手穿针旋转'] },
   },
   {
     id: 'wu-deadhang-scap-pullup',
@@ -1079,7 +1079,7 @@ const LEGACY_RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['先自然死挂 15 秒温和拉伸背阔与肩关节', '手臂保持完全伸直，仅靠下沉收紧肩胛骨将身体微拉起', '精准唤醒下斜方肌与背阔肌启动感'],
     targetTags: ['下斜方肌', '背阔肌', '握力'],
-    media: { src: 'exercises/anatomy/wu-deadhang-scap-pullup.jpg', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['被动死挂', '直臂沉肩'] },
+    media: { src: 'exercises/anatomy/wu-scap-pullup.webp', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['被动死挂', '直臂沉肩'] },
   },
   {
     id: 'wu-ankle-shortfoot-raise',
@@ -1089,7 +1089,7 @@ const LEGACY_RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['先缩足弓抓地不蜷脚趾唤醒足底固有肌', '接慢速双脚提踵 12 次，上下各控制 2 秒', '唤醒小腿三头肌与足踝本体感觉'],
     targetTags: ['足弓', '小腿', '脚踝稳定'],
-    media: { src: 'exercises/anatomy/wu-ankle-shortfoot-raise.jpg', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['短足抓地', '稳定提踵'] },
+    media: { src: 'exercises/anatomy/wu-ankle-calf-raise.webp', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['短足抓地', '稳定提踵'] },
   },
   {
     id: 'wu-bw-bulgarian-hinge',
@@ -1100,7 +1100,7 @@ const LEGACY_RAW_EXERCISES: ExerciseDef[] = [
     perSide: true,
     cues: ['先徒手做每侧 6 次保加利亚分腿蹲，校准前脚站距与重心', '再做 8 次徒手屈髋铰链激活后链与核心', '正式负重前把动作轨迹走顺'],
     targetTags: ['股四头肌', '髋铰链', '平衡'],
-    media: { src: 'exercises/anatomy/wu-bw-bulgarian-hinge.jpg', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'left', phaseLabels: ['徒手保加利亚', '徒手髋铰链'] },
+    media: { src: 'exercises/anatomy/wu-bw-bulgarian.webp', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['徒手保加利亚', '徒手髋铰链'] },
   },
   {
     id: 'wu-single-glute-lunge',
@@ -1111,7 +1111,7 @@ const LEGACY_RAW_EXERCISES: ExerciseDef[] = [
     perSide: true,
     cues: ['先每侧 10 次徒手单腿臀桥唤醒臀大肌防止硬拉代偿下背', '接每侧 6 次徒手后撤箭步蹲活动髋膝踝', '全程控制骨盆水平不偏斜'],
     targetTags: ['臀大肌', '髋膝踝激活'],
-    media: { src: 'exercises/anatomy/wu-single-glute-lunge.jpg', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'left', phaseLabels: ['徒手单腿臀桥', '徒手后撤蹲'] },
+    media: { src: 'exercises/anatomy/wu-bw-single-glute-bridge.webp', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['徒手单腿臀桥', '徒手后撤蹲'] },
   },
   {
     id: 'wu-shoulder-circles',
@@ -1121,7 +1121,7 @@ const LEGACY_RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['大范围温和前后绕肩，随后屈肘做站姿肩外旋', '为后半段的侧平举、弯举与仰卧臂屈伸预热肩肘', '呼吸自然放松斜方肌'],
     targetTags: ['肩袖', '三角肌'],
-    media: { src: 'exercises/anatomy/wu-shoulder-circles.jpg', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'left', phaseLabels: ['大弧绕肩', '屈肘肩外旋'] },
+    media: { src: 'exercises/anatomy/wu-arm-shoulder-circles.webp', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['大弧绕肩', '屈肘肩外旋'] },
   },
   {
     id: 'st-quad-hip-flexor',
@@ -1132,7 +1132,7 @@ const LEGACY_RAW_EXERCISES: ExerciseDef[] = [
     perSide: true,
     cues: ['半跪姿后膝垫软垫，先夹紧后侧臀部做骨盆后倾', '若柔韧度允许可轻扶墙抓起后脚踝同步拉长股四头肌', '全程保持下腰中立，释放久坐髋屈肌与大腿前侧紧张'],
     targetTags: ['股四头肌', '髂腰肌'],
-    media: { src: 'exercises/anatomy/st-quad-hip-flexor.jpg', layout: 'single-closeup', source: 'anatomy-illustrated', thumbFocus: 'center' },
+    media: { src: 'exercises/anatomy/st-half-kneeling-hip-flexor.webp', layout: 'single-closeup', source: 'anatomy-illustrated', thumbFocus: 'center' },
   },
   {
     id: 'st-calf-gastroc-soleus',
@@ -1143,7 +1143,7 @@ const LEGACY_RAW_EXERCISES: ExerciseDef[] = [
     perSide: true,
     cues: ['前20秒后腿伸直脚跟踩死拉腓肠肌，后20秒微屈后膝拉比目鱼肌', '患侧脚踝重点保持脚尖朝正前方不外八', '减轻跟腱与足底筋膜牵拉张力'],
     targetTags: ['腓肠肌', '比目鱼肌', '跟腱'],
-    media: { src: 'exercises/anatomy/st-calf-gastroc-soleus.jpg', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'left', phaseLabels: ['直膝拉腓肠肌', '屈膝拉比目鱼肌'] },
+    media: { src: 'exercises/anatomy/st-calf-gastroc.webp', layout: 'single-closeup', source: 'anatomy-illustrated', thumbFocus: 'center' },
   },
   {
     id: 'st-quick-arms',
@@ -1154,7 +1154,7 @@ const LEGACY_RAW_EXERCISES: ExerciseDef[] = [
     perSide: true,
     cues: ['先过头轻拉三头肌 12 秒，再扶墙轻展二头肌 13 秒', '作为 Day 5 肩臂收尾的轻柔放松', '全程呼吸平缓不耸肩'],
     targetTags: ['肱三头肌', '肱二头肌'],
-    media: { src: 'exercises/anatomy/st-quick-arms.jpg', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'left', phaseLabels: ['过头拉三头', '扶墙展二头'] },
+    media: { src: 'exercises/anatomy/st-overhead-triceps.webp', layout: 'single-closeup', source: 'anatomy-illustrated', thumbFocus: 'center' },
   },
   {
     id: 'rehab-slow-calf-raise',
@@ -1164,7 +1164,7 @@ const LEGACY_RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['3 秒慢起、顶峰停 1 秒、3 秒慢落，重心压在大脚趾与二趾球', '严禁向小脚趾外翻倒脚，全程保持脚踝中立线', '直膝练腓肠肌、微屈膝练比目鱼肌与跟腱耐力'],
     targetTags: ['腓肠肌', '比目鱼肌', '跟腱'],
-    media: { src: 'exercises/anatomy/rehab-slow-calf-raise.jpg', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'left', phaseLabels: ['直膝慢提', '微屈膝慢提'] },
+    media: { src: 'exercises/anatomy/rehab-slow-calf-raise-straight.webp', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['直膝慢提', '微屈膝慢提'] },
   },
   {
     id: 'rehab-eccentric-step-raise',
@@ -1174,7 +1174,7 @@ const LEGACY_RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['前脚掌踩台阶/厚书边缘，双脚一起提踵至最高点', '抬起健侧脚，仅靠患侧脚用 4 秒匀速慢落至低于水平面', '包含直膝与微屈膝两段，显著拉高跟腱与比目鱼肌离心耐力'],
     targetTags: ['比目鱼肌', '跟腱离心耐力'],
-    media: { src: 'exercises/anatomy/rehab-eccentric-step-raise.jpg', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['双脚助起顶峰', '单脚慢离心落底'] },
+    media: { src: 'exercises/anatomy/rehab-eccentric-straight-raise.webp', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['双脚助起顶峰', '单脚慢离心落底'] },
   },
   {
     id: 'rehab-sls-headturn-closed',
@@ -1184,7 +1184,7 @@ const LEGACY_RAW_EXERCISES: ExerciseDef[] = [
     measure: 'time',
     cues: ['硬地单脚站稳后缓慢左右转头，进阶可尝试闭眼', '手虚扶墙备保防跌倒，剥离视觉后迫使踝关节本体感受器主导', '保持足弓不塌、呼吸平稳'],
     targetTags: ['闭眼本体感觉', '平衡反射'],
-    media: { src: 'exercises/anatomy/rehab-sls-headturn-closed.jpg', layout: 'single-closeup', source: 'anatomy-illustrated', thumbFocus: 'center' },
+    media: { src: 'exercises/anatomy/rehab-sls-headturn.webp', layout: 'single-closeup', source: 'anatomy-illustrated', thumbFocus: 'center' },
   },
   {
     id: 'rehab-heel-toe-walk',
@@ -1194,7 +1194,7 @@ const LEGACY_RAW_EXERCISES: ExerciseDef[] = [
     measure: 'reps',
     cues: ['先勾脚尖仅用脚跟慢走 20 步（唤醒胫骨前肌），再踮脚尖走 20 步', '步幅小而稳，脚踝全程保持中立不外撇', '提升日常长时间步行的前小腿与后小腿耐力平衡'],
     targetTags: ['胫骨前肌', '小腿耐力', '步行迁移'],
-    media: { src: 'exercises/anatomy/rehab-heel-toe-walk.jpg', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'left', phaseLabels: ['脚跟行走', '脚尖行走'] },
+    media: { src: 'exercises/anatomy/rehab-heel-walk.webp', layout: 'two-panel', source: 'anatomy-illustrated', thumbFocus: 'right', phaseLabels: ['脚跟行走', '脚尖行走'] },
   },
 ];
 

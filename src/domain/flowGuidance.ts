@@ -433,6 +433,33 @@ export function getDefaultRehabRestSec(exerciseId: string): number {
   return 30;
 }
 
+const DEFAULT_REHAB_GUIDANCE_BY_START: Record<'concentric' | 'eccentric', RehabRepGuidance> = {
+  concentric: {
+    kind: 'paced',
+    cadence: {
+      tempo: '2-1-2',
+      tempoStart: 'concentric',
+      phaseLabels: {
+        eccentric: '慢放回位',
+        pause: '停顿感受',
+        concentric: '发力控制',
+      },
+    },
+  },
+  eccentric: {
+    kind: 'paced',
+    cadence: {
+      tempo: '2-1-2',
+      tempoStart: 'eccentric',
+      phaseLabels: {
+        eccentric: '慢放回位',
+        pause: '停顿感受',
+        concentric: '发力控制',
+      },
+    },
+  },
+};
+
 export function getRehabRepGuidance(
   exerciseId: string,
   tempoStart?: 'eccentric' | 'concentric',
@@ -447,18 +474,7 @@ export function getRehabRepGuidance(
     return { kind: 'paced', ...entry };
   }
 
-  return {
-    kind: 'paced',
-    cadence: {
-      tempo: '2-1-2',
-      tempoStart: tempoStart ?? 'concentric',
-      phaseLabels: {
-        eccentric: '慢放回位',
-        pause: '停顿感受',
-        concentric: '发力控制',
-      },
-    },
-  };
+  return DEFAULT_REHAB_GUIDANCE_BY_START[tempoStart ?? 'concentric'];
 }
 
 /** 计时类动作（≥10s）进入最后 5 秒时触发一次 "Five seconds" 提示 */

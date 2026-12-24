@@ -9,11 +9,11 @@ export type { MetronomePhase, VoiceCueId };
 
 export interface AudioCuesApi {
   unlock: () => void;
-  cancelSpeech: () => void;
+  cancelSpeech: (options?: { preserveCompletion?: boolean }) => void;
   playCheck: () => void;
   playStartCue: () => void;
   playRestDone: () => void;
-  playSetComplete: (nextStepName?: string) => void;
+  playSetComplete: () => void;
   playTargetReached: () => void;
   playLastRepsCue: () => void;
   playFiveSecondsCue: () => void;
@@ -52,7 +52,7 @@ export function useAudioCues(enabled: boolean, voiceEnabled = true): AudioCuesAp
     return {
       // 无条件解锁 AudioContext 并预加载离线英语语音，确保静音起步后解除静音也能立即发声
       unlock: () => audioController.unlock(),
-      cancelSpeech: () => audioController.cancelSpeech(),
+      cancelSpeech: (options) => audioController.cancelSpeech(options),
       playCheck: () => run(() => audioController.beep(880, 0.09, 0.16)),
       playStartCue: () =>
         run(() => {
@@ -65,7 +65,7 @@ export function useAudioCues(enabled: boolean, voiceEnabled = true): AudioCuesAp
           audioController.beep(1174.66, 0.26, 0.26, 0.18, 'triangle');
           voice('rest-over', 0.25);
         }),
-      playSetComplete: (_nextStepName?: string) =>
+      playSetComplete: () =>
         run(() => {
           audioController.beep(880, 0.14, 0.22, 0, 'triangle');
           audioController.beep(1174.66, 0.16, 0.24, 0.14, 'triangle');

@@ -1,27 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronDown,
-  Footprints,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import { ChevronDown, Footprints, Plus, Trash2 } from 'lucide-react';
 import {
   deleteRehabModuleFromPlans,
   listActiveExercises,
-  slugifyId,
   upsertRehabModuleInPlans,
 } from '../../domain/planEditor';
 import { useAppStore } from '../../stores/useAppStore';
-import {
-  ExercisePickerSheet,
-  SegmentedControl,
-  StepperField,
-  ToggleSwitch,
-} from '../ui/FormKit';
+import { SegmentedControl, StepperField, ToggleSwitch } from '../ui/FormKit';
+import { RehabItemListEditor } from './RehabItemListEditor';
 import type {
-  ExerciseDef,
   PlansFile,
   RehabCriterion,
   RehabItem,
@@ -30,222 +17,7 @@ import type {
   RehabUpgradeRule,
 } from '../../types/models';
 
-function RehabItemListEditor({
-  items,
-  allExercises,
-  customIds,
-  protectiveIds,
-  onToggleProtective,
-  onChange,
-  addLabel = '添加动作',
-}: {
-  items: RehabItem[];
-  allExercises: ExerciseDef[];
-  customIds: Set<string>;
-  protectiveIds?: string[];
-  onToggleProtective?: (itemId: string) => void;
-  onChange: (next: RehabItem[]) => void;
-  addLabel?: string;
-}) {
-  const [pickerTarget, setPickerTarget] = useState<number | 'add' | null>(null);
-  const exMap = useMemo(() => new Map(allExercises.map((e) => [e.id, e])), [allExercises]);
-
-  const moveItem = (idx: number, delta: -1 | 1) => {
-    const nextIdx = idx + delta;
-    if (nextIdx < 0 || nextIdx >= items.length) return;
-    const copy = [...items];
-    const [picked] = copy.splice(idx, 1);
-    copy.splice(nextIdx, 0, picked);
-    onChange(copy);
-  };
-
-  const updateItem = (idx: number, patch: Partial<RehabItem>) => {
-    onChange(items.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
-  };
-
-  return (
-    <div className="space-y-2.5">
-      {items.map((item, idx) => {
-        const ex = exMap.get(item.exerciseId);
-        const isTimed = item.durationSec !== undefined && item.reps === undefined;
-        const isProtective = protectiveIds?.includes(item.id) ?? false;
-
-        return (
-          <div
-            key={`${item.id}-${idx}`}
-            className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setPickerTarget(idx)}
-                className="min-w-0 flex-1 text-left"
-              >
-                <span className="text-xs font-black text-[var(--text-primary)] underline decoration-dotted underline-offset-4">
-                  {idx + 1}. {ex?.name ?? item.exerciseId}
-                </span>
-              </button>
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  disabled={idx === 0}
-                  onClick={() => moveItem(idx, -1)}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--bg-elevated)] text-[var(--text-secondary)] disabled:opacity-30"
-                >
-                  <ArrowUp className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={idx === items.length - 1}
-                  onClick={() => moveItem(idx, 1)}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--bg-elevated)] text-[var(--text-secondary)] disabled:opacity-30"
-                >
-                  <ArrowDown className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChange(items.filter((_, i) => i !== idx))}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--danger)]"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              <StepperField
-                label="组数"
-                unit="组"
-                value={item.sets}
-                min={1}
-                max={10}
-                onChange={(v) => updateItem(idx, { sets: v })}
-                compact
-              />
-              <div className="space-y-1">
-                <div className="text-[11px] font-bold text-[var(--text-secondary)]">计量方式</div>
-                <SegmentedControl
-                  size="sm"
-                  className="w-full"
-                  value={isTimed ? 'time' : 'reps'}
-                  options={[
-                    { value: 'reps', label: '按次数' },
-                    { value: 'time', label: '按秒数' },
-                  ]}
-                  onChange={(m) =>
-                    updateItem(
-                      idx,
-                      m === 'time'
-                        ? { durationSec: item.durationSec ?? 30, reps: undefined }
-                        : { reps: item.reps ?? 10, durationSec: undefined },
-                    )
-                  }
-                />
-              </div>
-              {isTimed ? (
-                <StepperField
-                  label="时长"
-                  unit="秒"
-                  value={item.durationSec ?? 30}
-                  min={5}
-                  max={300}
-                  step={5}
-                  onChange={(v) => updateItem(idx, { durationSec: v })}
-                  compact
-                />
-              ) : (
-                <StepperField
-                  label="次数"
-                  unit="次"
-                  value={item.reps ?? 10}
-                  min={1}
-                  max={100}
-                  onChange={(v) => updateItem(idx, { reps: v })}
-                  compact
-                />
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div className="space-y-1">
-                <div className="text-[11px] font-bold text-[var(--text-secondary)]">执行侧别</div>
-                <SegmentedControl
-                  size="sm"
-                  className="w-full"
-                  value={item.side ?? 'both'}
-                  options={[
-                    { value: 'both', label: '双侧' },
-                    { value: 'affected', label: '仅患侧' },
-                    { value: 'other', label: '仅健侧' },
-                  ]}
-                  onChange={(v) => updateItem(idx, { side: v })}
-                />
-              </div>
-              <div className="space-y-1">
-                <div className="text-[11px] font-bold text-[var(--text-secondary)]">弹力带条件</div>
-                <SegmentedControl
-                  size="sm"
-                  className="w-full"
-                  value={item.bandCondition ?? 'always'}
-                  options={[
-                    { value: 'always', label: '始终显示' },
-                    { value: 'without-band', label: '无弹力带' },
-                    { value: 'with-band', label: '有弹力带' },
-                  ]}
-                  onChange={(v) => updateItem(idx, { bandCondition: v })}
-                />
-              </div>
-            </div>
-
-            {onToggleProtective && (
-              <div className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-2">
-                <span className="text-[11px] font-bold text-[var(--text-secondary)]">
-                  纳入「红灯保护降阶版」清单
-                </span>
-                <ToggleSwitch
-                  checked={isProtective}
-                  onChange={() => onToggleProtective(item.id)}
-                  label="纳入保护降阶"
-                />
-              </div>
-            )}
-          </div>
-        );
-      })}
-
-      <button
-        type="button"
-        onClick={() => setPickerTarget('add')}
-        className="tap-scale flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[var(--border-strong)] text-xs font-extrabold text-[var(--text-secondary)] hover:border-[var(--rehab)] hover:text-[var(--rehab)]"
-      >
-        <Plus className="h-4 w-4" />
-        <span>{addLabel}</span>
-      </button>
-
-      <ExercisePickerSheet
-        open={pickerTarget !== null}
-        title={pickerTarget === 'add' ? '添加康复动作' : '替换为其他动作'}
-        exercises={allExercises}
-        customIds={customIds}
-        defaultKind="rehab"
-        onClose={() => setPickerTarget(null)}
-        onSelect={(ex) => {
-          if (pickerTarget === 'add') {
-            const newId = `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
-            onChange([
-              ...items,
-              ex.measure === 'time'
-                ? { id: newId, exerciseId: ex.id, sets: 3, durationSec: 30, side: 'both', bandCondition: 'always' }
-                : { id: newId, exerciseId: ex.id, sets: 3, reps: 10, side: 'both', bandCondition: 'always' },
-            ]);
-          } else if (typeof pickerTarget === 'number') {
-            updateItem(pickerTarget, { exerciseId: ex.id });
-          }
-        }}
-      />
-    </div>
-  );
-}
+export { NewRehabModuleCard } from './NewRehabModuleCard';
 
 interface RehabModuleEditorAccordionProps {
   plans: PlansFile;
@@ -345,7 +117,6 @@ export function RehabModuleEditorAccordion({
           ...(minimalItems.length > 0 ? { minimalItems } : {}),
         }),
       );
-      // 若删减了阶段数，自动钳制当前用户所处 stage 到有效范围内
       const curUserStage = useAppStore.getState().state?.rehabStates[mod.id]?.stage;
       const maxStageNum = Math.max(1, stages.length);
       if (curUserStage !== undefined && curUserStage > maxStageNum) {
@@ -416,6 +187,7 @@ export function RehabModuleEditorAccordion({
               </button>
             </div>
           )}
+
           {/* 基础信息 */}
           <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] p-3.5 sm:grid-cols-2">
             <div className="space-y-1">
@@ -643,7 +415,13 @@ export function RehabModuleEditorAccordion({
                           ...st,
                           criteria: st.criteria.map((x, i) =>
                             i === cIdx
-                              ? { ...x, type: t, ...(t === 'number' ? { threshold: x.threshold ?? 20 } : { threshold: undefined }) }
+                              ? {
+                                  ...x,
+                                  type: t,
+                                  ...(t === 'number'
+                                    ? { threshold: x.threshold ?? 20 }
+                                    : { threshold: undefined }),
+                                }
                               : x,
                           ),
                         }))
@@ -844,158 +622,5 @@ export function RehabModuleEditorAccordion({
         </div>
       )}
     </section>
-  );
-}
-
-interface NewRehabModuleCardProps {
-  plans: PlansFile;
-  onSaved: (msg: string) => void;
-}
-
-export function NewRehabModuleCard({ plans, onSaved }: NewRehabModuleCardProps) {
-  const commitPlansUpdate = useAppStore((s) => s.commitPlansUpdate);
-  const allExercises = useMemo(() => listActiveExercises(plans), [plans]);
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [scheduleType, setScheduleType] = useState<'daily' | 'weekly'>('daily');
-  const [weeklyTarget, setWeeklyTarget] = useState(3);
-  const [sided, setSided] = useState(false);
-  const [error, setError] = useState('');
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="surface-card tap-scale flex min-h-[52px] w-full items-center justify-center gap-2 rounded-3xl border-dashed text-xs font-extrabold text-[var(--text-secondary)] hover:border-[var(--rehab)] hover:text-[var(--rehab)]"
-      >
-        <Plus className="h-4 w-4" />
-        <span>新增康复模块（如膝盖 / 肩袖 / 颈椎）</span>
-      </button>
-    );
-  }
-
-  const [creating, setCreating] = useState(false);
-
-  const handleCreate = async () => {
-    if (creating) return;
-    if (!name.trim()) {
-      setError('请填写新康复模块名称');
-      return;
-    }
-    const id = slugifyId('rehab', name, new Set(Object.keys(plans.rehabModules)));
-    if (plans.rehabModules[id] && !plans.rehabModules[id].deletedAt) {
-      setError(`已存在同标识模块 "${id}"`);
-      return;
-    }
-    const firstEx = allExercises.find((e) => e.kind === 'rehab') ?? allExercises[0];
-    setError('');
-    setCreating(true);
-    try {
-      await commitPlansUpdate((prev) =>
-        upsertRehabModuleInPlans(prev, {
-          id,
-          name: name.trim(),
-          ...(sided ? { sided: true } : {}),
-          schedule:
-            scheduleType === 'daily'
-              ? { type: 'daily' }
-              : { type: 'weekly', target: Math.max(1, weeklyTarget) },
-          stages: [
-            {
-              stage: 1,
-              title: '阶段 1 · 基础激活',
-              summary: '建立无痛控制与基础稳定性',
-              items: firstEx
-                ? [{ id: 's1-item-1', exerciseId: firstEx.id, sets: 3, reps: 10, side: 'both' }]
-                : [],
-              criteria: [],
-            },
-          ],
-        }),
-      );
-      setOpen(false);
-      setName('');
-      onSaved(`已创建康复模块「${name.trim()}」，现已同步出现在今日页`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '创建模块失败');
-    } finally {
-      setCreating(false);
-    }
-  };
-
-  return (
-    <div className="surface-card space-y-3 rounded-3xl p-4 text-xs">
-      <div className="text-sm font-black">新增康复模块</div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[var(--text-secondary)]">模块名称</label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="例如：肩袖外旋稳定 / 膝盖离心康复"
-            className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 text-xs font-bold outline-none focus:border-[var(--accent)]"
-          />
-        </div>
-        <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[var(--text-secondary)]">打卡频率</label>
-          <SegmentedControl
-            size="sm"
-            className="w-full"
-            value={scheduleType}
-            options={[
-              { value: 'daily', label: '每日打卡' },
-              { value: 'weekly', label: '每周目标' },
-            ]}
-            onChange={setScheduleType}
-          />
-        </div>
-      </div>
-
-      {scheduleType === 'weekly' && (
-        <StepperField
-          label="每周目标次数"
-          unit="次/周"
-          value={weeklyTarget}
-          min={1}
-          max={14}
-          onChange={setWeeklyTarget}
-          compact
-        />
-      )}
-
-      <div className="flex items-center justify-between rounded-2xl bg-[var(--bg-page)] px-3.5 py-2.5">
-        <span className="font-bold text-[var(--text-secondary)]">区分重点患侧（左/右）</span>
-        <ToggleSwitch checked={sided} onChange={setSided} label="区分重点患侧" />
-      </div>
-
-      {error && (
-        <div className="rounded-xl border border-[var(--danger)]/40 bg-[var(--danger-soft)] p-2.5 font-bold text-[var(--danger)]">
-          {error}
-        </div>
-      )}
-
-      <div className="flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(false);
-            setError('');
-          }}
-          className="rounded-xl bg-[var(--bg-elevated)] px-3.5 py-2 font-bold text-[var(--text-secondary)]"
-        >
-          取消
-        </button>
-        <button
-          type="button"
-          disabled={creating}
-          onClick={() => void handleCreate()}
-          className="tap-scale rounded-xl bg-[var(--accent)] px-4 py-2 font-black text-[var(--accent-fg)] disabled:opacity-50"
-        >
-          {creating ? '创建中…' : '创建模块'}
-        </button>
-      </div>
-    </div>
   );
 }

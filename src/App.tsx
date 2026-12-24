@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 import { BottomNav } from './components/BottomNav';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PwaBanners } from './components/PwaBanners';
-import { ActionUndoBanner } from './components/ui/FormKit';
+import { StorageErrorBanner } from './components/StorageErrorBanner';
+import { ActionUndoBanner } from './components/ActionUndoBanner';
 import { isTabRoute, useHashRoute } from './router';
 import { usePwaUpdater } from './pwa/usePwaUpdater';
 import { useAppStore } from './stores/useAppStore';
@@ -48,57 +49,110 @@ export function App() {
   const ready = useAppStore((s) => s.ready);
   const initError = useAppStore((s) => s.initError);
   const onboardingDone = useAppStore((s) => s.onboardingDone);
+  const plansEditorDirty = useAppStore((s) => s.plansEditorDirty);
+  const hasStorageError = useAppStore((s) => Boolean(s.storageError));
   const init = useAppStore((s) => s.init);
   const syncNow = useAppStore((s) => s.syncNow);
+
+  const showTabChrome = isTabRoute(route);
+  const isRunnerRoute =
+    route === 'runner/workout' || route === 'runner/rehab' || route === 'runner/acute';
+
+  const suspendBackgroundRef = useRef(false);
+  suspendBackgroundRef.current = isRunnerRoute || plansEditorDirty;
+  const deferredSyncRef = useRef(false);
+  const deferredUpdateCheckRef = useRef(false);
 
   useEffect(() => {
     void init();
     usePwaUpdater.getState().init();
   }, [init]);
 
-  // 自动同步与静默版本检测：online 或切回前台距上次检查 > 5 分钟
+  // 退出训练页或结束计划编辑后，立即补发此前挂起的后台同步与静默更新检测
   useEffect(() => {
-    const maybeSilentUpdateCheck = () => {
+    if (isRunnerRoute || plansEditorDirty) return;
+    if (deferredSyncRef.current) {
+      deferredSyncRef.current = false;
+      const s = useAppStore.getState();
+      if (s.githubConfig?.enabled && !s.syncing) {
+        void syncNow();
+      }
+    }
+    if (deferredUpdateCheckRef.current) {
+      deferredUpdateCheckRef.current = false;
       const pwa = usePwaUpdater.getState();
       if (Date.now() - pwa.lastCheckedAtMs > FOREGROUND_CHECK_INTERVAL_MS) {
         void pwa.checkForUpdates({ silent: true });
       }
+    }
+  }, [isRunnerRoute, plansEditorDirty, syncNow]);
+
+  // 自动同步、静默版本检测与切后台/关闭前草稿强制落盘
+  useEffect(() => {
+    const maybeSilentUpdateCheck = () => {
+      const pwa = usePwaUpdater.getState();
+      if (Date.now() - pwa.lastCheckedAtMs <= FOREGROUND_CHECK_INTERVAL_MS) return;
+      if (suspendBackgroundRef.current) {
+        deferredUpdateCheckRef.current = true;
+        return;
+      }
+      void pwa.checkForUpdates({ silent: true });
     };
+
     const onOnline = () => {
       const s = useAppStore.getState();
       if (s.githubConfig?.enabled && !s.syncing && s.syncFiles.some((f) => f.dirty)) {
-        void syncNow();
-      }
-      maybeSilentUpdateCheck();
-    };
-    const onVisibility = () => {
-      if (document.visibilityState !== 'visible') return;
-      const s = useAppStore.getState();
-      if (s.githubConfig?.enabled && !s.syncing) {
-        const elapsed = Date.now() - s.lastSyncAtMs;
-        if (elapsed > FOREGROUND_CHECK_INTERVAL_MS) {
+        if (suspendBackgroundRef.current) {
+          deferredSyncRef.current = true;
+        } else {
           void syncNow();
         }
       }
       maybeSilentUpdateCheck();
     };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        void useAppStore.getState().flushPendingDraftWrites();
+        return;
+      }
+      if (document.visibilityState !== 'visible') return;
+      const s = useAppStore.getState();
+      if (s.githubConfig?.enabled && !s.syncing) {
+        const elapsed = Date.now() - s.lastSyncAtMs;
+        if (elapsed > FOREGROUND_CHECK_INTERVAL_MS) {
+          if (suspendBackgroundRef.current) {
+            deferredSyncRef.current = true;
+          } else {
+            void syncNow();
+          }
+        }
+      }
+      maybeSilentUpdateCheck();
+    };
+
+    const onPageHide = () => {
+      void useAppStore.getState().flushPendingDraftWrites();
+    };
+
     window.addEventListener('online', onOnline);
+    window.addEventListener('pagehide', onPageHide);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('pagehide', onPageHide);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [syncNow]);
 
-  const showTabChrome = isTabRoute(route);
-
   return (
     <ErrorBoundary scope="app">
       <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--bg-page)] text-[var(--text-primary)]">
+        <StorageErrorBanner />
         <main
           className={
             showTabChrome
-              ? 'pt-safe flex-1 overflow-y-auto overscroll-y-contain'
+              ? `${hasStorageError ? '' : 'pt-safe '}flex-1 overflow-y-auto overscroll-y-contain`
               : 'flex-1 overflow-hidden'
           }
         >

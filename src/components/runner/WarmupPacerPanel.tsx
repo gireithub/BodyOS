@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { EXERCISE_MAP } from '../../catalog/exercises';
 import { getFlowStepCompletedSets, getWarmupCadence } from '../../domain/flowGuidance';
-import { resolveWarmupStepOutcome, type CompletionSource } from '../../domain/runnerFlow';
+import type { CompletionSource } from '../../domain/runnerFlow';
 import { resolveExerciseEnName, resolveExerciseMedia } from '../../domain/videoLinks';
 import type { AudioCuesApi } from '../../hooks/useAudioCues';
 import { ExerciseVisual } from '../ExerciseVisual';
@@ -26,11 +26,16 @@ interface WarmupPacerPanelProps {
   onSkipAnklePre: () => void;
   onSelectIdx: (idx: number) => void;
   onToggleStep: (idx: number, forceComplete?: boolean) => void;
-  onCompleteSet?: (idx: number) => void;
+  onCompleteStep: (
+    idx: number,
+    source: CompletionSource,
+    expected?: { stepId: string; completedSets: number },
+  ) => void;
   onOpenGuide: (ex: ExerciseDef) => void;
   onFinishWarmup: () => void;
   audio: AudioCuesApi;
   onFlash: (tone?: FlashTone) => void;
+  stopSignal?: number;
 }
 
 export function WarmupPacerPanel({
@@ -41,11 +46,12 @@ export function WarmupPacerPanel({
   onSkipAnklePre,
   onSelectIdx,
   onToggleStep,
-  onCompleteSet,
+  onCompleteStep,
   onOpenGuide,
   onFinishWarmup,
   audio,
   onFlash,
+  stopSignal: externalStopSignal = 0,
 }: WarmupPacerPanelProps) {
   const safeIdx = Math.min(Math.max(0, activeIdx), Math.max(0, items.length - 1));
   const current = items[safeIdx];
@@ -59,42 +65,28 @@ export function WarmupPacerPanel({
 
   const [cuesOpen, setCuesOpen] = useState(false);
   const [listDrawerOpen, setListDrawerOpen] = useState(false);
-  const [stopSignal, setStopSignal] = useState(0);
+  const [localStopSignal, setLocalStopSignal] = useState(0);
+  const combinedStopSignal = localStopSignal + externalStopSignal;
   const activePillRef = useRef<HTMLButtonElement | null>(null);
 
   const currentCompletedSets = current ? getFlowStepCompletedSets(current) : 0;
   const currentStepKey = current
     ? `${current.id}-${safeIdx}-${currentCompletedSets}-${current.completed ? 1 : 0}`
     : 'none';
-  const guidedNextOutcome = resolveWarmupStepOutcome(items, safeIdx, 'guided');
-  const guidedNextStepName =
-    guidedNextOutcome.kind === 'next-step' ? items[guidedNextOutcome.nextIdx]?.name : undefined;
 
   const handleStepComplete = useCallback(
     (source: CompletionSource) => {
       if (!current) return;
-      const outcome = resolveWarmupStepOutcome(items, safeIdx, source);
-      if (outcome.kind === 'increment-set') {
-        if (onCompleteSet) {
-          onCompleteSet(safeIdx);
-        } else {
-          onToggleStep(safeIdx, true);
-        }
-        onFlash('accent');
-        return;
-      }
-
-      onToggleStep(safeIdx, true);
       onFlash('accent');
-
-      if (outcome.kind === 'next-step') {
-        onSelectIdx(outcome.nextIdx);
-        return;
-      }
-
-      onFinishWarmup();
+      onCompleteStep(
+        safeIdx,
+        source,
+        source === 'guided'
+          ? { stepId: current.id, completedSets: currentCompletedSets }
+          : undefined,
+      );
     },
-    [current, items, onCompleteSet, onFinishWarmup, onFlash, onSelectIdx, onToggleStep, safeIdx],
+    [current, currentCompletedSets, onCompleteStep, onFlash, safeIdx],
   );
 
   useEffect(() => {
@@ -106,7 +98,7 @@ export function WarmupPacerPanel({
     });
   }, [safeIdx]);
 
-  const stopPacer = () => setStopSignal((n) => n + 1);
+  const stopPacer = () => setLocalStopSignal((n) => n + 1);
   const doneCount = items.filter((i) => i.completed).length;
 
   return (
@@ -245,8 +237,7 @@ export function WarmupPacerPanel({
                 audio={audio}
                 onFlash={onFlash}
                 onComplete={() => handleStepComplete('guided')}
-                nextStepName={guidedNextStepName}
-                stopSignal={stopSignal}
+                stopSignal={combinedStopSignal}
               />
             ) : (
               <GuidedVisualPacer
@@ -263,8 +254,7 @@ export function WarmupPacerPanel({
                 audio={audio}
                 onFlash={onFlash}
                 onComplete={() => handleStepComplete('guided')}
-                nextStepName={guidedNextStepName}
-                stopSignal={stopSignal}
+                stopSignal={combinedStopSignal}
               />
             )}
 
@@ -387,10 +377,8 @@ export function WarmupPacerPanel({
                         }
                         if (!item.completed && idx === safeIdx) {
                           stopPacer();
-                          handleStepComplete('manual');
-                        } else {
-                          onToggleStep(idx);
                         }
+                        onToggleStep(idx);
                       }}
                       aria-label={`勾选 ${item.name}`}
                       className={`tap-scale inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors ${

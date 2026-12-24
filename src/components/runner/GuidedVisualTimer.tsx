@@ -25,9 +25,6 @@ export interface GuidedVisualTimerProps {
   onFlash: (tone?: FlashTone) => void;
   onStart?: () => void;
   onComplete: () => void;
-  autoStart?: boolean;
-  onAutoStartConsumed?: () => void;
-  nextStepName?: string;
   restEndTimestamp?: number;
   stopSignal?: number;
 }
@@ -55,9 +52,6 @@ export function GuidedVisualTimer({
   onFlash,
   onStart,
   onComplete,
-  autoStart = false,
-  onAutoStartConsumed,
-  nextStepName,
   restEndTimestamp,
   stopSignal = 0,
 }: GuidedVisualTimerProps) {
@@ -76,9 +70,6 @@ export function GuidedVisualTimer({
     audio,
     onFlash,
     onComplete,
-    autoStart,
-    onAutoStartConsumed,
-    nextStepName,
   });
 
   const { stop } = timer;
@@ -95,7 +86,7 @@ export function GuidedVisualTimer({
   const isWaitState = timer.status === 'prep' || timer.status === 'switch-side';
   const isSwitchTone = timer.status === 'switch-side';
   const showFooter = !isIdle;
-  const isRestBorder = isIdle && Boolean(restEndTimestamp && restEndTimestamp > Date.now());
+  const isRestBorder = isIdle && Boolean(restEndTimestamp);
 
   const progressPct =
     mode === 'timed'
@@ -302,7 +293,7 @@ export function GuidedVisualTimer({
               </div>
             </div>
 
-            {/* 4-6 深呼吸引导条（仅拉伸/减压呼吸运行态） */}
+            {/* 4-6 深呼吸引导条（仅拉伸/减压呼吸运行态，纯 CSS GPU 动画，1Hz 状态更新） */}
             {enableBreathGuide && mode === 'timed' && timer.breath && timer.status === 'running' && (
               <div className="rounded-xl bg-white/6 px-2.5 py-1.5">
                 <div className="flex items-center justify-between text-[11px] font-bold">
@@ -313,8 +304,18 @@ export function GuidedVisualTimer({
                 </div>
                 <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/10">
                   <div
-                    className="h-full rounded-full bg-[var(--timer)] transition-all duration-150"
-                    style={{ width: `${timer.breath.progressPct}%` }}
+                    key={timer.breath.cycleKey}
+                    className="h-full w-full origin-left rounded-full bg-[var(--timer)]"
+                    style={{
+                      animationName:
+                        timer.breath.phase === 'inhale'
+                          ? 'bodyos-breath-inhale'
+                          : 'bodyos-breath-exhale',
+                      animationDuration: `${timer.breath.phaseDurationSec}s`,
+                      animationTimingFunction: 'linear',
+                      animationFillMode: 'forwards',
+                      animationDelay: `-${timer.breath.animOffsetMs}ms`,
+                    }}
                   />
                 </div>
               </div>

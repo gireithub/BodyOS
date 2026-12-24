@@ -1,6 +1,27 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { usePwaUpdater } from '../pwa/usePwaUpdater';
 import { useAppStore } from '../stores/useAppStore';
+
+const IOS_HINT_DISMISSED_KEY = 'bodyos:dismissedIosInstallHint';
+
+function readDismissedIosHint(): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    return localStorage.getItem(IOS_HINT_DISMISSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function persistDismissedIosHint(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(IOS_HINT_DISMISSED_KEY, '1');
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function isNonStandaloneIosSafari(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
@@ -20,10 +41,11 @@ export function PwaBanners() {
   const bannerDismissed = usePwaUpdater((s) => s.bannerDismissed);
   const applyUpdate = usePwaUpdater((s) => s.applyUpdate);
   const dismissBanner = usePwaUpdater((s) => s.dismissBanner);
-  const [dismissedIosHint, setDismissedIosHint] = useState(false);
+  const [dismissedIosHint, setDismissedIosHint] = useState<boolean>(() => readDismissedIosHint());
 
+  const nonStandaloneIos = useMemo(() => isNonStandaloneIosSafari(), []);
   const hasActiveDraft = activeSessions.length > 0;
-  const showIosBanner = !dismissedIosHint && isNonStandaloneIosSafari();
+  const showIosBanner = !dismissedIosHint && nonStandaloneIos;
   const showUpdateBanner = updateAvailable && !bannerDismissed;
 
   if (!showIosBanner && !showUpdateBanner) return null;
@@ -37,7 +59,10 @@ export function PwaBanners() {
           <span>建议点击分享 →「添加到主屏幕」，获得全屏常亮并防 Safari 7 天清理本地数据。</span>
           <button
             type="button"
-            onClick={() => setDismissedIosHint(true)}
+            onClick={() => {
+              persistDismissedIosHint();
+              setDismissedIosHint(true);
+            }}
             className="shrink-0 rounded-xl px-2.5 py-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             知道了

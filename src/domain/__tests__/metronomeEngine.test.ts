@@ -4,6 +4,7 @@ import {
   getAlternatingSideLabel,
   getMetronomeVisualPhase,
   pauseMetronomeEngine,
+  rescaleMetronomeSpeed,
   resolveSwitchSideSec,
   resumeMetronomeEngine,
   shouldAutoStartMetronome,
@@ -280,5 +281,52 @@ describe('domain/metronomeEngine', () => {
     expect(
       getMetronomeVisualPhase('running', 'eccentric', 'concentric', 'bottom-pause-2s'),
     ).toBe('start');
+  });
+
+  it('scales rep durations via speed multiplier, rescales smoothly mid-phase, and applies custom phaseLabels', () => {
+    const fastCfg: MetronomeConfig = {
+      tempo: '2-1-1',
+      tempoStart: 'eccentric',
+      targetReps: 2,
+      repUnit: 'total',
+      toFailure: false,
+      switchSideSec: 4,
+      speed: 1.25,
+      phaseLabels: {
+        eccentric: '慢落还原',
+        pause: '顶峰停留',
+        concentric: '慢起提踵',
+      },
+    };
+    const segs = buildTempoSegments(
+      fastCfg.tempo,
+      fastCfg.tempoStart,
+      undefined,
+      fastCfg.phaseLabels,
+    );
+    expect(segs.map((s) => `${s.phase}:${s.label}:${s.duration}`)).toEqual([
+      'eccentric:慢落还原:2',
+      'pause:顶峰停留:1',
+      'concentric:慢起提踵:1',
+    ]);
+
+    // Running at 1.25x finishes 2 reps (8 base sec / 1.25 = 6.4s)
+    const fastStart = skipMetronomeWait(startMetronomeEngine(fastCfg, 0).state, 0, fastCfg.speed);
+    const fastDone = advanceMs(fastStart.state, fastCfg, 0, 6500);
+    expect(fastDone.state.status).toBe('done');
+    expect(fastDone.state.currentRep).toBe(2);
+
+    // Start at 1x (4s per rep: 2s ecc + 1s pause + 1s conc), advance 1s into 2s eccentric (50% done)
+    const baseCfg: MetronomeConfig = {
+      ...fastCfg,
+      speed: 1,
+    };
+    const s0 = skipMetronomeWait(startMetronomeEngine(baseCfg, 0).state, 0);
+    const mid = advanceMs(s0.state, baseCfg, 0, 1000);
+    expect(mid.state.phase).toBe('eccentric');
+
+    // Rescale to 0.75x (slower: 2 / 0.75 = 2.667s total; 50% remaining ~ 1333ms)
+    const rescaled = rescaleMetronomeSpeed(mid.state, 1, 0.75, mid.nowMs);
+    expect(rescaled.phaseEndMs - mid.nowMs).toBeCloseTo(1333, -1);
   });
 });

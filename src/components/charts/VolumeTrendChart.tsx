@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { EXERCISE_MAP } from '../../catalog/exercises';
 import { computeWorkoutVolume } from '../../domain/analytics';
 import type { ExerciseDef, StateFile, WorkoutLog } from '../../types/models';
@@ -9,6 +9,11 @@ interface VolumeTrendChartProps {
   customExercises?: Record<string, ExerciseDef & { deletedAt?: string }>;
 }
 
+const CHART_WIDTH = 320;
+const CHART_HEIGHT = 110;
+const PAD_X = 16;
+const PAD_Y = 14;
+
 export function VolumeTrendChart({
   workouts,
   state,
@@ -16,46 +21,49 @@ export function VolumeTrendChart({
 }: VolumeTrendChartProps) {
   const [showAllTiers, setShowAllTiers] = useState(false);
 
-  const recent = [...workouts]
-    .filter((w) => !w.deletedAt)
-    .sort((a, b) => {
-      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-      return a.endedAt < b.endedAt ? -1 : a.endedAt > b.endedAt ? 1 : 0;
-    })
-    .slice(-12);
+  const { series, maxVol, pointsAttr } = useMemo(() => {
+    const recent = [...workouts]
+      .filter((w) => !w.deletedAt)
+      .sort((a, b) => {
+        if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+        return a.endedAt < b.endedAt ? -1 : a.endedAt > b.endedAt ? 1 : 0;
+      })
+      .slice(-12);
 
-  const series = recent.map((w) => ({
-    id: w.id,
-    date: w.date.slice(5),
-    day: w.session.day,
-    ...computeWorkoutVolume(w),
-  }));
+    const computedSeries = recent.map((w) => ({
+      id: w.id,
+      date: w.date.slice(5),
+      day: w.session.day,
+      ...computeWorkoutVolume(w),
+    }));
 
-  const maxVol = Math.max(100, ...series.map((s) => s.volumeKg));
-  const width = 320;
-  const height = 110;
-  const padX = 16;
-  const padY = 14;
+    const peak = Math.max(100, ...computedSeries.map((s) => s.volumeKg));
+    const attr = computedSeries
+      .map((pt, i) => {
+        const x =
+          computedSeries.length <= 1
+            ? CHART_WIDTH / 2
+            : PAD_X + (i / (computedSeries.length - 1)) * (CHART_WIDTH - PAD_X * 2);
+        const y = CHART_HEIGHT - PAD_Y - (pt.volumeKg / peak) * (CHART_HEIGHT - PAD_Y * 2);
+        return `${x},${y}`;
+      })
+      .join(' ');
 
-  const pointsAttr = series
-    .map((pt, i) => {
-      const x =
-        series.length <= 1
-          ? width / 2
-          : padX + (i / (series.length - 1)) * (width - padX * 2);
-      const y = height - padY - (pt.volumeKg / maxVol) * (height - padY * 2);
-      return `${x},${y}`;
-    })
-    .join(' ');
+    return { series: computedSeries, maxVol: peak, pointsAttr: attr };
+  }, [workouts]);
 
-  const tierEntries = Object.entries(state.exerciseResistance)
-    .map(([id, res]) => {
-      if (res.deletedAt) return null;
-      const customEx = customExercises[id];
-      const ex = EXERCISE_MAP[id] ?? (customEx && !customEx.deletedAt ? customEx : undefined);
-      return ex ? { id, name: ex.name, res } : null;
-    })
-    .filter((x): x is NonNullable<typeof x> => x !== null);
+  const tierEntries = useMemo(
+    () =>
+      Object.entries(state.exerciseResistance)
+        .map(([id, res]) => {
+          if (res.deletedAt) return null;
+          const customEx = customExercises[id];
+          const ex = EXERCISE_MAP[id] ?? (customEx && !customEx.deletedAt ? customEx : undefined);
+          return ex ? { id, name: ex.name, res } : null;
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null),
+    [state.exerciseResistance, customExercises],
+  );
 
   const visibleEntries = showAllTiers ? tierEntries : tierEntries.slice(0, 12);
 
@@ -71,7 +79,7 @@ export function VolumeTrendChart({
           完成首次力量主训后，这里将按 pair/single 与单侧口径自动绘制总容量折线。
         </p>
       ) : (
-        <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full">
+        <svg viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} className="h-auto w-full">
           <polyline
             fill="none"
             stroke="var(--accent)"
@@ -83,15 +91,15 @@ export function VolumeTrendChart({
           {series.map((pt, i) => {
             const x =
               series.length <= 1
-                ? width / 2
-                : padX + (i / (series.length - 1)) * (width - padX * 2);
-            const y = height - padY - (pt.volumeKg / maxVol) * (height - padY * 2);
+                ? CHART_WIDTH / 2
+                : PAD_X + (i / (series.length - 1)) * (CHART_WIDTH - PAD_X * 2);
+            const y = CHART_HEIGHT - PAD_Y - (pt.volumeKg / maxVol) * (CHART_HEIGHT - PAD_Y * 2);
             return (
               <g key={pt.id}>
                 <circle cx={x} cy={y} r="3.5" fill="var(--accent)" />
                 <text
                   x={x}
-                  y={height - 2}
+                  y={CHART_HEIGHT - 2}
                   textAnchor="middle"
                   fontSize="8"
                   fill="var(--text-secondary)"
@@ -104,7 +112,6 @@ export function VolumeTrendChart({
         </svg>
       )}
 
-      {/* 当前抗阻等级总览（含自定义动作 + 可展开全部） */}
       <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
         <div className="flex flex-wrap gap-1.5">
           {visibleEntries.map(({ id, name, res }) => (

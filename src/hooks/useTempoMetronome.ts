@@ -111,41 +111,55 @@ export function useTempoMetronome({
   const armedExerciseKeyRef = useRef<string | null>(null);
   const exerciseKeyRef = useRef(exerciseKey);
   exerciseKeyRef.current = exerciseKey;
+  const prevEnabledRef = useRef(enabled);
+  const autoStartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const dispatchEvents = useCallback((events: MetronomeEvent[]) => {
-    const { audio: a, onFlash: flash } = cbRef.current;
-    const hasBoundaryCue = events.some(
-      (ev) => ev.type === 'rep-tick' || ev.type === 'last-reps' || ev.type === 'target-reached',
-    );
-    for (const e of events) {
-      switch (e.type) {
-        case 'prep-beat':
-          a.playPrepBeat(e.count);
-          break;
-        case 'phase':
-          a.playMetronomePhase(e.phase, hasBoundaryCue ? 0.12 : 0);
-          break;
-        case 'rep-tick':
-          a.playRepTick();
-          break;
-        case 'last-reps':
-          a.playLastRepsCue();
-          break;
-        case 'switch-side':
-          a.playSwitchSide();
-          flash?.('timer');
-          break;
-        case 'target-reached':
-          a.playTargetReached();
-          flash?.('accent');
-          break;
-        case 'set-complete':
-          a.playSetComplete();
-          flash?.('accent');
-          break;
-      }
+  const clearAutoStartTimer = useCallback(() => {
+    if (autoStartTimerRef.current !== null) {
+      clearTimeout(autoStartTimerRef.current);
+      autoStartTimerRef.current = null;
     }
   }, []);
+
+  const dispatchEvents = useCallback(
+    (events: MetronomeEvent[], options?: { suppressPhaseBeep?: boolean }) => {
+      const { audio: a, onFlash: flash } = cbRef.current;
+      const hasBoundaryCue = events.some(
+        (ev) => ev.type === 'rep-tick' || ev.type === 'last-reps' || ev.type === 'target-reached',
+      );
+      for (const e of events) {
+        switch (e.type) {
+          case 'prep-beat':
+            a.playPrepBeat(e.count);
+            break;
+          case 'phase':
+            if (!options?.suppressPhaseBeep) {
+              a.playMetronomePhase(e.phase, hasBoundaryCue ? 0.12 : 0);
+            }
+            break;
+          case 'rep-tick':
+            a.playRepTick();
+            break;
+          case 'last-reps':
+            a.playLastRepsCue();
+            break;
+          case 'switch-side':
+            a.playSwitchSide();
+            flash?.('timer');
+            break;
+          case 'target-reached':
+            a.playTargetReached();
+            flash?.('accent');
+            break;
+          case 'set-complete':
+            a.playSetComplete();
+            flash?.('accent');
+            break;
+        }
+      }
+    },
+    [],
+  );
 
   const commitState = useCallback((next: MetronomeEngineState) => {
     stateRef.current = next;
@@ -153,36 +167,44 @@ export function useTempoMetronome({
   }, []);
 
   const start = useCallback(() => {
+    clearAutoStartTimer();
     cbRef.current.audio.unlock();
     armedExerciseKeyRef.current = exerciseKeyRef.current;
     setArmed(true);
     const { state, events } = startMetronomeEngine(configRef.current, Date.now());
     commitState(state);
     dispatchEvents(events);
-  }, [commitState, dispatchEvents]);
+  }, [clearAutoStartTimer, commitState, dispatchEvents]);
 
   const stop = useCallback(() => {
+    clearAutoStartTimer();
     armedExerciseKeyRef.current = null;
     setArmed(false);
-    cbRef.current.audio.cancelSpeech();
+    const prevStatus = stateRef.current.status;
+    if (prevStatus !== 'idle' && prevStatus !== 'done') {
+      cbRef.current.audio.cancelSpeech({ preserveCompletion: true });
+    }
     commitState(createIdleEngineState(configRef.current));
-  }, [commitState]);
+  }, [clearAutoStartTimer, commitState]);
 
   const restart = useCallback(() => {
+    clearAutoStartTimer();
     cbRef.current.audio.unlock();
     armedExerciseKeyRef.current = exerciseKeyRef.current;
     setArmed(true);
     const { state, events } = startMetronomeEngine(configRef.current, Date.now());
     commitState(state);
     dispatchEvents(events);
-  }, [commitState, dispatchEvents]);
+  }, [clearAutoStartTimer, commitState, dispatchEvents]);
 
   const pause = useCallback(() => {
+    clearAutoStartTimer();
     const next = pauseMetronomeEngine(stateRef.current, Date.now());
     if (next !== stateRef.current) {
+      cbRef.current.audio.cancelSpeech();
       commitState(next);
     }
-  }, [commitState]);
+  }, [clearAutoStartTimer, commitState]);
 
   const resume = useCallback(() => {
     cbRef.current.audio.unlock();
@@ -207,7 +229,7 @@ export function useTempoMetronome({
       if (enteredRunning) {
         cbRef.current.audio.playStartCue();
       }
-      dispatchEvents(events);
+      dispatchEvents(events, { suppressPhaseBeep: enteredRunning });
     }
   }, [commitState, dispatchEvents]);
 
@@ -224,27 +246,54 @@ export function useTempoMetronome({
     }
   }, [commitState, dispatchEvents]);
 
-  // 关闭节拍器总开关时重置已武装动作；组休/无待做组期间仅回到 idle，保留同动作武装状态
+  // 关闭节拍器总开关时重置已武装动作；切动作清空武装避免切回误自动开跑；组休结束后延迟 850ms 避开 Rest over 叠音
   useEffect(() => {
+    const wasEnabled = prevEnabledRef.current;
+    prevEnabledRef.current = enabled;
+    clearAutoStartTimer();
+
+    const cancelActiveSpeech = () => {
+      const prevStatus = stateRef.current.status;
+      if (prevStatus !== 'idle' && prevStatus !== 'done') {
+        cbRef.current.audio.cancelSpeech({ preserveCompletion: true });
+      }
+    };
+
     if (!metronomeOn) {
       armedExerciseKeyRef.current = null;
       setArmed(false);
-      cbRef.current.audio.cancelSpeech();
+      cancelActiveSpeech();
       const idle = createIdleEngineState(configRef.current);
       commitState(idle);
       return;
     }
     if (armedExerciseKeyRef.current !== exerciseKey) {
+      armedExerciseKeyRef.current = null;
       setArmed(false);
     }
     if (!enabled) {
-      cbRef.current.audio.cancelSpeech();
+      cancelActiveSpeech();
       const idle = createIdleEngineState(configRef.current);
       commitState(idle);
       return;
     }
     if (shouldAutoStartMetronome(armedExerciseKeyRef.current, exerciseKey)) {
       setArmed(true);
+      if (!wasEnabled) {
+        const idle = createIdleEngineState(configRef.current);
+        commitState(idle);
+        autoStartTimerRef.current = setTimeout(() => {
+          autoStartTimerRef.current = null;
+          if (armedExerciseKeyRef.current !== exerciseKeyRef.current) return;
+          if (stateRef.current.status !== 'idle') return;
+          const { state, events } = startMetronomeEngine(configRef.current, Date.now());
+          commitState(state);
+          dispatchEvents(events);
+        }, 850);
+        return () => {
+          clearAutoStartTimer();
+        };
+      }
       const { state, events } = startMetronomeEngine(configRef.current, Date.now());
       commitState(state);
       dispatchEvents(events);
@@ -252,15 +301,30 @@ export function useTempoMetronome({
     }
     const idle = createIdleEngineState(configRef.current);
     commitState(idle);
-  }, [metronomeOn, enabled, exerciseKey, setKey, tempo, tempoStart, technique, commitState, dispatchEvents]);
+    return () => {
+      clearAutoStartTimer();
+    };
+  }, [
+    metronomeOn,
+    enabled,
+    exerciseKey,
+    setKey,
+    tempo,
+    tempoStart,
+    technique,
+    clearAutoStartTimer,
+    commitState,
+    dispatchEvents,
+  ]);
 
-  // 100ms 定时推进 + visibilitychange 切回前台立即同步
+  // 100ms 定时推进 + visibilitychange 切回前台立即同步（单一 isTicking 布尔依赖，切相不重建 interval）
+  const isTicking =
+    engineState.status === 'prep' ||
+    engineState.status === 'running' ||
+    engineState.status === 'switch-side';
+
   useEffect(() => {
-    if (
-      engineState.status !== 'prep' &&
-      engineState.status !== 'running' &&
-      engineState.status !== 'switch-side'
-    ) {
+    if (!isTicking) {
       return;
     }
 
@@ -274,14 +338,14 @@ export function useTempoMetronome({
       if (state !== stateRef.current) {
         commitState(state);
       }
-      if (
+      const enteredRunning =
         state.status === 'running' &&
-        (prevStatus === 'prep' || prevStatus === 'switch-side')
-      ) {
+        (prevStatus === 'prep' || prevStatus === 'switch-side');
+      if (enteredRunning) {
         cbRef.current.audio.playStartCue();
       }
       if (events.length > 0) {
-        dispatchEvents(events);
+        dispatchEvents(events, { suppressPhaseBeep: enteredRunning });
       }
     };
 
@@ -294,7 +358,7 @@ export function useTempoMetronome({
       window.clearInterval(id);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [engineState.status, commitState, dispatchEvents]);
+  }, [isTicking, commitState, dispatchEvents]);
 
   const alternatingSide = getAlternatingSideLabel(
     repUnit,

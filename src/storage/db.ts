@@ -74,10 +74,35 @@ export class BodyOSDB extends Dexie {
       localSettings: 'key',
       activeSessions: 'slot',
     });
+
+    this.on('versionchange', () => {
+      // 其他标签页升级 schema 时释放连接，同时保留 disableAutoOpen: false 允许后续事务自动重连
+      this.close({ disableAutoOpen: false });
+    });
+    this.on('blocked', () => {
+      // 静默捕获阻塞事件，防止未处理异常中断应用
+    });
   }
 }
 
 export const db = new BodyOSDB();
+
+let cachedDefaultState: StateFile | null = null;
+let cachedDefaultPlans: PlansFile | null = null;
+
+function getDefaultStateTemplate(): StateFile {
+  if (!cachedDefaultState) {
+    cachedDefaultState = createDefaultState();
+  }
+  return cachedDefaultState;
+}
+
+function getDefaultPlansTemplate(): PlansFile {
+  if (!cachedDefaultPlans) {
+    cachedDefaultPlans = createDefaultPlans();
+  }
+  return cachedDefaultPlans;
+}
 
 export function flattenStateToUnits(state: StateFile): UnitRow[] {
   const rows: UnitRow[] = [
@@ -265,7 +290,7 @@ export async function ensureSeeded(database: BodyOSDB = db): Promise<void> {
 }
 
 function hydrateStateFromRows(rows: UnitRow[]): StateFile {
-  const base = createDefaultState();
+  const base = getDefaultStateTemplate();
   const exerciseResistance: StateFile['exerciseResistance'] = { ...base.exerciseResistance };
   const rehabStates: StateFile['rehabStates'] = { ...base.rehabStates };
   const exerciseVideos: NonNullable<StateFile['exerciseVideos']> = {
@@ -313,7 +338,7 @@ export async function loadStateFile(database: BodyOSDB = db): Promise<StateFile>
 }
 
 function hydratePlansFromRows(rows: UnitRow[], templateVersion: string): PlansFile {
-  const base = createDefaultPlans();
+  const base = getDefaultPlansTemplate();
   const sessions: PlansFile['sessions'] = {};
   const flows: PlansFile['flows'] = {};
   const rehabModules: PlansFile['rehabModules'] = {};
@@ -405,6 +430,124 @@ export async function tombstoneStateUnit<T extends object>(
       });
       await markSyncFileDirty(database, 'state.json');
       return unit;
+    },
+  );
+}
+
+export async function putStateUnitsBatch(
+  database: BodyOSDB,
+  entries: Array<{ key: string; payload: object }>,
+  nowMs?: number,
+): Promise<Map<string, Unit & Record<string, unknown>>> {
+  if (entries.length === 0) return new Map();
+  return database.transaction(
+    'rw',
+    database.localSettings,
+    database.stateUnits,
+    database.syncFiles,
+    async () => {
+      const written = new Map<string, Unit & Record<string, unknown>>();
+      const rows: UnitRow[] = [];
+      for (const entry of entries) {
+        const { updatedAt, updatedBy } = await stampNextClockInTx(database, nowMs);
+        const unit = {
+          ...(entry.payload as Record<string, unknown>),
+          updatedAt,
+          updatedBy,
+        } as Unit & Record<string, unknown>;
+        rows.push({ key: entry.key, value: unit });
+        written.set(entry.key, unit);
+      }
+      await database.stateUnits.bulkPut(rows);
+      await markSyncFileDirty(database, 'state.json');
+      return written;
+    },
+  );
+}
+
+/**
+ * 原子提交周期结算：在单个 Dexie rw 事务内同时写入结算记录与所有动作负重档位变更，
+ * 杜绝中途失败造成结算日志已落盘但部分动作未晋升的半提交状态。
+ */
+export async function commitCycleSettlementTransaction(
+  database: BodyOSDB,
+  settlement: Omit<CycleSettlement, 'id' | 'updatedAt' | 'updatedBy'>,
+  resistanceUpdates: Array<{ exerciseId: string; payload: object }>,
+  nowMs?: number,
+): Promise<{
+  record: StoredSettlement;
+  writtenUnits: Map<string, Unit & Record<string, unknown>>;
+}> {
+  const month = toMonthKey(settlement.date);
+  const id = `settlement-cycle-${settlement.cycle}`;
+  return database.transaction(
+    'rw',
+    [database.localSettings, database.settlements, database.stateUnits, database.syncFiles],
+    async () => {
+      const settlementClock = await stampNextClockInTx(database, nowMs);
+      const record: StoredSettlement = {
+        ...settlement,
+        id,
+        month,
+        updatedAt: settlementClock.updatedAt,
+        updatedBy: settlementClock.updatedBy,
+      };
+      await database.settlements.put(record);
+      await markSyncFileDirty(database, `logs/${month}.json`);
+
+      const writtenUnits = new Map<string, Unit & Record<string, unknown>>();
+      if (resistanceUpdates.length > 0) {
+        const rows: UnitRow[] = [];
+        for (const item of resistanceUpdates) {
+          const clock = await stampNextClockInTx(database, nowMs);
+          const unit = {
+            ...(item.payload as Record<string, unknown>),
+            updatedAt: clock.updatedAt,
+            updatedBy: clock.updatedBy,
+          } as Unit & Record<string, unknown>;
+          const key = `exerciseResistance:${item.exerciseId}`;
+          rows.push({ key, value: unit });
+          writtenUnits.set(item.exerciseId, unit);
+        }
+        await database.stateUnits.bulkPut(rows);
+        await markSyncFileDirty(database, 'state.json');
+      }
+
+      return { record, writtenUnits };
+    },
+  );
+}
+
+/**
+ * 原子提交首次引导配置（profile + equipment + 初始动作负重 + onboardingDone）。
+ */
+export async function commitOnboardingTransaction(
+  database: BodyOSDB,
+  entries: Array<{ key: string; payload: object }>,
+  nowMs?: number,
+): Promise<Map<string, Unit & Record<string, unknown>>> {
+  return database.transaction(
+    'rw',
+    [database.localSettings, database.stateUnits, database.syncFiles],
+    async () => {
+      const written = new Map<string, Unit & Record<string, unknown>>();
+      const rows: UnitRow[] = [];
+      for (const entry of entries) {
+        const { updatedAt, updatedBy } = await stampNextClockInTx(database, nowMs);
+        const unit = {
+          ...(entry.payload as Record<string, unknown>),
+          updatedAt,
+          updatedBy,
+        } as Unit & Record<string, unknown>;
+        rows.push({ key: entry.key, value: unit });
+        written.set(entry.key, unit);
+      }
+      if (rows.length > 0) {
+        await database.stateUnits.bulkPut(rows);
+        await markSyncFileDirty(database, 'state.json');
+      }
+      await database.localSettings.put({ key: 'onboardingDone', value: true });
+      return written;
     },
   );
 }
@@ -655,17 +798,128 @@ export async function loadLogsMonthFile(
 
 export async function listLocalLogMonths(database: BodyOSDB): Promise<string[]> {
   const [w, r, c, q, s] = await Promise.all([
-    database.workouts.toArray(),
-    database.rehabLogs.toArray(),
-    database.checkIns.toArray(),
-    database.queueEvents.toArray(),
-    database.settlements.toArray(),
+    database.workouts.orderBy('month').uniqueKeys(),
+    database.rehabLogs.orderBy('month').uniqueKeys(),
+    database.checkIns.orderBy('month').uniqueKeys(),
+    database.queueEvents.orderBy('month').uniqueKeys(),
+    database.settlements.orderBy('month').uniqueKeys(),
   ]);
   const months = new Set<string>();
-  for (const row of [...w, ...r, ...c, ...q, ...s]) {
-    if (row.month) months.add(row.month);
+  for (const key of [...w, ...r, ...c, ...q, ...s]) {
+    if (typeof key === 'string' && key) months.add(key);
   }
   return Array.from(months).sort();
+}
+
+/**
+ * 原子全量覆盖本地数据（供 forcePullAll 在全量远端拉取校验通过后单事务提交，杜绝半覆盖状态）。
+ */
+export async function replaceAllRemoteDataTransaction(
+  database: BodyOSDB,
+  payload: {
+    state?: { data: StateFile; sha?: string };
+    plans?: { data: PlansFile; sha?: string };
+    logMonths: Array<{ file: LogsMonthFile; sha?: string }>;
+    removeMonths: string[];
+    syncedAt: ISO;
+  },
+): Promise<void> {
+  await database.transaction(
+    'rw',
+    [
+      database.stateUnits,
+      database.planUnits,
+      database.workouts,
+      database.rehabLogs,
+      database.checkIns,
+      database.queueEvents,
+      database.settlements,
+      database.localSettings,
+      database.syncFiles,
+      database.syncDirs,
+    ],
+    async () => {
+      await database.syncDirs.clear();
+
+      if (payload.state) {
+        await database.stateUnits.clear();
+        await database.stateUnits.bulkPut(flattenStateToUnits(payload.state.data));
+        await database.syncFiles.put({
+          path: 'state.json',
+          sha: payload.state.sha,
+          dirty: false,
+          localRevision: 0,
+          syncedRevision: 0,
+          lastSyncedAt: payload.syncedAt,
+          lastError: undefined,
+        });
+      }
+
+      if (payload.plans) {
+        await database.planUnits.clear();
+        await database.planUnits.bulkPut(flattenPlansToUnits(payload.plans.data));
+        await database.localSettings.put({
+          key: 'templateVersion',
+          value: payload.plans.data.templateVersion,
+        });
+        await database.syncFiles.put({
+          path: 'plans.json',
+          sha: payload.plans.sha,
+          dirty: false,
+          localRevision: 0,
+          syncedRevision: 0,
+          lastSyncedAt: payload.syncedAt,
+          lastError: undefined,
+        });
+      }
+
+      for (const item of payload.logMonths) {
+        const m = item.file.month;
+        await Promise.all([
+          database.workouts.where('month').equals(m).delete(),
+          database.rehabLogs.where('month').equals(m).delete(),
+          database.checkIns.where('month').equals(m).delete(),
+          database.queueEvents.where('month').equals(m).delete(),
+          database.settlements.where('month').equals(m).delete(),
+        ]);
+        if (item.file.workouts.length > 0) {
+          await database.workouts.bulkPut(item.file.workouts.map((x) => ({ ...x, month: m })));
+        }
+        if (item.file.rehab.length > 0) {
+          await database.rehabLogs.bulkPut(item.file.rehab.map((x) => ({ ...x, month: m })));
+        }
+        if (item.file.checkIns.length > 0) {
+          await database.checkIns.bulkPut(item.file.checkIns.map((x) => ({ ...x, month: m })));
+        }
+        if (item.file.queueEvents.length > 0) {
+          await database.queueEvents.bulkPut(item.file.queueEvents.map((x) => ({ ...x, month: m })));
+        }
+        if (item.file.settlements.length > 0) {
+          await database.settlements.bulkPut(item.file.settlements.map((x) => ({ ...x, month: m })));
+        }
+        await database.syncFiles.put({
+          path: `logs/${m}.json`,
+          sha: item.sha,
+          dirty: false,
+          localRevision: 0,
+          syncedRevision: 0,
+          lastSyncedAt: payload.syncedAt,
+          lastError: undefined,
+        });
+      }
+
+      for (const m of payload.removeMonths) {
+        await Promise.all([
+          database.workouts.where('month').equals(m).delete(),
+          database.rehabLogs.where('month').equals(m).delete(),
+          database.checkIns.where('month').equals(m).delete(),
+          database.queueEvents.where('month').equals(m).delete(),
+          database.settlements.where('month').equals(m).delete(),
+          database.syncFiles.delete(`logs/${m}.json`),
+        ]);
+      }
+    },
+  );
 }
 
 export async function replaceStateFromMerged(
@@ -981,7 +1235,9 @@ export async function atomicMergeLogsMonth(
         await database.queueEvents.bulkPut(merged.queueEvents.map((x) => ({ ...x, month: m })));
       }
       if (merged.settlements.length > 0) {
-        await database.settlements.bulkPut(merged.settlements.map((x) => ({ ...x, month: m })));
+        await database.settlements.bulkPut(
+          merged.settlements.map((x) => ({ ...x, month: toMonthKey(x.date) || m })),
+        );
       }
 
       if (metaUpdate) {
@@ -1060,158 +1316,17 @@ export async function resetAllLocalData(
   await setLocalSetting(database, 'onboardingDone', true);
 }
 
-// ───────── 存储持久化与 Cache Storage 精确统计 ─────────
-export async function requestStoragePersistence(): Promise<{
-  supported: boolean;
-  persisted: boolean;
-}> {
-  if (typeof navigator === 'undefined' || !navigator.storage?.persist) {
-    return { supported: false, persisted: false };
-  }
-  try {
-    const already = await navigator.storage.persisted();
-    if (already) return { supported: true, persisted: true };
-    const granted = await navigator.storage.persist();
-    return { supported: true, persisted: granted };
-  } catch {
-    return { supported: true, persisted: false };
-  }
-}
-
-export const EXERCISE_IMAGE_CACHE_NAME = 'bodyos-exercise-images';
-
-const EXERCISE_IMAGE_PATH_RE = /(?:^|\/)exercises\/.+\.(?:jpg|jpeg|png|webp)$/i;
-
-export function isExerciseImageUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url, 'http://localhost');
-    return EXERCISE_IMAGE_PATH_RE.test(parsed.pathname);
-  } catch {
-    return EXERCISE_IMAGE_PATH_RE.test(url.split('?')[0] ?? url);
-  }
-}
-
-export interface CacheBucketStat {
-  bytes: number;
-  entries: number;
-}
-
-export interface OfflineCacheBreakdown {
-  supported: boolean;
-  exerciseImages: CacheBucketStat;
-  appShell: CacheBucketStat;
-}
-
-async function measureResponseBytes(response: Response): Promise<number> {
-  const header = response.headers?.get('content-length');
-  if (header !== null && header !== undefined && header.trim() !== '') {
-    const parsed = Number.parseInt(header, 10);
-    if (Number.isFinite(parsed) && parsed >= 0) {
-      return parsed;
-    }
-  }
-  try {
-    const blob = await response.clone().blob();
-    return Number.isFinite(blob.size) && blob.size >= 0 ? blob.size : 0;
-  } catch {
-    return 0;
-  }
-}
-
-function resolveCacheStorage(cacheStorage?: CacheStorage): CacheStorage | undefined {
-  if (cacheStorage) return cacheStorage;
-  if (typeof window !== 'undefined' && 'caches' in window) {
-    return window.caches;
-  }
-  return undefined;
-}
-
-export async function getOfflineCacheBreakdown(
-  cacheStorage?: CacheStorage,
-): Promise<OfflineCacheBreakdown> {
-  const cachesApi = resolveCacheStorage(cacheStorage);
-  if (!cachesApi) {
-    return {
-      supported: false,
-      exerciseImages: { bytes: 0, entries: 0 },
-      appShell: { bytes: 0, entries: 0 },
-    };
-  }
-  const exerciseImages: CacheBucketStat = { bytes: 0, entries: 0 };
-  const appShell: CacheBucketStat = { bytes: 0, entries: 0 };
-  try {
-    const names = await cachesApi.keys();
-    for (const name of names) {
-      const cache = await cachesApi.open(name);
-      const requests = await cache.keys();
-      for (const req of requests) {
-        const resp = await cache.match(req);
-        const bytes = resp ? await measureResponseBytes(resp) : 0;
-        if (name === EXERCISE_IMAGE_CACHE_NAME || isExerciseImageUrl(req.url)) {
-          exerciseImages.bytes += bytes;
-          exerciseImages.entries += 1;
-        } else {
-          appShell.bytes += bytes;
-          appShell.entries += 1;
-        }
-      }
-    }
-    return { supported: true, exerciseImages, appShell };
-  } catch {
-    return { supported: false, exerciseImages, appShell };
-  }
-}
-
-export async function clearExerciseImageCache(
-  cacheStorage?: CacheStorage,
-): Promise<{ deletedEntries: number }> {
-  const cachesApi = resolveCacheStorage(cacheStorage);
-  if (!cachesApi) return { deletedEntries: 0 };
-
-  let deletedEntries = 0;
-  try {
-    const names = await cachesApi.keys();
-    for (const name of names) {
-      if (name === EXERCISE_IMAGE_CACHE_NAME) {
-        const cache = await cachesApi.open(name);
-        const keys = await cache.keys();
-        deletedEntries += keys.length;
-        await cachesApi.delete(name);
-        continue;
-      }
-      const cache = await cachesApi.open(name);
-      const keys = await cache.keys();
-      for (const req of keys) {
-        if (isExerciseImageUrl(req.url)) {
-          const removed = await cache.delete(req);
-          if (removed) deletedEntries += 1;
-        }
-      }
-    }
-  } catch {
-    // ignore cache clear errors
-  }
-  return { deletedEntries };
-}
-
-export async function clearOfflineResourceCaches(): Promise<number> {
-  let deletedBuckets = 0;
-  if (typeof window !== 'undefined' && 'caches' in window) {
-    try {
-      const names = await window.caches.keys();
-      const results = await Promise.all(names.map((name) => window.caches.delete(name)));
-      deletedBuckets = results.filter(Boolean).length;
-    } catch {
-      // ignore cache clear errors
-    }
-  }
-  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-    try {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map((r) => r.unregister()));
-    } catch {
-      // ignore sw unregister errors
-    }
-  }
-  return deletedBuckets;
-}
+// ───────── 存储持久化与 Cache Storage 精确统计（已拆至 cacheStorage.ts，保持兼容重导出） ─────────
+export {
+  clearAppShellCaches,
+  clearExerciseImageCache,
+  clearOfflineResourceCaches,
+  EXERCISE_IMAGE_CACHE_NAME,
+  getOfflineCacheBreakdown,
+  isExerciseImageUrl,
+  pruneLegacyJpgExerciseCache,
+  requestStoragePersistence,
+  resetAppShellForUpdate,
+  type CacheBucketStat,
+  type OfflineCacheBreakdown,
+} from './cacheStorage';

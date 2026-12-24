@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  shouldTriggerFiveSecondsCue,
-  shouldTriggerHoldLastRepsCue,
-} from '../domain/flowGuidance';
+  adjustStepTimerSec,
+  createIdleStepTimerState,
+  getStepTimerVisualPhase,
+  pauseStepTimer,
+  resumeStepTimer,
+  skipStepTimerWait,
+  startStepTimer,
+  tickStepTimer,
+  type BreathGuideState,
+  type StepTimerConfig,
+  type StepTimerEngineState,
+  type StepTimerEvent,
+  type StepTimerStatus,
+} from '../domain/stepTimerEngine';
 import type { AudioCuesApi } from './useAudioCues';
 
-export type StepTimerStatus = 'idle' | 'prep' | 'running' | 'paused' | 'switch-side' | 'done';
-
-export interface BreathGuideState {
-  phase: 'inhale' | 'exhale';
-  progressPct: number;
-  secLeft: number;
-}
+export type { BreathGuideState, StepTimerStatus };
 
 export interface UnifiedStepTimerOptions {
   /** 切换步骤时重置 */
@@ -30,11 +35,6 @@ export interface UnifiedStepTimerOptions {
   audio: AudioCuesApi;
   onFlash?: (tone?: 'accent' | 'timer' | 'rehab') => void;
   onComplete: () => void;
-  /** 切换至新 stepKey 后是否自动进入 3 秒预备并开始计时 */
-  autoStart?: boolean;
-  onAutoStartConsumed?: () => void;
-  /** 本项完成后若自动切到下一项，合并播报下一项名称 */
-  nextStepName?: string;
 }
 
 export interface UnifiedStepTimerApi {
@@ -49,7 +49,7 @@ export interface UnifiedStepTimerApi {
   holdRepsDone: number;
   holdTargetReps: number;
   holdSecLeft: number;
-  // Breath guide
+  // Breath guide (1Hz 更新，进度条由 CSS 动画驱动)
   breath: BreathGuideState | null;
   // Visual CSS phase for Anatomy two-panel
   visualPhase: 'idle' | 'start' | 'peak';
@@ -61,14 +61,10 @@ export interface UnifiedStepTimerApi {
   adjustSec: (delta: number) => void;
 }
 
-const PREP_SEC = 3;
-const SWITCH_SIDE_SEC = 5;
-const HOLD_RELAX_SEC = 2;
-
 /**
- * 统一防漂移步骤计时引擎（供静态拉伸、计时康复、保持类康复、长途开车急救共用）：
- * - 全部使用绝对时间戳驱动，彻底修复旧版 RehabRunner 保持计时的 1 秒死循环 Bug
- * - 统一提供 3-2-1 摆姿预备、暂停/继续、-10s/+10s 微调、单侧 5 秒换边缓冲、4-6 深呼吸引导
+ * 统一防漂移步骤计时引擎 Hook（基于纯状态机 stepTimerEngine）：
+ * - 全部使用绝对时间戳驱动，且仅在显示秒数/相位变更时触发 React 重渲染（呼吸模式从 ~8.3fps 降至 1fps）
+ * - 单一 isTicking 依赖，切相不销毁重建 interval
  */
 export function useUnifiedStepTimer({
   stepKey,
@@ -82,374 +78,178 @@ export function useUnifiedStepTimer({
   audio,
   onFlash,
   onComplete,
-  autoStart = false,
-  onAutoStartConsumed,
-  nextStepName,
 }: UnifiedStepTimerOptions): UnifiedStepTimerApi {
-  const [status, setStatus] = useState<StepTimerStatus>('idle');
-  const [side, setSide] = useState<1 | 2>(1);
-  const [prepSecLeft, setPrepSecLeft] = useState(PREP_SEC);
-  const [switchSecLeft, setSwitchSecLeft] = useState(SWITCH_SIDE_SEC);
-  const [remainingSec, setRemainingSec] = useState(durationSec);
-  const [totalSec, setTotalSec] = useState(durationSec);
-
-  const [holdPhase, setHoldPhase] = useState<'hold' | 'relax'>('hold');
-  const [holdRepsDone, setHoldRepsDone] = useState(0);
-  const [holdSecLeft, setHoldSecLeft] = useState(holdSecPerRep);
-  const [breath, setBreath] = useState<BreathGuideState | null>(null);
-
-  const optsRef = useRef({
+  const configRef = useRef<StepTimerConfig>({
     mode,
     durationSec,
     holdSecPerRep,
     targetReps,
     perSide,
     enableBreathGuide,
-    breathAudioEnabled,
-    audio,
-    onFlash,
-    onComplete,
-    autoStart,
-    onAutoStartConsumed,
-    nextStepName,
   });
-  optsRef.current = {
+  configRef.current = {
     mode,
     durationSec,
     holdSecPerRep,
     targetReps,
     perSide,
     enableBreathGuide,
-    breathAudioEnabled,
-    audio,
-    onFlash,
-    onComplete,
-    autoStart,
-    onAutoStartConsumed,
-    nextStepName,
   };
 
-  // 所有计时基准使用绝对时间戳（毫秒）
-  const engineRef = useRef({
-    status: 'idle' as StepTimerStatus,
-    side: 1 as 1 | 2,
-    phaseEndMs: 0,
-    phaseStartMs: 0,
-    pausedAtMs: 0,
-    pausedRemainingMs: 0,
-    totalSec: durationSec,
-    lastSpokenPrep: -1,
-    lastBreathPhase: '' as '' | 'inhale' | 'exhale',
-    fiveSecCueFired: false,
-    // hold mode
-    holdPhase: 'hold' as 'hold' | 'relax',
-    holdRepsDone: 0,
+  const cbRef = useRef({
+    breathAudioEnabled,
+    audio,
+    onFlash,
+    onComplete,
   });
+  cbRef.current = {
+    breathAudioEnabled,
+    audio,
+    onFlash,
+    onComplete,
+  };
+
+  const [engineState, setEngineState] = useState<StepTimerEngineState>(() =>
+    createIdleStepTimerState(configRef.current),
+  );
+  const stateRef = useRef<StepTimerEngineState>(engineState);
+  const stepKeyRef = useRef(stepKey);
+  stepKeyRef.current = stepKey;
+  const activeStepKeyRef = useRef<string | null>(null);
+  const mountedRef = useRef(false);
+
+  const commitState = useCallback((next: StepTimerEngineState) => {
+    stateRef.current = next;
+    setEngineState(next);
+  }, []);
+
+  const dispatchEvents = useCallback((events: StepTimerEvent[]) => {
+    const { audio: a, onFlash: flash, onComplete: done, breathAudioEnabled: breathAudio } =
+      cbRef.current;
+    for (const ev of events) {
+      switch (ev.type) {
+        case 'prep-beat':
+          a.playPrepBeat(ev.count);
+          break;
+        case 'start-cue':
+          a.playStartCue();
+          break;
+        case 'five-seconds':
+          a.playFiveSecondsCue();
+          break;
+        case 'breath-cue':
+          if (breathAudio) a.playBreathCue(ev.phase);
+          break;
+        case 'switch-side':
+          a.playSwitchSide();
+          flash?.(ev.tone);
+          break;
+        case 'hold-phase':
+          a.playMetronomePhase(ev.phase);
+          break;
+        case 'last-reps':
+          a.playLastRepsCue();
+          break;
+        case 'complete':
+          a.playSetComplete();
+          flash?.('accent');
+          done();
+          break;
+      }
+    }
+  }, []);
+
+  const resetToIdle = useCallback(
+    (preserveCompletion: boolean) => {
+      const prevStatus = stateRef.current.status;
+      activeStepKeyRef.current = null;
+      if (prevStatus !== 'idle' && prevStatus !== 'done') {
+        cbRef.current.audio.cancelSpeech(
+          preserveCompletion ? { preserveCompletion: true } : undefined,
+        );
+      }
+      if (prevStatus !== 'idle') {
+        commitState(createIdleStepTimerState(configRef.current));
+      }
+    },
+    [commitState],
+  );
 
   const stop = useCallback(() => {
-    const dur = optsRef.current.durationSec;
-    engineRef.current = {
-      status: 'idle',
-      side: 1,
-      phaseEndMs: 0,
-      phaseStartMs: 0,
-      pausedAtMs: 0,
-      pausedRemainingMs: 0,
-      totalSec: dur,
-      lastSpokenPrep: -1,
-      lastBreathPhase: '',
-      fiveSecCueFired: false,
-      holdPhase: 'hold',
-      holdRepsDone: 0,
-    };
-    setStatus('idle');
-    setSide(1);
-    setPrepSecLeft(PREP_SEC);
-    setSwitchSecLeft(SWITCH_SIDE_SEC);
-    setRemainingSec(dur);
-    setTotalSec(dur);
-    setHoldPhase('hold');
-    setHoldRepsDone(0);
-    setHoldSecLeft(optsRef.current.holdSecPerRep);
-    setBreath(null);
-  }, []);
-
-  const enterRunning = useCallback((forSide: 1 | 2) => {
-    const now = Date.now();
-    const { mode: m, durationSec: dur, holdSecPerRep: holdSec, audio: a } = optsRef.current;
-    engineRef.current.status = 'running';
-    engineRef.current.side = forSide;
-    engineRef.current.phaseStartMs = now;
-    engineRef.current.lastBreathPhase = '';
-    engineRef.current.fiveSecCueFired = false;
-    setSide(forSide);
-    setStatus('running');
-
-    if (m === 'timed') {
-      engineRef.current.totalSec = dur;
-      engineRef.current.phaseEndMs = now + dur * 1000;
-      // 预置首段呼吸为 'inhale'，避免刚进入 running 时与 playBreathCue('inhale') 同帧重叠
-      engineRef.current.lastBreathPhase = 'inhale';
-      setTotalSec(dur);
-      setRemainingSec(dur);
-      a.playStartCue();
-    } else {
-      engineRef.current.holdPhase = 'hold';
-      engineRef.current.holdRepsDone = 0;
-      engineRef.current.phaseEndMs = now + holdSec * 1000;
-      setHoldPhase('hold');
-      setHoldRepsDone(0);
-      setHoldSecLeft(holdSec);
-      a.playStartCue();
-    }
-  }, []);
+    resetToIdle(false);
+  }, [resetToIdle]);
 
   const start = useCallback(() => {
-    const now = Date.now();
-    optsRef.current.audio.unlock();
-    engineRef.current = {
-      ...engineRef.current,
-      status: 'prep',
-      side: 1,
-      phaseStartMs: now,
-      phaseEndMs: now + PREP_SEC * 1000,
-      pausedRemainingMs: 0,
-      lastSpokenPrep: PREP_SEC,
-      lastBreathPhase: '',
-      fiveSecCueFired: false,
-      holdPhase: 'hold',
-      holdRepsDone: 0,
-    };
-    setStatus('prep');
-    setSide(1);
-    setPrepSecLeft(PREP_SEC);
-    optsRef.current.audio.playPrepBeat(PREP_SEC);
-  }, []);
+    cbRef.current.audio.unlock();
+    activeStepKeyRef.current = stepKeyRef.current;
+    const { state, events } = startStepTimer(configRef.current, Date.now());
+    commitState(state);
+    dispatchEvents(events);
+  }, [commitState, dispatchEvents]);
 
   useEffect(() => {
-    stop();
-    if (!optsRef.current.autoStart) return;
-    optsRef.current.onAutoStartConsumed?.();
-    const timer = window.setTimeout(() => {
-      start();
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [stepKey, durationSec, holdSecPerRep, stop, start]);
-
-  const skipPrep = useCallback(() => {
-    const st = engineRef.current.status;
-    if (st === 'prep') {
-      enterRunning(1);
-    } else if (st === 'switch-side') {
-      enterRunning(2);
-    }
-  }, [enterRunning]);
-
-  const pause = useCallback(() => {
-    if (engineRef.current.status !== 'running') return;
-    const now = Date.now();
-    const remMs = Math.max(200, engineRef.current.phaseEndMs - now);
-    engineRef.current.pausedAtMs = now;
-    engineRef.current.pausedRemainingMs = remMs;
-    engineRef.current.status = 'paused';
-    setStatus('paused');
-  }, []);
-
-  const resume = useCallback(() => {
-    if (engineRef.current.status !== 'paused') return;
-    const now = Date.now();
-    optsRef.current.audio.unlock();
-    if (engineRef.current.pausedAtMs > 0) {
-      engineRef.current.phaseStartMs += Math.max(0, now - engineRef.current.pausedAtMs);
-      engineRef.current.pausedAtMs = 0;
-    }
-    engineRef.current.phaseEndMs = now + engineRef.current.pausedRemainingMs;
-    engineRef.current.status = 'running';
-    setStatus('running');
-  }, []);
-
-  const adjustSec = useCallback((delta: number) => {
-    if (optsRef.current.mode !== 'timed') return;
-    const st = engineRef.current.status;
-    if (st === 'running') {
-      const now = Date.now();
-      const currentRemMs = Math.max(0, engineRef.current.phaseEndMs - now);
-      const nextRemMs =
-        delta < 0
-          ? Math.max(1000, Math.min(currentRemMs, currentRemMs + delta * 1000))
-          : Math.max(5000, currentRemMs + delta * 1000);
-      engineRef.current.phaseEndMs = now + nextRemMs;
-      const nextRemSec = Math.ceil(nextRemMs / 1000);
-      if (nextRemSec > engineRef.current.totalSec) {
-        engineRef.current.totalSec = nextRemSec;
-        setTotalSec(nextRemSec);
-      }
-      if (nextRemSec > 5) {
-        engineRef.current.fiveSecCueFired = false;
-      }
-      setRemainingSec(nextRemSec);
-    } else if (st === 'paused') {
-      const currentRemMs = engineRef.current.pausedRemainingMs;
-      const nextRemMs =
-        delta < 0
-          ? Math.max(1000, Math.min(currentRemMs, currentRemMs + delta * 1000))
-          : Math.max(5000, currentRemMs + delta * 1000);
-      engineRef.current.pausedRemainingMs = nextRemMs;
-      const nextRemSec = Math.ceil(nextRemMs / 1000);
-      if (nextRemSec > engineRef.current.totalSec) {
-        engineRef.current.totalSec = nextRemSec;
-        setTotalSec(nextRemSec);
-      }
-      if (nextRemSec > 5) {
-        engineRef.current.fiveSecCueFired = false;
-      }
-      setRemainingSec(nextRemSec);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (status !== 'prep' && status !== 'running' && status !== 'switch-side') {
+    if (!mountedRef.current) {
+      mountedRef.current = true;
       return;
     }
+    resetToIdle(true);
+  }, [stepKey, durationSec, holdSecPerRep, resetToIdle]);
+
+  const skipPrep = useCallback(() => {
+    if (activeStepKeyRef.current !== stepKeyRef.current) return;
+    cbRef.current.audio.unlock();
+    const { state, events } = skipStepTimerWait(stateRef.current, configRef.current, Date.now());
+    if (state !== stateRef.current) {
+      commitState(state);
+      dispatchEvents(events);
+    }
+  }, [commitState, dispatchEvents]);
+
+  const pause = useCallback(() => {
+    if (activeStepKeyRef.current !== stepKeyRef.current) return;
+    cbRef.current.audio.cancelSpeech();
+    const next = pauseStepTimer(stateRef.current, Date.now());
+    if (next !== stateRef.current) {
+      commitState(next);
+    }
+  }, [commitState]);
+
+  const resume = useCallback(() => {
+    if (activeStepKeyRef.current !== stepKeyRef.current) return;
+    cbRef.current.audio.unlock();
+    const next = resumeStepTimer(stateRef.current, Date.now());
+    if (next !== stateRef.current) {
+      commitState(next);
+    }
+  }, [commitState]);
+
+  const adjustSec = useCallback(
+    (delta: number) => {
+      if (activeStepKeyRef.current !== stepKeyRef.current) return;
+      const next = adjustStepTimerSec(stateRef.current, configRef.current, delta, Date.now());
+      if (next !== stateRef.current) {
+        commitState(next);
+      }
+    },
+    [commitState],
+  );
+
+  const isTicking =
+    engineState.status === 'prep' ||
+    engineState.status === 'running' ||
+    engineState.status === 'switch-side';
+
+  useEffect(() => {
+    if (!isTicking) return;
 
     const tick = () => {
-      const now = Date.now();
-      const eng = engineRef.current;
-      const opts = optsRef.current;
-
-      if (eng.status === 'prep') {
-        const rem = Math.max(0, Math.ceil((eng.phaseEndMs - now) / 1000));
-        setPrepSecLeft(rem);
-        if (rem > 0 && rem < eng.lastSpokenPrep) {
-          eng.lastSpokenPrep = rem;
-          opts.audio.playPrepBeat(rem);
-        } else if (rem <= 0) {
-          enterRunning(1);
-        }
-        return;
+      if (activeStepKeyRef.current !== stepKeyRef.current) return;
+      const { state, events } = tickStepTimer(stateRef.current, configRef.current, Date.now());
+      if (state !== stateRef.current) {
+        commitState(state);
       }
-
-      if (eng.status === 'switch-side') {
-        const rem = Math.max(0, Math.ceil((eng.phaseEndMs - now) / 1000));
-        setSwitchSecLeft(rem);
-        if (rem > 0 && rem <= 3 && rem < eng.lastSpokenPrep) {
-          eng.lastSpokenPrep = rem;
-          opts.audio.playPrepBeat(rem);
-        } else if (rem <= 0) {
-          enterRunning(2);
-        }
-        return;
-      }
-
-      if (eng.status !== 'running') return;
-
-      if (opts.mode === 'timed') {
-        const remMs = Math.max(0, eng.phaseEndMs - now);
-        const rem = Math.ceil(remMs / 1000);
-        setRemainingSec(rem);
-
-        const firedFiveSecNow = shouldTriggerFiveSecondsCue(
-          eng.totalSec,
-          rem,
-          eng.fiveSecCueFired,
-        );
-        if (firedFiveSecNow) {
-          eng.fiveSecCueFired = true;
-          opts.audio.playFiveSecondsCue();
-        }
-
-        // 4-6 深呼吸引导
-        if (opts.enableBreathGuide && remMs > 0) {
-          const elapsedInRun = Math.max(0, (now - eng.phaseStartMs) / 1000);
-          const cyclePos = elapsedInRun % 10;
-          const isInhale = cyclePos < 4;
-          const bPhase: 'inhale' | 'exhale' = isInhale ? 'inhale' : 'exhale';
-          const progressPct = isInhale ? (cyclePos / 4) * 100 : ((cyclePos - 4) / 6) * 100;
-          const secLeft = isInhale ? Math.ceil(4 - cyclePos) : Math.ceil(10 - cyclePos);
-          setBreath({ phase: bPhase, progressPct, secLeft });
-          if (eng.lastBreathPhase !== bPhase) {
-            eng.lastBreathPhase = bPhase;
-            if (opts.breathAudioEnabled && !firedFiveSecNow) {
-              opts.audio.playBreathCue(bPhase);
-            }
-          }
-        } else {
-          setBreath(null);
-        }
-
-        if (remMs <= 0) {
-          if (opts.perSide && eng.side === 1) {
-            eng.status = 'switch-side';
-            eng.phaseStartMs = now;
-            eng.phaseEndMs = now + SWITCH_SIDE_SEC * 1000;
-            eng.lastSpokenPrep = SWITCH_SIDE_SEC + 1;
-            setStatus('switch-side');
-            setSwitchSecLeft(SWITCH_SIDE_SEC);
-            setBreath(null);
-            opts.audio.playSwitchSide();
-            opts.onFlash?.('timer');
-          } else {
-            eng.status = 'done';
-            setStatus('done');
-            setBreath(null);
-            opts.audio.playSetComplete(opts.nextStepName);
-            opts.onFlash?.('accent');
-            opts.onComplete();
-          }
-        }
-        return;
-      }
-
-      // Hold-Rep 模式（每次保持 holdSecPerRep 秒 + 放松 2 秒，自动累计次数）
-      const remMs = Math.max(0, eng.phaseEndMs - now);
-      const rem = Math.ceil(remMs / 1000);
-      setHoldSecLeft(rem);
-
-      if (remMs <= 0) {
-        if (eng.holdPhase === 'hold') {
-          const nextDone = eng.holdRepsDone + 1;
-          eng.holdRepsDone = nextDone;
-          setHoldRepsDone(nextDone);
-
-          if (nextDone >= opts.targetReps) {
-            if (opts.perSide && eng.side === 1) {
-              eng.status = 'switch-side';
-              eng.phaseStartMs = now;
-              eng.phaseEndMs = now + SWITCH_SIDE_SEC * 1000;
-              eng.lastSpokenPrep = SWITCH_SIDE_SEC + 1;
-              setStatus('switch-side');
-              setSwitchSecLeft(SWITCH_SIDE_SEC);
-              opts.audio.playSwitchSide();
-              opts.onFlash?.('rehab');
-            } else {
-              eng.status = 'done';
-              setStatus('done');
-              opts.audio.playSetComplete(opts.nextStepName);
-              opts.onFlash?.('accent');
-              opts.onComplete();
-            }
-          } else {
-            const prevEnd = eng.phaseEndMs;
-            const relaxDurMs = HOLD_RELAX_SEC * 1000;
-            eng.holdPhase = 'relax';
-            eng.phaseEndMs = prevEnd + relaxDurMs > now + 50 ? prevEnd + relaxDurMs : now + relaxDurMs;
-            setHoldPhase('relax');
-            setHoldSecLeft(HOLD_RELAX_SEC);
-            if (shouldTriggerHoldLastRepsCue(opts.targetReps, nextDone)) {
-              opts.audio.playLastRepsCue();
-            } else {
-              opts.audio.playMetronomePhase('eccentric');
-            }
-          }
-        } else {
-          const prevEnd = eng.phaseEndMs;
-          const holdDurMs = opts.holdSecPerRep * 1000;
-          eng.holdPhase = 'hold';
-          eng.phaseEndMs = prevEnd + holdDurMs > now + 50 ? prevEnd + holdDurMs : now + holdDurMs;
-          setHoldPhase('hold');
-          setHoldSecLeft(opts.holdSecPerRep);
-          opts.audio.playMetronomePhase('concentric');
-        }
+      if (events.length > 0) {
+        dispatchEvents(events);
       }
     };
 
@@ -463,31 +263,22 @@ export function useUnifiedStepTimer({
       window.clearInterval(id);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [status, enterRunning]);
+  }, [isTicking, commitState, dispatchEvents]);
 
-  const visualPhase: 'idle' | 'start' | 'peak' =
-    status === 'running'
-      ? mode === 'hold'
-        ? holdPhase === 'hold'
-          ? 'peak'
-          : 'start'
-        : 'peak'
-      : status === 'prep' || status === 'switch-side'
-        ? 'start'
-        : 'idle';
+  const visualPhase = getStepTimerVisualPhase(engineState.status, mode, engineState.holdPhase);
 
   return {
-    status,
-    side,
-    prepSecLeft,
-    switchSecLeft,
-    remainingSec,
-    totalSec,
-    holdPhase,
-    holdRepsDone,
+    status: engineState.status,
+    side: engineState.side,
+    prepSecLeft: engineState.prepSecLeft,
+    switchSecLeft: engineState.switchSecLeft,
+    remainingSec: engineState.remainingSec,
+    totalSec: engineState.totalSec,
+    holdPhase: engineState.holdPhase,
+    holdRepsDone: engineState.holdRepsDone,
     holdTargetReps: targetReps,
-    holdSecLeft,
-    breath,
+    holdSecLeft: engineState.holdSecLeft,
+    breath: engineState.breath,
     visualPhase,
     start,
     pause,

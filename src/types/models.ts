@@ -31,7 +31,7 @@ export interface SyncRecord extends Unit {
 export type TechniqueKind = '1.5-rep' | 'peak-hold-2s' | 'bottom-pause-2s';
 
 export interface ExerciseMedia {
-  /** 相对于 public/ 的单张解剖分步图路径，如 'exercises/anatomy/decline-deficit-pushup.jpg' */
+  /** 相对于 public/ 的单张解剖分步图路径，如 'exercises/anatomy/decline-deficit-pushup.webp' */
   src: string;
   /** 'two-panel': 16:9 左右双格（左=起始位，右=底部/顶峰位）；'single-closeup': 单格居中特写 */
   layout: 'two-panel' | 'single-closeup';

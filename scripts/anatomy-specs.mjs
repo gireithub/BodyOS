@@ -1,15 +1,15 @@
 /**
- * BodyOS 定制暗黑扁平矢量解剖分步图解 · 全量 81 张独立图 + 4 项精确复用真相源。
+ * BodyOS 定制暗黑扁平矢量解剖分步图解 · 全量 91 张独立图 + 6 项精确复用真相源。
  *
- * 覆盖全部 78 个基础动作 + 7 个 L4 独立变式（共 85 个动作位，零错配）：
- * - 60 张 16:9 左右双格动态图解（two-panel）
- * - 21 张 16:9 单格居中静态拉伸/等长保持特写（single-closeup）
- * - 4 项姿势完全一致的轻重量热身/L4 精确复用
+ * 覆盖全部 90 个基础动作 + 7 个 L4 独立变式（共 97 个动作位，零错配）：
+ * - 65 张 16:9 左右双格动态图解（two-panel）
+ * - 26 张 16:9 单格居中静态拉伸/等长保持特写（single-closeup）
+ * - 6 项姿势完全一致的轻重量热身/L4 精确复用
  */
 
 export const STYLE_REFERENCE_ASSETS = [
-  'public/exercises/anatomy/decline-deficit-pushup.jpg',
-  'public/exercises/anatomy/bulgarian-split-squat.jpg',
+  'public/exercises/anatomy/decline-deficit-pushup.webp',
+  'public/exercises/anatomy/bulgarian-split-squat.webp',
 ];
 
 export const STYLE_REFERENCE_PREFIX =
@@ -78,7 +78,7 @@ export const ANATOMY_REUSE_MAP = {
 };
 
 /**
- * 全部 81 张独立图解规格（60 张 two-panel + 21 张 single-closeup）。
+ * 全部 91 张独立图解规格（65 张 two-panel + 26 张 single-closeup）。
  */
 export const ANATOMY_SPECS = [
   // ════════════════════════════════════════════════════════════════
@@ -757,10 +757,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'gastrocnemius (upper calf) and Achilles tendon',
     secondaryMuscles: 'plantar arch and neutral ankle stabilizers',
     arrow: 'crisp electric lime green dashed upward vertical arrow behind the raised heels',
-    fallbackKey: 'rehab-slow-calf-raise',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'left',
-    fallbackPhaseLabels: ['直膝慢提', '微屈膝慢提'],
   },
   {
     key: 'rehab-slow-calf-raise-bent',
@@ -780,10 +776,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'lower soleus and Achilles tendon',
     secondaryMuscles: 'plantar arch and ankle neutral stabilizers',
     arrow: 'crisp electric lime green dashed upward vertical arrow behind the raised heels while knee angle stays fixed',
-    fallbackKey: 'rehab-slow-calf-raise',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'right',
-    fallbackPhaseLabels: ['直膝慢提', '微屈膝慢提'],
   },
   {
     key: 'rehab-sls-eyes-open',
@@ -841,10 +833,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'working right gastrocnemius and Achilles tendon',
     secondaryMuscles: 'right ankle neutral stabilizers',
     arrow: 'a crisp electric lime green dashed downward vertical arrow behind the right heel dropping below the step edge',
-    fallbackKey: 'rehab-eccentric-step-raise',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'right',
-    fallbackPhaseLabels: ['双脚助起顶峰', '单脚慢离心落底'],
   },
   {
     key: 'rehab-eccentric-bent-raise',
@@ -902,9 +890,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'standing right ankle/foot proprioceptive stabilizers and right gluteus medius',
     secondaryMuscles: 'upright core',
     arrow: 'a crisp electric lime green dashed bidirectional curved arrow around the head plus subtle ankle stability arrows',
-    fallbackKey: 'rehab-sls-headturn-closed',
-    fallbackLayout: 'single-closeup',
-    fallbackThumbFocus: 'center',
   },
   {
     key: 'rehab-sls-eyes-closed',
@@ -922,9 +907,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'standing right ankle/foot proprioceptive stabilizers and right gluteus medius',
     secondaryMuscles: 'upright abdominal core',
     arrow: 'subtle electric lime green dashed curved balance-stabilizing arrows bracketing the standing right ankle',
-    fallbackKey: 'rehab-sls-headturn-closed',
-    fallbackLayout: 'single-closeup',
-    fallbackThumbFocus: 'center',
   },
   {
     key: 'rehab-heel-walk',
@@ -944,10 +926,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'tibialis anterior along both front shins',
     secondaryMuscles: 'ankle neutral stabilizers and upright core',
     arrow: 'crisp electric lime green dashed forward horizontal step arrow plus upward toe-lift accent',
-    fallbackKey: 'rehab-heel-toe-walk',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'left',
-    fallbackPhaseLabels: ['脚跟行走', '脚尖行走'],
   },
   {
     key: 'rehab-toe-walk',
@@ -967,10 +945,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'gastrocnemius, soleus, and plantar arch stabilizers',
     secondaryMuscles: 'ankle stabilizers and upright core',
     arrow: 'crisp electric lime green dashed forward horizontal step arrow plus upward heel-lift accent',
-    fallbackKey: 'rehab-heel-toe-walk',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'right',
-    fallbackPhaseLabels: ['脚跟行走', '脚尖行走'],
   },
   {
     key: 'rehab-towel-sls',
@@ -1249,10 +1223,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'forearm wrist flexors and wrist joint capsule',
     secondaryMuscles: 'shoulder stabilizers and braced core',
     arrow: 'a crisp electric lime green dashed circular arrow around the planted wrists/shoulders',
-    fallbackKey: 'wu-wrist-scapula',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'left',
-    fallbackPhaseLabels: ['肩胛沉夹', '推地前伸'],
   },
   {
     key: 'wu-scapular-pushup',
@@ -1310,10 +1280,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'infraspinatus and teres minor (posterior rotator cuff)',
     secondaryMuscles: 'middle/lower trapezius and rhomboids',
     arrow: 'symmetric electric lime green dashed outward curved arrows tracing both forearms rotating open',
-    fallbackKey: 'wu-shoulder-circles',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'right',
-    fallbackPhaseLabels: ['大弧绕肩', '屈肘肩外旋'],
   },
   {
     key: 'wu-pushup-control',
@@ -1353,10 +1319,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'thoracic spine rotators and upper-back extensors',
     secondaryMuscles: 'stabilized core and hips',
     arrow: 'a crisp electric lime green dashed sweeping rotation arc arrow tracing the right arm from under-reach to overhead open',
-    fallbackKey: 'wu-cat-cow-twist',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'right',
-    fallbackPhaseLabels: ['猫牛伸展', '单手穿针旋转'],
   },
   {
     key: 'wu-deadhang',
@@ -1373,10 +1335,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'latissimus dorsi, shoulder capsule, and forearm flexors',
     secondaryMuscles: 'relaxed core and spinal decompression',
     arrow: 'subtle electric lime green dashed downward gravity-decompression arrows along the sides of the torso',
-    fallbackKey: 'wu-deadhang-scap-pullup',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'left',
-    fallbackPhaseLabels: ['被动死挂', '直臂沉肩'],
   },
   {
     key: 'wu-scap-pullup',
@@ -1396,10 +1354,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'lower trapezius and upper latissimus dorsi',
     secondaryMuscles: 'forearm grip muscles and braced core',
     arrow: 'a pair of crisp electric lime green dashed downward arrows at the shoulder blades + small upward lift arrow at the torso',
-    fallbackKey: 'wu-deadhang-scap-pullup',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'right',
-    fallbackPhaseLabels: ['被动死挂', '直臂沉肩'],
   },
   {
     key: 'wu-prone-wy',
@@ -1458,10 +1412,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'gastrocnemius, soleus, and Achilles tendon',
     secondaryMuscles: 'plantar arch and ankle neutral stabilizers',
     arrow: 'crisp electric lime green dashed upward vertical arrows behind both rising heels',
-    fallbackKey: 'wu-ankle-shortfoot-raise',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'right',
-    fallbackPhaseLabels: ['短足抓地', '稳定提踵'],
   },
   {
     key: 'wu-hip-90-90',
@@ -1521,10 +1471,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'front working right quadriceps and right gluteus maximus',
     secondaryMuscles: 'right ankle stabilizers and braced core',
     arrow: 'a crisp electric lime green dashed downward vertical arrow beside the hips',
-    fallbackKey: 'wu-bw-bulgarian-hinge',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'left',
-    fallbackPhaseLabels: ['徒手保加利亚', '徒手髋铰链'],
   },
   {
     key: 'wu-bw-hip-hinge',
@@ -1544,10 +1490,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'hamstrings and gluteus maximus',
     secondaryMuscles: 'spinal erectors and braced abdominal core',
     arrow: 'a crisp electric lime green dashed horizontal backward arrow behind the pelvis',
-    fallbackKey: 'wu-bw-bulgarian-hinge',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'right',
-    fallbackPhaseLabels: ['徒手保加利亚', '徒手髋铰链'],
   },
   {
     key: 'wu-bw-single-glute-bridge',
@@ -1568,10 +1510,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'working right gluteus maximus and right hamstrings',
     secondaryMuscles: 'braced abdominal core keeping ribs tucked',
     arrow: 'a crisp electric lime green dashed upward vertical arrow beneath the hips',
-    fallbackKey: 'wu-single-glute-lunge',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'left',
-    fallbackPhaseLabels: ['徒手单腿臀桥', '徒手后撤蹲'],
   },
   {
     key: 'wu-bw-reverse-lunge',
@@ -1592,10 +1530,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'front working right quadriceps and right gluteus maximus',
     secondaryMuscles: 'core and hip/ankle stabilizers',
     arrow: 'a crisp electric lime green dashed backward-and-downward arrow tracing the rear stepping foot',
-    fallbackKey: 'wu-single-glute-lunge',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'right',
-    fallbackPhaseLabels: ['徒手单腿臀桥', '徒手后撤蹲'],
   },
   {
     key: 'wu-arm-shoulder-circles',
@@ -1615,10 +1549,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'deltoids and shoulder joint capsule mobility',
     secondaryMuscles: 'middle/lower trapezius and chest',
     arrow: 'symmetric electric lime green dashed wide circular arrows around both shoulders',
-    fallbackKey: 'wu-shoulder-circles',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'left',
-    fallbackPhaseLabels: ['大弧绕肩', '屈肘肩外旋'],
   },
 
   // ════════════════════════════════════════════════════════════════
@@ -1774,9 +1704,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'stretching back left iliopsoas (hip flexor)',
     secondaryMuscles: 'left glute squeeze stabilizing the posterior pelvic tilt',
     arrow: 'a crisp electric lime green dashed gentle forward-tuck arrow at the pelvis',
-    fallbackKey: 'st-quad-hip-flexor',
-    fallbackLayout: 'single-closeup',
-    fallbackThumbFocus: 'center',
   },
   {
     key: 'st-standing-quad',
@@ -1794,9 +1721,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'stretching right quadriceps along the front of the right thigh',
     secondaryMuscles: 'right hip flexor and standing left leg balance stabilizers',
     arrow: 'a crisp electric lime green dashed gentle upward-back arrow guiding the right heel toward the glute',
-    fallbackKey: 'st-quad-hip-flexor',
-    fallbackLayout: 'single-closeup',
-    fallbackThumbFocus: 'center',
   },
   {
     key: 'st-figure-4-glute',
@@ -1848,10 +1772,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'stretching back right gastrocnemius (upper calf) and Achilles tendon',
     secondaryMuscles: 'front supporting leg',
     arrow: 'a crisp electric lime green dashed forward-lean arrow at the hips while the back heel stays anchored',
-    fallbackKey: 'st-calf-gastroc-soleus',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'left',
-    fallbackPhaseLabels: ['直膝拉腓肠肌', '屈膝拉比目鱼肌'],
   },
   {
     key: 'st-calf-soleus',
@@ -1869,10 +1789,6 @@ export const ANATOMY_SPECS = [
     primaryMuscles: 'stretching back right lower soleus and Achilles tendon',
     secondaryMuscles: 'front supporting leg',
     arrow: 'a crisp electric lime green dashed forward-downward arrow at the bent back knee over the grounded heel',
-    fallbackKey: 'st-calf-gastroc-soleus',
-    fallbackLayout: 'two-panel',
-    fallbackThumbFocus: 'right',
-    fallbackPhaseLabels: ['直膝拉腓肠肌', '屈膝拉比目鱼肌'],
   },
   {
     key: 'st-plantar-release',

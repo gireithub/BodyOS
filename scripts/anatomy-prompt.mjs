@@ -26,9 +26,9 @@ function getPresentKeys() {
   if (!fs.existsSync(OUT_DIR)) return new Set();
   const keys = new Set();
   for (const name of fs.readdirSync(OUT_DIR)) {
-    if (!name.endsWith('.jpg')) continue;
-    const stem = name.slice(0, -4);
-    if (ANATOMY_SPEC_MAP[stem] && fs.statSync(path.join(OUT_DIR, name)).size > 4096) {
+    if (!name.endsWith('.webp')) continue;
+    const stem = name.slice(0, -5);
+    if (ANATOMY_SPEC_MAP[stem] && fs.statSync(path.join(OUT_DIR, name)).size > 1024) {
       keys.add(stem);
     }
   }
@@ -122,7 +122,7 @@ function main() {
   if (ANATOMY_REUSE_MAP[key]) {
     const reuse = ANATOMY_REUSE_MAP[key];
     console.log(
-      `ℹ️  \`${key}\` 为精确复用动作，无需单独生图；请生成目标图 \`${reuse.targetKey}.jpg\`（原因：${reuse.reason}）。`,
+      `ℹ️  \`${key}\` 为精确复用动作，无需单独生图；请生成目标图 \`${reuse.targetKey}.webp\`（原因：${reuse.reason}）。`,
     );
     return;
   }
@@ -135,7 +135,7 @@ function main() {
   }
 
   const status = presentKeys.has(spec.key) ? '✅ 已入库' : '⬜ 待生成';
-  console.log(`# ${spec.zhName} (${spec.key}.jpg) · ${status} · Batch ${spec.batch}`);
+  console.log(`# ${spec.zhName} (${spec.key}.webp) · ${status} · Batch ${spec.batch}`);
   if (withReference) {
     console.log(`# 风格参考垫图：${STYLE_REFERENCE_ASSETS.join(' 或 ')}`);
   }

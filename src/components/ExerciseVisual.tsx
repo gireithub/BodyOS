@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Dumbbell, Footprints, HeartPulse, Sparkles, StretchHorizontal } from 'lucide-react';
 import type { ExerciseDef, ExerciseMedia } from '../types/models';
 
@@ -15,7 +15,7 @@ export interface ExerciseVisualProps {
   className?: string;
 }
 
-const MEDIA_CACHE_VERSION = '2';
+const MEDIA_CACHE_VERSION = '3';
 
 function resolveMediaUrl(src: string): string {
   const base = import.meta.env.BASE_URL ?? './';
@@ -41,11 +41,11 @@ function KindIcon({ kind, className }: { kind?: ExerciseDef['kind']; className?:
 
 /**
  * 极轻量动作图解渲染器：
- * - 内置 85/85 动作统一展示解剖插画（public/exercises/anatomy/*.jpg）
+ * - 内置 97/97 动作位（90 基础 + 7 个 L4 变式）统一展示 WebP 解剖插画（public/exercises/anatomy/*.webp）
  * - 零 requestAnimationFrame，通过纯 CSS 框线过渡做双格起始/顶峰阶段高亮
  * - 自定义动作或离线缺图时以高对比图标与肌群标签优雅兜底
  */
-export function ExerciseVisual({
+export const ExerciseVisual = memo(function ExerciseVisual({
   media,
   name,
   kind,
@@ -203,4 +203,4 @@ export function ExerciseVisual({
       )}
     </div>
   );
-}
+});

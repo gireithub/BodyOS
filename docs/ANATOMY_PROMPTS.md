@@ -10,7 +10,7 @@
 
 **1. 按顺序自动续跑（推荐，每批 3–5 张最稳）：**
 ```text
-按 scripts/anatomy-specs.mjs 规范，继续串行生成下 4 张未入库的解剖图解（参考 public/exercises/anatomy/decline-deficit-pushup.jpg 风格），逐张目视检查无文字且姿势准确后放入 assets/anatomy-inbox/，运行 npm run anatomy:sync 和 npm test，并出审图文档给我验收。
+按 scripts/anatomy-specs.mjs 规范，继续串行生成下 4 张未入库的解剖图解（参考 public/exercises/anatomy/decline-deficit-pushup.webp 风格），逐张目视检查无文字且姿势准确后放入 assets/anatomy-inbox/，运行 npm run anatomy:sync 和 npm test，并出审图文档给我验收。
 ```
 
 **2. 指定先做某个模块（如 Batch 2 脚踝康复 / Batch 3 热身 / Batch 4 拉伸）：**
@@ -31,11 +31,11 @@
    - 查下 5 个待生成：`npm run anatomy:prompt -- --next 5 --ref`
    - 查看进度：`npm run anatomy:prompt -- --status`
 2. **生成 16:9 标杆图**（任意工具通用：Antigravity / Gemini 网页版 / GPT-Image / Imagen）：
-   - **强烈建议垫图锁定画风**：上传 `public/exercises/anatomy/decline-deficit-pushup.jpg` 或 `public/exercises/anatomy/bulgarian-split-squat.jpg` 作为风格参考图，并在 Prompt 顶部保留「Style Reference Lock」段落。
+   - **强烈建议垫图锁定画风**：上传 `public/exercises/anatomy/decline-deficit-pushup.webp` 或 `public/exercises/anatomy/bulgarian-split-squat.webp` 作为风格参考图，并在 Prompt 顶部保留「Style Reference Lock」段落。
    - 若目标工具不支持传参考图，直接复制下方纯文本 Prompt 即可。
 3. **一键压缩校验并应用到项目**：
    - 将生成图按目标文件名命名（如 `archer-pushup.png`、`decline-deficit-pushup--L4.png`），放入 `assets/anatomy-inbox/`；
-   - 运行 `npm run anatomy:sync` → 自动校验 16:9、压成 960px 轻量 JPEG（~65KB）放入 `public/exercises/anatomy/`、自动更新 `src/catalog/media.ts`、刷新本手册状态并生成本地审图页 `scripts/anatomy-review.html`。
+   - 运行 `npm run anatomy:sync` → 使用 `sharp` 自动校验 16:9、压成 960px 轻量 WebP（~25–40KB）放入 `public/exercises/anatomy/`、自动更新 `src/catalog/media.ts`、刷新本手册状态并生成本地审图页 `scripts/anatomy-review.html`。
 
 ## 三、Master Style 风格锚定规范
 
@@ -68,10 +68,10 @@ STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #0909
 
 ## Batch 1 · 主训力量与 L4 变式
 
-### ✅ 已入库 `decline-deficit-pushup.jpg` · 下斜深度俯卧撑
+### ✅ 已入库 `decline-deficit-pushup.webp` · 下斜深度俯卧撑
 
 - **动作 ID**：`decline-deficit-pushup` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/decline-deficit-pushup.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/decline-deficit-pushup.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -98,10 +98,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `archer-pushup.jpg` · 弓箭手俯卧撑
+### ✅ 已入库 `archer-pushup.webp` · 弓箭手俯卧撑
 
 - **动作 ID**：`archer-pushup` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/archer-pushup.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/archer-pushup.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -129,10 +129,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `kneeling-db-ohp.jpg` · 跪姿严格哑铃推举
+### ✅ 已入库 `kneeling-db-ohp.webp` · 跪姿严格哑铃推举
 
 - **动作 ID**：`kneeling-db-ohp` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/kneeling-db-ohp.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/kneeling-db-ohp.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -159,10 +159,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `db-lateral-raise.jpg` · 哑铃侧平举
+### ✅ 已入库 `db-lateral-raise.webp` · 哑铃侧平举
 
 - **动作 ID**：`db-lateral-raise` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/db-lateral-raise.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/db-lateral-raise.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -189,10 +189,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `overhead-db-triceps.jpg` · 过头哑铃臂屈伸
+### ✅ 已入库 `overhead-db-triceps.webp` · 过头哑铃臂屈伸
 
 - **动作 ID**：`overhead-db-triceps` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/overhead-db-triceps.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/overhead-db-triceps.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -219,10 +219,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `weighted-pullup.jpg` · 负重正手引体向上
+### ✅ 已入库 `weighted-pullup.webp` · 负重正手引体向上
 
 - **动作 ID**：`weighted-pullup` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/weighted-pullup.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/weighted-pullup.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -249,10 +249,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `one-arm-supported-row.jpg` · 单臂哑铃支撑划船
+### ✅ 已入库 `one-arm-supported-row.webp` · 单臂哑铃支撑划船
 
 - **动作 ID**：`one-arm-supported-row` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/one-arm-supported-row.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/one-arm-supported-row.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -280,10 +280,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `chinup.jpg` · 反手窄距引体
+### ✅ 已入库 `chinup.webp` · 反手窄距引体
 
 - **动作 ID**：`chinup` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/chinup.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/chinup.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -310,10 +310,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `bent-over-rear-delt-fly.jpg` · 俯身哑铃反向飞鸟
+### ✅ 已入库 `bent-over-rear-delt-fly.webp` · 俯身哑铃反向飞鸟
 
 - **动作 ID**：`bent-over-rear-delt-fly` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/bent-over-rear-delt-fly.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/bent-over-rear-delt-fly.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -340,10 +340,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `db-hammer-curl.jpg` · 哑铃锤式弯举
+### ✅ 已入库 `db-hammer-curl.webp` · 哑铃锤式弯举
 
 - **动作 ID**：`db-hammer-curl` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/db-hammer-curl.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/db-hammer-curl.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -370,10 +370,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `bulgarian-split-squat.jpg` · 保加利亚分腿蹲
+### ✅ 已入库 `bulgarian-split-squat.webp` · 保加利亚分腿蹲
 
 - **动作 ID**：`bulgarian-split-squat` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/bulgarian-split-squat.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/bulgarian-split-squat.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -401,10 +401,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `b-stance-rdl.jpg` · 错步哑铃硬拉
+### ✅ 已入库 `b-stance-rdl.webp` · 错步哑铃硬拉
 
 - **动作 ID**：`b-stance-rdl` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/b-stance-rdl.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/b-stance-rdl.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -432,10 +432,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `heel-elevated-db-squat.jpg` · 垫高脚跟哑铃深蹲
+### ✅ 已入库 `heel-elevated-db-squat.webp` · 垫高脚跟哑铃深蹲
 
 - **动作 ID**：`heel-elevated-db-squat` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/heel-elevated-db-squat.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/heel-elevated-db-squat.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -462,10 +462,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `bird-dog.jpg` · 四足跪立触碰
+### ✅ 已入库 `bird-dog.webp` · 四足跪立触碰
 
 - **动作 ID**：`bird-dog` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/bird-dog.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/bird-dog.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -493,10 +493,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `dead-bug-cross-crunch.jpg` · 对侧卷腹（护腰控制版）
+### ✅ 已入库 `dead-bug-cross-crunch.webp` · 对侧卷腹（护腰控制版）
 
 - **动作 ID**：`dead-bug-cross-crunch` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/dead-bug-cross-crunch.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/dead-bug-cross-crunch.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -524,10 +524,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `bar-deficit-pushup.jpg` · 支架深度俯卧撑
+### ✅ 已入库 `bar-deficit-pushup.webp` · 支架深度俯卧撑
 
 - **动作 ID**：`bar-deficit-pushup` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/bar-deficit-pushup.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/bar-deficit-pushup.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -554,10 +554,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `floor-db-fly.jpg` · 地板哑铃飞鸟
+### ✅ 已入库 `floor-db-fly.webp` · 地板哑铃飞鸟
 
 - **动作 ID**：`floor-db-fly` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/floor-db-fly.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/floor-db-fly.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -584,10 +584,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `pullup-bw.jpg` · 正手引体向上
+### ✅ 已入库 `pullup-bw.webp` · 正手引体向上
 
 - **动作 ID**：`pullup-bw` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/pullup-bw.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/pullup-bw.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -614,10 +614,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `db-reverse-lunge.jpg` · 哑铃后撤箭步蹲
+### ✅ 已入库 `db-reverse-lunge.webp` · 哑铃后撤箭步蹲
 
 - **动作 ID**：`db-reverse-lunge` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/db-reverse-lunge.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/db-reverse-lunge.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -645,10 +645,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `db-single-leg-glute-bridge.jpg` · 哑铃单腿臀桥
+### ✅ 已入库 `db-single-leg-glute-bridge.webp` · 哑铃单腿臀桥
 
 - **动作 ID**：`db-single-leg-glute-bridge` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/db-single-leg-glute-bridge.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/db-single-leg-glute-bridge.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -676,10 +676,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `db-bicep-curl.jpg` · 哑铃弯举
+### ✅ 已入库 `db-bicep-curl.webp` · 哑铃弯举
 
 - **动作 ID**：`db-bicep-curl` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/db-bicep-curl.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/db-bicep-curl.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -706,10 +706,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `floor-db-skullcrusher.jpg` · 地板仰卧哑铃臂屈伸
+### ✅ 已入库 `floor-db-skullcrusher.webp` · 地板仰卧哑铃臂屈伸
 
 - **动作 ID**：`floor-db-skullcrusher` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/floor-db-skullcrusher.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/floor-db-skullcrusher.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -736,10 +736,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `decline-deficit-pushup--L4.jpg` · 伪俄挺下斜深度俯卧撑（L4）
+### ✅ 已入库 `decline-deficit-pushup--L4.webp` · 伪俄挺下斜深度俯卧撑（L4）
 
 - **动作 ID**：`decline-deficit-pushup`（L4 进阶变式） ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/decline-deficit-pushup--L4.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/decline-deficit-pushup--L4.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -766,10 +766,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `kneeling-db-ohp--L4.jpg` · 单臂严格跪姿推举（L4）
+### ✅ 已入库 `kneeling-db-ohp--L4.webp` · 单臂严格跪姿推举（L4）
 
 - **动作 ID**：`kneeling-db-ohp`（L4 进阶变式） ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/kneeling-db-ohp--L4.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/kneeling-db-ohp--L4.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -797,10 +797,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `bulgarian-split-squat--L4.jpg` · 赤字保加利亚分腿蹲（L4）
+### ✅ 已入库 `bulgarian-split-squat--L4.webp` · 赤字保加利亚分腿蹲（L4）
 
 - **动作 ID**：`bulgarian-split-squat`（L4 进阶变式） ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/bulgarian-split-squat--L4.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/bulgarian-split-squat--L4.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -828,10 +828,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `b-stance-rdl--L4.jpg` · 悬空单腿哑铃硬拉（L4）
+### ✅ 已入库 `b-stance-rdl--L4.webp` · 悬空单腿哑铃硬拉（L4）
 
 - **动作 ID**：`b-stance-rdl`（L4 进阶变式） ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/b-stance-rdl--L4.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/b-stance-rdl--L4.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -859,10 +859,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `bar-deficit-pushup--L4.jpg` · 伪俄挺支架深度俯卧撑（L4）
+### ✅ 已入库 `bar-deficit-pushup--L4.webp` · 伪俄挺支架深度俯卧撑（L4）
 
 - **动作 ID**：`bar-deficit-pushup`（L4 进阶变式） ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/bar-deficit-pushup--L4.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/bar-deficit-pushup--L4.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -889,10 +889,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `db-reverse-lunge--L4.jpg` · 前脚垫高赤字后撤箭步蹲（L4）
+### ✅ 已入库 `db-reverse-lunge--L4.webp` · 前脚垫高赤字后撤箭步蹲（L4）
 
 - **动作 ID**：`db-reverse-lunge`（L4 进阶变式） ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/db-reverse-lunge--L4.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/db-reverse-lunge--L4.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -924,10 +924,10 @@ BIOMECHANICS & COMPOSITION:
 
 ## Batch 2 · 脚踝康复、护腰核心与开车急救
 
-### ✅ 已入库 `rehab-short-foot.jpg` · 短足训练（Short Foot）
+### ✅ 已入库 `rehab-short-foot.webp` · 短足训练（Short Foot）
 
 - **动作 ID**：`rehab-short-foot` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-short-foot.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-short-foot.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -955,10 +955,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-ankle-circles.jpg` · 可控脚踝字母表 / 慢速画圈
+### ✅ 已入库 `rehab-ankle-circles.webp` · 可控脚踝字母表 / 慢速画圈
 
 - **动作 ID**：`rehab-ankle-circles` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-ankle-circles.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-ankle-circles.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -986,10 +986,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-wall-eversion.jpg` · 墙角静态抗阻外翻
+### ✅ 已入库 `rehab-wall-eversion.webp` · 墙角静态抗阻外翻
 
 - **动作 ID**：`rehab-wall-eversion` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-wall-eversion.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-wall-eversion.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1016,10 +1016,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-band-eversion.jpg` · 弹力带抗阻外翻
+### ✅ 已入库 `rehab-band-eversion.webp` · 弹力带抗阻外翻
 
 - **动作 ID**：`rehab-band-eversion` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-band-eversion.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-band-eversion.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1047,10 +1047,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-band-inversion.jpg` · 弹力带抗阻内翻
+### ✅ 已入库 `rehab-band-inversion.webp` · 弹力带抗阻内翻
 
 - **动作 ID**：`rehab-band-inversion` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-band-inversion.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-band-inversion.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1078,10 +1078,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-slow-calf-raise-straight.jpg` · 直膝双脚慢速提踵
+### ✅ 已入库 `rehab-slow-calf-raise-straight.webp` · 直膝双脚慢速提踵
 
 - **动作 ID**：`rehab-slow-calf-raise-straight` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/rehab-slow-calf-raise-straight.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-slow-calf-raise-straight.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1108,10 +1108,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-slow-calf-raise-bent.jpg` · 微屈膝双脚慢速提踵
+### ✅ 已入库 `rehab-slow-calf-raise-bent.webp` · 微屈膝双脚慢速提踵
 
 - **动作 ID**：`rehab-slow-calf-raise-bent` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/rehab-slow-calf-raise-bent.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-slow-calf-raise-bent.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1138,10 +1138,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-sls-eyes-open.jpg` · 睁眼单脚站立（硬地）
+### ✅ 已入库 `rehab-sls-eyes-open.webp` · 睁眼单脚站立（硬地）
 
 - **动作 ID**：`rehab-sls-eyes-open` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-sls-eyes-open.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-sls-eyes-open.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1168,10 +1168,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-toe-piano.jpg` · 站姿单脚脚趾钢琴
+### ✅ 已入库 `rehab-toe-piano.webp` · 站姿单脚脚趾钢琴
 
 - **动作 ID**：`rehab-toe-piano` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-toe-piano.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-toe-piano.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1199,10 +1199,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-eccentric-straight-raise.jpg` · 台阶直膝单脚离心提踵
+### ✅ 已入库 `rehab-eccentric-straight-raise.webp` · 台阶直膝单脚离心提踵
 
 - **动作 ID**：`rehab-eccentric-straight-raise` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-eccentric-straight-raise.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-eccentric-straight-raise.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1230,10 +1230,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-eccentric-bent-raise.jpg` · 台阶微屈膝单脚离心提踵
+### ✅ 已入库 `rehab-eccentric-bent-raise.webp` · 台阶微屈膝单脚离心提踵
 
 - **动作 ID**：`rehab-eccentric-bent-raise` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-eccentric-bent-raise.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-eccentric-bent-raise.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1261,10 +1261,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-sebt-reach.jpg` · 星形单脚伸展触地（SEBT）
+### ✅ 已入库 `rehab-sebt-reach.webp` · 星形单脚伸展触地（SEBT）
 
 - **动作 ID**：`rehab-sebt-reach` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-sebt-reach.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-sebt-reach.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1292,10 +1292,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-sls-headturn.jpg` · 睁眼转头单脚站立
+### ✅ 已入库 `rehab-sls-headturn.webp` · 睁眼转头单脚站立
 
 - **动作 ID**：`rehab-sls-headturn` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-sls-headturn.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-sls-headturn.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1322,10 +1322,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-sls-eyes-closed.jpg` · 闭眼单脚站立
+### ✅ 已入库 `rehab-sls-eyes-closed.webp` · 闭眼单脚站立
 
 - **动作 ID**：`rehab-sls-eyes-closed` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-sls-eyes-closed.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-sls-eyes-closed.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1352,10 +1352,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-heel-walk.jpg` · 脚跟慢走
+### ✅ 已入库 `rehab-heel-walk.webp` · 脚跟慢走
 
 - **动作 ID**：`rehab-heel-walk` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/rehab-heel-walk.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-heel-walk.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1382,10 +1382,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-toe-walk.jpg` · 脚尖慢走
+### ✅ 已入库 `rehab-toe-walk.webp` · 脚尖慢走
 
 - **动作 ID**：`rehab-toe-walk` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/rehab-toe-walk.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-toe-walk.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1412,10 +1412,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-towel-sls.jpg` · 折叠厚毛巾单脚站立
+### ✅ 已入库 `rehab-towel-sls.webp` · 折叠厚毛巾单脚站立
 
 - **动作 ID**：`rehab-towel-sls` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-towel-sls.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-towel-sls.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1442,10 +1442,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-weighted-bent-raise.jpg` · 单脚微屈膝负重提踵
+### ✅ 已入库 `rehab-weighted-bent-raise.webp` · 单脚微屈膝负重提踵
 
 - **动作 ID**：`rehab-weighted-bent-raise` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-weighted-bent-raise.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-weighted-bent-raise.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1473,10 +1473,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-hop-and-stick.jpg` · 单脚小幅轻落稳停（Hop & Stick）
+### ✅ 已入库 `rehab-hop-and-stick.webp` · 单脚小幅轻落稳停（Hop & Stick）
 
 - **动作 ID**：`rehab-hop-and-stick` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/rehab-hop-and-stick.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-hop-and-stick.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1504,10 +1504,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `rehab-sock-calf-raise.jpg` · 夹卷袜 / 小球提踵
+### ✅ 已入库 `rehab-sock-calf-raise.webp` · 夹卷袜 / 小球提踵
 
 - **动作 ID**：`rehab-sock-calf-raise` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/rehab-sock-calf-raise.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/rehab-sock-calf-raise.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1534,10 +1534,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `acute-mckenzie-extension.jpg` · 站立扶腰后仰（麦肯基伸展）
+### ✅ 已入库 `acute-mckenzie-extension.webp` · 站立扶腰后仰（麦肯基伸展）
 
 - **动作 ID**：`acute-mckenzie-extension` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/acute-mckenzie-extension.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/acute-mckenzie-extension.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1564,10 +1564,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `acute-hip-flexor-stretch.jpg` · 站姿弓步髂腰肌拉伸
+### ✅ 已入库 `acute-hip-flexor-stretch.webp` · 站姿弓步髂腰肌拉伸
 
 - **动作 ID**：`acute-hip-flexor-stretch` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/acute-hip-flexor-stretch.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/acute-hip-flexor-stretch.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1594,10 +1594,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `acute-standing-cat-cow.jpg` · 站姿扶膝猫牛式
+### ✅ 已入库 `acute-standing-cat-cow.webp` · 站姿扶膝猫牛式
 
 - **动作 ID**：`acute-standing-cat-cow` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/acute-standing-cat-cow.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/acute-standing-cat-cow.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1624,10 +1624,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `acute-standing-figure-4.jpg` · 扶支撑站姿 4 字臀肌拉伸
+### ✅ 已入库 `acute-standing-figure-4.webp` · 扶支撑站姿 4 字臀肌拉伸
 
 - **动作 ID**：`acute-standing-figure-4` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/acute-standing-figure-4.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/acute-standing-figure-4.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1654,10 +1654,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `acute-supported-traction-breathing.jpg` · 扶支撑脊柱减压牵引呼吸
+### ✅ 已入库 `acute-supported-traction-breathing.webp` · 扶支撑脊柱减压牵引呼吸
 
 - **动作 ID**：`acute-supported-traction-breathing` ｜ **版式**：16:9 单格特写
-- **收件箱命名**：`assets/anatomy-inbox/acute-supported-traction-breathing.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/acute-supported-traction-breathing.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1683,10 +1683,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `acute-cat-cow.jpg` · 猫牛式脊柱节段活动
+### ✅ 已入库 `acute-cat-cow.webp` · 猫牛式脊柱节段活动
 
 - **动作 ID**：`acute-cat-cow` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/acute-cat-cow.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/acute-cat-cow.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1713,10 +1713,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `acute-90-90-breathing.jpg` · 仰卧 90-90 减压呼吸
+### ✅ 已入库 `acute-90-90-breathing.webp` · 仰卧 90-90 减压呼吸
 
 - **动作 ID**：`acute-90-90-breathing` ｜ **版式**：16:9 单格特写
-- **收件箱命名**：`assets/anatomy-inbox/acute-90-90-breathing.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/acute-90-90-breathing.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1742,10 +1742,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `core-side-plank.jpg` · 侧桥（Side Plank）
+### ✅ 已入库 `core-side-plank.webp` · 侧桥（Side Plank）
 
 - **动作 ID**：`core-side-plank` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/core-side-plank.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/core-side-plank.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1772,10 +1772,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `core-glute-bridge.jpg` · 臀桥（顶峰停 2 秒）
+### ✅ 已入库 `core-glute-bridge.webp` · 臀桥（顶峰停 2 秒）
 
 - **动作 ID**：`core-glute-bridge` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/core-glute-bridge.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/core-glute-bridge.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1806,10 +1806,10 @@ BIOMECHANICS & COMPOSITION:
 
 ## Batch 3 · 动态热身
 
-### ✅ 已入库 `wu-open-book.jpg` · 胸椎开合书本式
+### ✅ 已入库 `wu-open-book.webp` · 胸椎开合书本式
 
 - **动作 ID**：`wu-open-book` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/wu-open-book.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-open-book.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1837,10 +1837,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-wrist-circles.jpg` · 四足腕关节绕动
+### ✅ 已入库 `wu-wrist-circles.webp` · 四足腕关节绕动
 
 - **动作 ID**：`wu-wrist-circles` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-wrist-circles.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-wrist-circles.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1867,10 +1867,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-scapular-pushup.jpg` · 俯卧撑位肩胛前伸后缩
+### ✅ 已入库 `wu-scapular-pushup.webp` · 俯卧撑位肩胛前伸后缩
 
 - **动作 ID**：`wu-scapular-pushup` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-scapular-pushup.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-scapular-pushup.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1897,10 +1897,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-wall-slides.jpg` · 靠墙天使
+### ✅ 已入库 `wu-wall-slides.webp` · 靠墙天使
 
 - **动作 ID**：`wu-wall-slides` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-wall-slides.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-wall-slides.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1927,10 +1927,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-shoulder-ext-rot.jpg` · 站姿屈肘肩外旋
+### ✅ 已入库 `wu-shoulder-ext-rot.webp` · 站姿屈肘肩外旋
 
 - **动作 ID**：`wu-shoulder-ext-rot` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-shoulder-ext-rot.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-shoulder-ext-rot.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1957,10 +1957,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-pushup-control.jpg` · 徒手标准俯卧撑热身组
+### ✅ 已入库 `wu-pushup-control.webp` · 徒手标准俯卧撑热身组
 
 - **动作 ID**：`wu-pushup-control` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-pushup-control.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-pushup-control.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -1987,10 +1987,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-thread-the-needle.jpg` · 四足穿针胸椎旋转
+### ✅ 已入库 `wu-thread-the-needle.webp` · 四足穿针胸椎旋转
 
 - **动作 ID**：`wu-thread-the-needle` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/wu-thread-the-needle.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-thread-the-needle.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2018,10 +2018,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-deadhang.jpg` · 单杠自然死挂
+### ✅ 已入库 `wu-deadhang.webp` · 单杠自然死挂
 
 - **动作 ID**：`wu-deadhang` ｜ **版式**：16:9 单格特写
-- **收件箱命名**：`assets/anatomy-inbox/wu-deadhang.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-deadhang.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2047,10 +2047,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-scap-pullup.jpg` · 单杠肩胛下沉
+### ✅ 已入库 `wu-scap-pullup.webp` · 单杠肩胛下沉
 
 - **动作 ID**：`wu-scap-pullup` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-scap-pullup.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-scap-pullup.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2077,10 +2077,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-prone-wy.jpg` · 徒手俯身 W-Y 夹背激活
+### ✅ 已入库 `wu-prone-wy.webp` · 徒手俯身 W-Y 夹背激活
 
 - **动作 ID**：`wu-prone-wy` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-prone-wy.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-prone-wy.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2107,10 +2107,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-ankle-knee-to-wall.jpg` · 靠墙膝触墙背屈摆动
+### ✅ 已入库 `wu-ankle-knee-to-wall.webp` · 靠墙膝触墙背屈摆动
 
 - **动作 ID**：`wu-ankle-knee-to-wall` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/wu-ankle-knee-to-wall.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-ankle-knee-to-wall.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2138,10 +2138,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-ankle-calf-raise.jpg` · 慢速双脚提踵预热
+### ✅ 已入库 `wu-ankle-calf-raise.webp` · 慢速双脚提踵预热
 
 - **动作 ID**：`wu-ankle-calf-raise` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-ankle-calf-raise.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-ankle-calf-raise.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2168,10 +2168,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-hip-90-90.jpg` · 90-90 髋关节内外旋切换
+### ✅ 已入库 `wu-hip-90-90.webp` · 90-90 髋关节内外旋切换
 
 - **动作 ID**：`wu-hip-90-90` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-hip-90-90.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-hip-90-90.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2198,10 +2198,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-worlds-greatest.jpg` · 世界最伟大拉伸
+### ✅ 已入库 `wu-worlds-greatest.webp` · 世界最伟大拉伸
 
 - **动作 ID**：`wu-worlds-greatest` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/wu-worlds-greatest.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-worlds-greatest.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2229,10 +2229,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-bw-bulgarian.jpg` · 徒手保加利亚分腿蹲（找站距）
+### ✅ 已入库 `wu-bw-bulgarian.webp` · 徒手保加利亚分腿蹲（找站距）
 
 - **动作 ID**：`wu-bw-bulgarian` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/wu-bw-bulgarian.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-bw-bulgarian.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2260,10 +2260,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-bw-hip-hinge.jpg` · 徒手屈髋铰链
+### ✅ 已入库 `wu-bw-hip-hinge.webp` · 徒手屈髋铰链
 
 - **动作 ID**：`wu-bw-hip-hinge` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-bw-hip-hinge.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-bw-hip-hinge.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2290,10 +2290,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-bw-single-glute-bridge.jpg` · 徒手单腿臀桥激活
+### ✅ 已入库 `wu-bw-single-glute-bridge.webp` · 徒手单腿臀桥激活
 
 - **动作 ID**：`wu-bw-single-glute-bridge` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/wu-bw-single-glute-bridge.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-bw-single-glute-bridge.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2321,10 +2321,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-bw-reverse-lunge.jpg` · 徒手后撤箭步蹲
+### ✅ 已入库 `wu-bw-reverse-lunge.webp` · 徒手后撤箭步蹲
 
 - **动作 ID**：`wu-bw-reverse-lunge` ｜ **版式**：16:9 左右双格 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/wu-bw-reverse-lunge.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-bw-reverse-lunge.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2352,10 +2352,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `wu-arm-shoulder-circles.jpg` · 站姿大范围绕肩
+### ✅ 已入库 `wu-arm-shoulder-circles.webp` · 站姿大范围绕肩
 
 - **动作 ID**：`wu-arm-shoulder-circles` ｜ **版式**：16:9 左右双格
-- **收件箱命名**：`assets/anatomy-inbox/wu-arm-shoulder-circles.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/wu-arm-shoulder-circles.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2386,10 +2386,10 @@ BIOMECHANICS & COMPOSITION:
 
 ## Batch 4 · 静态拉伸
 
-### ✅ 已入库 `st-doorway-pec.jpg` · 门框胸大肌 / 胸小肌拉伸
+### ✅ 已入库 `st-doorway-pec.webp` · 门框胸大肌 / 胸小肌拉伸
 
 - **动作 ID**：`st-doorway-pec` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/st-doorway-pec.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/st-doorway-pec.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2416,10 +2416,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-overhead-triceps.jpg` · 过头肱三头肌拉伸
+### ✅ 已入库 `st-overhead-triceps.webp` · 过头肱三头肌拉伸
 
 - **动作 ID**：`st-overhead-triceps` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/st-overhead-triceps.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/st-overhead-triceps.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2446,10 +2446,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-cross-body-rear-delt.jpg` · 交叉臂三角肌后束拉伸
+### ✅ 已入库 `st-cross-body-rear-delt.webp` · 交叉臂三角肌后束拉伸
 
 - **动作 ID**：`st-cross-body-rear-delt` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/st-cross-body-rear-delt.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/st-cross-body-rear-delt.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2476,10 +2476,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-child-pose.jpg` · 婴儿式胸椎放松
+### ✅ 已入库 `st-child-pose.webp` · 婴儿式胸椎放松
 
 - **动作 ID**：`st-child-pose` ｜ **版式**：16:9 单格特写
-- **收件箱命名**：`assets/anatomy-inbox/st-child-pose.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/st-child-pose.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2505,10 +2505,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-lat-hang-door.jpg` · 单手抓杠 / 门框背阔肌拉伸
+### ✅ 已入库 `st-lat-hang-door.webp` · 单手抓杠 / 门框背阔肌拉伸
 
 - **动作 ID**：`st-lat-hang-door` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/st-lat-hang-door.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/st-lat-hang-door.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2535,10 +2535,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-wall-bicep-forearm.jpg` · 扶墙肱二头肌与前臂拉伸
+### ✅ 已入库 `st-wall-bicep-forearm.webp` · 扶墙肱二头肌与前臂拉伸
 
 - **动作 ID**：`st-wall-bicep-forearm` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/st-wall-bicep-forearm.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/st-wall-bicep-forearm.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2565,10 +2565,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-upper-back-hug.jpg` · 抱膝团身上背 / 后束拉伸
+### ✅ 已入库 `st-upper-back-hug.webp` · 抱膝团身上背 / 后束拉伸
 
 - **动作 ID**：`st-upper-back-hug` ｜ **版式**：16:9 单格特写
-- **收件箱命名**：`assets/anatomy-inbox/st-upper-back-hug.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/st-upper-back-hug.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2594,10 +2594,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-neck-upper-trap.jpg` · 颈侧上斜方放松
+### ✅ 已入库 `st-neck-upper-trap.webp` · 颈侧上斜方放松
 
 - **动作 ID**：`st-neck-upper-trap` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/st-neck-upper-trap.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/st-neck-upper-trap.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2624,10 +2624,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-half-kneeling-hip-flexor.jpg` · 半跪髂腰肌拉伸
+### ✅ 已入库 `st-half-kneeling-hip-flexor.webp` · 半跪髂腰肌拉伸
 
 - **动作 ID**：`st-half-kneeling-hip-flexor` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/st-half-kneeling-hip-flexor.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/st-half-kneeling-hip-flexor.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2654,10 +2654,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-standing-quad.jpg` · 站姿扶墙股四头肌拉伸
+### ✅ 已入库 `st-standing-quad.webp` · 站姿扶墙股四头肌拉伸
 
 - **动作 ID**：`st-standing-quad` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/st-standing-quad.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/st-standing-quad.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2684,10 +2684,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-figure-4-glute.jpg` · 仰卧 4 字梨状肌 / 臀肌拉伸
+### ✅ 已入库 `st-figure-4-glute.webp` · 仰卧 4 字梨状肌 / 臀肌拉伸
 
 - **动作 ID**：`st-figure-4-glute` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/st-figure-4-glute.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/st-figure-4-glute.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2714,10 +2714,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-gentle-hamstring.jpg` · 温和腘绳肌拉伸
+### ✅ 已入库 `st-gentle-hamstring.webp` · 温和腘绳肌拉伸
 
 - **动作 ID**：`st-gentle-hamstring` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/st-gentle-hamstring.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/st-gentle-hamstring.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2744,10 +2744,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-calf-gastroc.jpg` · 靠墙直膝小腿拉伸（腓肠肌）
+### ✅ 已入库 `st-calf-gastroc.webp` · 靠墙直膝小腿拉伸（腓肠肌）
 
 - **动作 ID**：`st-calf-gastroc` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/st-calf-gastroc.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/st-calf-gastroc.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2774,10 +2774,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-calf-soleus.jpg` · 靠墙屈膝小腿拉伸（比目鱼肌）
+### ✅ 已入库 `st-calf-soleus.webp` · 靠墙屈膝小腿拉伸（比目鱼肌）
 
 - **动作 ID**：`st-calf-soleus` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/st-calf-soleus.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/st-calf-soleus.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2804,10 +2804,10 @@ BIOMECHANICS & COMPOSITION:
 - FINAL CHECK: Verify ZERO text, ZERO numbers, ZERO letters, ZERO watermarks anywhere in the image.
 ```
 
-### ✅ 已入库 `st-plantar-release.jpg` · 手揉 / 轻滚足底筋膜
+### ✅ 已入库 `st-plantar-release.webp` · 手揉 / 轻滚足底筋膜
 
 - **动作 ID**：`st-plantar-release` ｜ **版式**：16:9 单格特写 · 单侧严格高亮
-- **收件箱命名**：`assets/anatomy-inbox/st-plantar-release.png`（或 `.jpg`）
+- **收件箱命名**：`assets/anatomy-inbox/st-plantar-release.png`（或 `.jpg` / `.webp`）
 
 ```text
 STYLE REFERENCE LOCK: Match the EXACT art style, pure solid charcoal-black #09090b background, matte dark graphite #2c2c34 faceless athletic silhouette, clean #52525b contour/joint line weight, muted slate-gray #71717a geometric equipment, and electric lime #a3e635 + coral-orange #fb923c anatomical muscle shading of the attached reference image(s).
@@ -2840,9 +2840,9 @@ BIOMECHANICS & COMPOSITION:
 
 | 动作位 | 复用目标图 | 当前状态 | 复用原因 |
 | :--- | :--- | :---: | :--- |
-| `wu-kneeling-ohp-light` | `kneeling-db-ohp.jpg` | ✅ 已生效 | 与跪姿严格哑铃推举动作轨迹完全一致（50% 轻重量热身） |
-| `wu-easy-pullup` | `pullup-bw.jpg` | ✅ 已生效 | 与自重正手引体向上姿势完全一致（热身组） |
-| `wu-one-arm-row-light` | `one-arm-supported-row.jpg` | ✅ 已生效 | 与单臂哑铃支撑划船姿势完全一致（轻重量热身） |
-| `pullup-bw--L4` | `weighted-pullup.jpg` | ✅ 已生效 | D4 正手引体 L4 进阶即负重正手引体向上 |
-| `wu-cat-cow` | `acute-cat-cow.jpg` | ✅ 已生效 | 与四足猫牛式脊柱节段活动动作完全一致 |
-| `wu-ankle-shortfoot` | `rehab-short-foot.jpg` | ✅ 已生效 | 与短足训练足弓激活动作特写完全一致 |
+| `wu-kneeling-ohp-light` | `kneeling-db-ohp.webp` | ✅ 已生效 | 与跪姿严格哑铃推举动作轨迹完全一致（50% 轻重量热身） |
+| `wu-easy-pullup` | `pullup-bw.webp` | ✅ 已生效 | 与自重正手引体向上姿势完全一致（热身组） |
+| `wu-one-arm-row-light` | `one-arm-supported-row.webp` | ✅ 已生效 | 与单臂哑铃支撑划船姿势完全一致（轻重量热身） |
+| `pullup-bw--L4` | `weighted-pullup.webp` | ✅ 已生效 | D4 正手引体 L4 进阶即负重正手引体向上 |
+| `wu-cat-cow` | `acute-cat-cow.webp` | ✅ 已生效 | 与四足猫牛式脊柱节段活动动作完全一致 |
+| `wu-ankle-shortfoot` | `rehab-short-foot.webp` | ✅ 已生效 | 与短足训练足弓激活动作特写完全一致 |

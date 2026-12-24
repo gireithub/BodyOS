@@ -1,40 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Check,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Info,
   SkipForward,
   Timer,
-  Trash2,
 } from 'lucide-react';
-import { EXERCISE_MAP } from '../catalog/exercises';
-import { ExerciseGuideModal } from '../components/ExerciseGuideModal';
-import { GuidedVisualPacer } from '../components/runner/GuidedVisualPacer';
-import { GuidedVisualTimer } from '../components/runner/GuidedVisualTimer';
+import { LazyExerciseGuideModal as ExerciseGuideModal } from '../components/LazyExerciseGuideModal';
 import {
   MainWorkoutBottomDock,
   MainWorkoutView,
 } from '../components/runner/MainWorkoutView';
 import { formatClock, RunnerShell, useVisualFlash } from '../components/runner/RunnerShell';
+import { SessionFinishModal } from '../components/runner/SessionFinishModal';
+import { StretchPacerPanel } from '../components/runner/StretchPacerPanel';
 import { WarmupPacerPanel } from '../components/runner/WarmupPacerPanel';
-import { getFlowStepCompletedSets, getWarmupCadence } from '../domain/flowGuidance';
+import { getFlowStepCompletedSets } from '../domain/flowGuidance';
 import {
   resolveMainSetCompletion,
   resolveStretchStepOutcome,
   resolveWarmupStepOutcome,
   type CompletionSource,
 } from '../domain/runnerFlow';
-import { resolveExerciseEnName, resolveExerciseMedia } from '../domain/videoLinks';
 import { summarizeDraftProgress, WORKOUT_DRAFT_SLOT } from '../domain/workoutDraft';
 import { useAudioCues } from '../hooks/useAudioCues';
-import { useDriftFreeTimer } from '../hooks/useDriftFreeTimer';
+import {
+  useDriftFreeTimer,
+  type DriftFreeTimerCompleteInfo,
+} from '../hooks/useDriftFreeTimer';
+import { useLocalToday } from '../hooks/useLocalToday';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { navigateTo } from '../router';
 import { useAppStore } from '../stores/useAppStore';
-import { toLocalDate } from '../sync/clock';
 import type {
   DraftMainExercise,
   ExerciseDef,
@@ -43,6 +40,8 @@ import type {
   TechniqueKind,
   WorkoutDraftPayload,
 } from '../types/models';
+
+const STALE_REST_OVERDUE_MS = 2000;
 
 /** 跨阶段极简组休顶条：切去热身/拉伸时保持组休倒计时不断且不遮挡正文 */
 function CrossPhaseRestPill({
@@ -54,7 +53,7 @@ function CrossPhaseRestPill({
   restTimer: RestTimerState;
   onReturnMain: () => void;
   onSkip: () => void;
-  onDone: () => void;
+  onDone: (info: DriftFreeTimerCompleteInfo) => void;
 }) {
   const timer = useDriftFreeTimer(restTimer.endTimestamp, onDone);
   if (!timer.running) return null;
@@ -104,20 +103,31 @@ export function SessionRunner() {
 
   const payload = workoutDraftRow?.payload as WorkoutDraftPayload | undefined;
 
+  const today = useLocalToday();
   const audio = useAudioCues(soundEnabled, voiceCueEnabled);
   const wakeLock = useWakeLock(Boolean(payload));
   const { flash, triggerFlash } = useVisualFlash();
 
-  const [stretchCuesOpen, setStretchCuesOpen] = useState(false);
   const [finishModalOpen, setFinishModalOpen] = useState(false);
+  const [runnerStopSignal, setRunnerStopSignal] = useState(0);
+  const finishModalOpenRef = useRef(false);
+  finishModalOpenRef.current = finishModalOpen;
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [noteInput, setNoteInput] = useState('');
   const [advanceAdHoc, setAdvanceAdHoc] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [autoFinishing, setAutoFinishing] = useState(false);
   const autoFinishingRef = useRef(false);
-  const activeStretchPillRef = useRef<HTMLButtonElement | null>(null);
   const lastMetronomeDoneSetKeyRef = useRef<string | null>(null);
+
   const handleMetronomeSetDone = useCallback((setKey: string) => {
     lastMetronomeDoneSetKeyRef.current = setKey;
+  }, []);
+
+  const handleMetronomeSetRestart = useCallback((setKey: string) => {
+    if (lastMetronomeDoneSetKeyRef.current === setKey) {
+      lastMetronomeDoneSetKeyRef.current = null;
+    }
   }, []);
 
   const [guideModal, setGuideModal] = useState<{
@@ -129,35 +139,28 @@ export function SessionRunner() {
     cuesOverride?: [string, string, string];
   } | null>(null);
 
+  // 恢复草稿时若组休早已过期（> 2 秒前），静默清理避免数小时后突然误响铃闪屏
   useEffect(() => {
-    setStretchCuesOpen(false);
-    if (payload?.phase === 'stretch') {
-      activeStretchPillRef.current?.scrollIntoView?.({
-        behavior: 'smooth',
-        inline: 'center',
-        block: 'nearest',
-      });
-    }
-  }, [payload?.activeStretchIdx, payload?.phase]);
-
-  // 若恢复草稿时组休早已过期（> 2 秒前），静默清理避免数小时后突然误响铃闪屏
-  useEffect(() => {
-    if (payload?.restTimer && payload.restTimer.endTimestamp <= Date.now() - 2000) {
+    if (payload?.restTimer && payload.restTimer.endTimestamp <= Date.now() - STALE_REST_OVERDUE_MS) {
       void updateWorkoutDraft((p) => ({ ...p, restTimer: undefined }));
     }
   }, [payload?.restTimer, updateWorkoutDraft]);
 
-  const handleRestDone = useCallback(() => {
-    audio.playRestDone();
-    triggerFlash('timer');
-    void updateWorkoutDraft((p) => ({ ...p, restTimer: undefined }));
-  }, [audio, triggerFlash, updateWorkoutDraft]);
-
-  const [submitting, setSubmitting] = useState(false);
+  const handleRestDone = useCallback(
+    (info: DriftFreeTimerCompleteInfo) => {
+      // 锁屏很久后再解锁，超过 2 秒的过期组休静默清理，不爆音也不闪屏
+      if (info.overdueMs <= STALE_REST_OVERDUE_MS) {
+        audio.playRestDone();
+        triggerFlash('timer');
+      }
+      void updateWorkoutDraft((p) => (p.restTimer ? { ...p, restTimer: undefined } : p));
+    },
+    [audio, triggerFlash, updateWorkoutDraft],
+  );
 
   useEffect(() => {
     return () => {
-      audio.cancelSpeech();
+      audio.cancelSpeech({ preserveCompletion: true });
     };
   }, [audio]);
 
@@ -178,7 +181,6 @@ export function SessionRunner() {
 
   const customExercises = plans.customExercises;
   const progress = summarizeDraftProgress(payload);
-  const today = toLocalDate();
   const rehabDoneToday =
     Boolean(payload.prependSkippableIfRehabDoneId) &&
     rehabLogs.some(
@@ -192,8 +194,13 @@ export function SessionRunner() {
     !payload.anklePreSkipped &&
     payload.warmupItems.some((i) => i.isPrepended && !i.completed);
 
-  const toggleMainSet = (exIdx: number, setIdx: number) => {
+  const toggleMainSet = (
+    exIdx: number,
+    setIdx: number,
+    options?: { forceComplete?: boolean },
+  ) => {
     audio.unlock();
+    const forceComplete = Boolean(options?.forceComplete);
     const latestDraft = useAppStore
       .getState()
       .activeSessions.find((d) => d.slot === WORKOUT_DRAFT_SLOT);
@@ -201,16 +208,22 @@ export function SessionRunner() {
     const targetEx = latestPayload.mainExercises[exIdx];
     const targetSet = targetEx?.sets[setIdx];
     if (!targetEx || !targetSet) return;
-    const nextCompleted = !targetSet.completed;
+    if (forceComplete && targetSet.completed) return;
+
+    const nextCompleted = forceComplete ? true : !targetSet.completed;
     const setKey = `${exIdx}-${targetEx.exerciseId}-${setIdx}`;
     if (nextCompleted) {
-      if (lastMetronomeDoneSetKeyRef.current === setKey) {
+      if (forceComplete) {
+        // 计时动作完成回调由 GuidedVisualTimer 自身已播报 playSetComplete，此处不重复播报
+        triggerFlash('accent');
+      } else if (lastMetronomeDoneSetKeyRef.current === setKey) {
         lastMetronomeDoneSetKeyRef.current = null;
         audio.playCheck();
+        triggerFlash('accent');
       } else {
         audio.playSetComplete();
+        triggerFlash('accent');
       }
-      triggerFlash('accent');
     } else {
       audio.playCheck();
     }
@@ -218,7 +231,8 @@ export function SessionRunner() {
     void updateWorkoutDraft((prev) => {
       const liveSet = prev.mainExercises[exIdx]?.sets[setIdx];
       if (!liveSet) return prev;
-      const liveNextCompleted = !liveSet.completed;
+      if (forceComplete && liveSet.completed) return prev;
+      const liveNextCompleted = forceComplete ? true : !liveSet.completed;
       const outcome = resolveMainSetCompletion(
         prev.mainExercises,
         exIdx,
@@ -281,31 +295,34 @@ export function SessionRunner() {
     setIdx: number,
     patch: { weightKg?: number; reps: number; cascadeRemaining: boolean },
   ) => {
-    void updateWorkoutDraft((prev) => ({
-      ...prev,
-      mainExercises: prev.mainExercises.map((ex, i) => {
-        if (i !== exIdx) return ex;
-        return {
-          ...ex,
-          sets: ex.sets.map((s, j) => {
-            if (j === setIdx) {
-              return {
-                ...s,
-                actualWeightKg: patch.weightKg,
-                actualReps: patch.reps,
-              };
-            }
-            if (patch.cascadeRemaining && j > setIdx && !s.completed) {
-              return {
-                ...s,
-                actualWeightKg: patch.weightKg,
-              };
-            }
-            return s;
-          }),
-        };
+    void updateWorkoutDraft(
+      (prev) => ({
+        ...prev,
+        mainExercises: prev.mainExercises.map((ex, i) => {
+          if (i !== exIdx) return ex;
+          return {
+            ...ex,
+            sets: ex.sets.map((s, j) => {
+              if (j === setIdx) {
+                return {
+                  ...s,
+                  actualWeightKg: patch.weightKg,
+                  actualReps: patch.reps,
+                };
+              }
+              if (patch.cascadeRemaining && j > setIdx && !s.completed) {
+                return {
+                  ...s,
+                  actualWeightKg: patch.weightKg,
+                };
+              }
+              return s;
+            }),
+          };
+        }),
       }),
-    }));
+      { debounce: true },
+    );
   };
 
   const addMainSet = (exIdx: number) => {
@@ -342,43 +359,92 @@ export function SessionRunner() {
     });
   };
 
-  const currentMainEx = payload.mainExercises[payload.activeExerciseIdx];
-  const currentStretch = payload.stretchItems[payload.activeStretchIdx];
-  const currentStretchEx = currentStretch
-    ? EXERCISE_MAP[currentStretch.exerciseId] ?? customExercises[currentStretch.exerciseId]
-    : undefined;
-  const currentStretchEnName = resolveExerciseEnName(currentStretchEx);
-  const currentStretchCompletedSets = currentStretch
-    ? getFlowStepCompletedSets(currentStretch)
-    : 0;
-  const currentStretchStepKey = currentStretch
-    ? `${currentStretch.id}-${payload.activeStretchIdx}-${currentStretchCompletedSets}`
-    : 'none';
-  const stretchNextOutcome = currentStretch
-    ? resolveStretchStepOutcome(payload, payload.activeStretchIdx, 'guided')
-    : null;
-  const stretchNextStepName =
-    stretchNextOutcome?.kind === 'next-step'
-      ? payload.stretchItems[stretchNextOutcome.nextIdx]?.name
-      : undefined;
+  /** 原子完成热身步骤并推进下一项或主训（单次草稿更新，校验 guided 步骤归属防双增） */
+  const completeWarmupStep = (
+    idx: number,
+    source: CompletionSource,
+    expected?: { stepId: string; completedSets: number },
+  ) => {
+    void updateWorkoutDraft((p) => {
+      const target = p.warmupItems[idx];
+      if (!target) return p;
+      if (source === 'guided') {
+        if (target.completed) return p;
+        if (
+          expected &&
+          (target.id !== expected.stepId ||
+            getFlowStepCompletedSets(target) !== expected.completedSets)
+        ) {
+          return p;
+        }
+      }
+      const outcome = resolveWarmupStepOutcome(p.warmupItems, idx, source);
+      if (outcome.kind === 'increment-set') {
+        return {
+          ...p,
+          warmupItems: p.warmupItems.map((it, i) =>
+            i === idx
+              ? {
+                  ...it,
+                  completedSets: outcome.nextCompletedSets,
+                  completed: outcome.nextCompletedSets >= it.sets,
+                }
+              : it,
+          ),
+        };
+      }
+      return {
+        ...p,
+        warmupItems: p.warmupItems.map((it, i) =>
+          i === idx ? { ...it, completed: true, completedSets: it.sets } : it,
+        ),
+        ...(outcome.kind === 'next-step'
+          ? { activeWarmupIdx: outcome.nextIdx }
+          : { phase: 'main' as const }),
+      };
+    });
+  };
 
-  const completeStretchStep = async (idx: number, source: CompletionSource) => {
+  const completeStretchStep = async (
+    idx: number,
+    source: CompletionSource,
+    expected?: { stepId: string; completedSets: number },
+  ) => {
     if (autoFinishingRef.current) return;
+    if (source === 'guided' && finishModalOpenRef.current) return;
     const latestDraft = useAppStore
       .getState()
       .activeSessions.find((d) => d.slot === WORKOUT_DRAFT_SLOT);
     const latestPayload = (latestDraft?.payload as WorkoutDraftPayload | undefined) ?? payload;
+    const target = latestPayload.stretchItems[idx];
+    if (!target) return;
+
+    if (source === 'guided') {
+      if (target.completed) return;
+      if (
+        expected &&
+        (target.id !== expected.stepId ||
+          getFlowStepCompletedSets(target) !== expected.completedSets)
+      ) {
+        return;
+      }
+    }
+
     const outcome = resolveStretchStepOutcome(latestPayload, idx, source);
 
     if (outcome.kind === 'increment-set') {
-      void updateWorkoutDraft((p) => ({
-        ...p,
-        stretchItems: p.stretchItems.map((it, i) =>
-          i === idx
-            ? { ...it, completedSets: outcome.nextCompletedSets, completed: false }
-            : it,
-        ),
-      }));
+      void updateWorkoutDraft((p) => {
+        const live = p.stretchItems[idx];
+        if (!live || (source === 'guided' && live.completed)) return p;
+        return {
+          ...p,
+          stretchItems: p.stretchItems.map((it, i) =>
+            i === idx
+              ? { ...it, completedSets: outcome.nextCompletedSets, completed: false }
+              : it,
+          ),
+        };
+      });
       return;
     }
 
@@ -403,11 +469,13 @@ export function SessionRunner() {
       setNoteInput(latestPayload.note);
       setAdvanceAdHoc(!latestPayload.isAdHoc);
       setConfirmDiscard(false);
+      setRunnerStopSignal((n) => n + 1);
       setFinishModalOpen(true);
       return;
     }
 
     autoFinishingRef.current = true;
+    setAutoFinishing(true);
     try {
       await updateWorkoutDraft((p) => ({
         ...p,
@@ -422,11 +490,14 @@ export function SessionRunner() {
       });
     } finally {
       autoFinishingRef.current = false;
+      setAutoFinishing(false);
     }
   };
 
+  const currentMainEx = payload.mainExercises[payload.activeExerciseIdx];
+  const currentStretch = payload.stretchItems[payload.activeStretchIdx];
   const activeRestTimer =
-    payload.restTimer && payload.restTimer.endTimestamp > Date.now() - 2000
+    payload.restTimer && payload.restTimer.endTimestamp > Date.now() - STALE_REST_OVERDUE_MS
       ? payload.restTimer
       : undefined;
 
@@ -477,32 +548,44 @@ export function SessionRunner() {
         restTimer={activeRestTimer}
         onCompleteNextSet={(setIdx) => toggleMainSet(payload.activeExerciseIdx, setIdx)}
         onAdjustRest={(deltaSec) =>
-          void updateWorkoutDraft((p) => {
-            if (!p.restTimer) return p;
-            const now = Date.now();
-            const currentRemMs = Math.max(0, p.restTimer.endTimestamp - now);
-            const nextRemMs =
-              deltaSec < 0
-                ? Math.max(1000, Math.min(currentRemMs, currentRemMs + deltaSec * 1000))
-                : Math.max(3000, currentRemMs + deltaSec * 1000);
-            const nextEnd = now + nextRemMs;
-            const nextTotal = Math.max(p.restTimer.totalSec, Math.ceil(nextRemMs / 1000));
-            return { ...p, restTimer: { ...p.restTimer, endTimestamp: nextEnd, totalSec: nextTotal } };
-          })
+          void updateWorkoutDraft(
+            (p) => {
+              if (!p.restTimer) return p;
+              const now = Date.now();
+              const currentRemMs = Math.max(0, p.restTimer.endTimestamp - now);
+              const nextRemMs =
+                deltaSec < 0
+                  ? Math.max(1000, Math.min(currentRemMs, currentRemMs + deltaSec * 1000))
+                  : Math.max(3000, currentRemMs + deltaSec * 1000);
+              const nextEnd = now + nextRemMs;
+              const nextTotal = Math.max(p.restTimer.totalSec, Math.ceil(nextRemMs / 1000));
+              return {
+                ...p,
+                restTimer: { ...p.restTimer, endTimestamp: nextEnd, totalSec: nextTotal },
+              };
+            },
+            { debounce: true },
+          )
         }
         onSkipRest={() => void updateWorkoutDraft((p) => ({ ...p, restTimer: undefined }))}
         onRestDone={handleRestDone}
         onPrevExercise={() =>
-          void updateWorkoutDraft((p) => ({
-            ...p,
-            activeExerciseIdx: Math.max(0, p.activeExerciseIdx - 1),
-          }))
+          void updateWorkoutDraft(
+            (p) => ({
+              ...p,
+              activeExerciseIdx: Math.max(0, p.activeExerciseIdx - 1),
+            }),
+            { debounce: true },
+          )
         }
         onNextExercise={() =>
-          void updateWorkoutDraft((p) => ({
-            ...p,
-            activeExerciseIdx: Math.min(p.mainExercises.length - 1, p.activeExerciseIdx + 1),
-          }))
+          void updateWorkoutDraft(
+            (p) => ({
+              ...p,
+              activeExerciseIdx: Math.min(p.mainExercises.length - 1, p.activeExerciseIdx + 1),
+            }),
+            { debounce: true },
+          )
         }
         onGoStretch={() => void updateWorkoutDraft((p) => ({ ...p, phase: 'stretch' }))}
       />
@@ -539,31 +622,7 @@ export function SessionRunner() {
     }
     audio.playSetComplete();
     triggerFlash('accent');
-    const outcome = resolveWarmupStepOutcome(payload.warmupItems, safeWarmupIdx, 'manual');
-    if (outcome.kind === 'increment-set') {
-      void updateWorkoutDraft((p) => ({
-        ...p,
-        warmupItems: p.warmupItems.map((it, i) =>
-          i === safeWarmupIdx
-            ? {
-                ...it,
-                completedSets: outcome.nextCompletedSets,
-                completed: outcome.nextCompletedSets >= it.sets,
-              }
-            : it,
-        ),
-      }));
-      return;
-    }
-    void updateWorkoutDraft((p) => ({
-      ...p,
-      warmupItems: p.warmupItems.map((it, i) =>
-        i === safeWarmupIdx ? { ...it, completed: true, completedSets: it.sets } : it,
-      ),
-      ...(outcome.kind === 'next-step'
-        ? { activeWarmupIdx: outcome.nextIdx }
-        : { phase: 'main' as const }),
-    }));
+    completeWarmupStep(safeWarmupIdx, 'manual');
   };
 
   const warmupBottomDock =
@@ -573,10 +632,13 @@ export function SessionRunner() {
           type="button"
           disabled={safeWarmupIdx <= 0}
           onClick={() =>
-            void updateWorkoutDraft((p) => ({
-              ...p,
-              activeWarmupIdx: Math.max(0, safeWarmupIdx - 1),
-            }))
+            void updateWorkoutDraft(
+              (p) => ({
+                ...p,
+                activeWarmupIdx: Math.max(0, safeWarmupIdx - 1),
+              }),
+              { debounce: true },
+            )
           }
           aria-label="上一项热身"
           className="tap-scale inline-flex h-12 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] disabled:opacity-30"
@@ -609,10 +671,13 @@ export function SessionRunner() {
           type="button"
           disabled={safeWarmupIdx >= payload.warmupItems.length - 1}
           onClick={() =>
-            void updateWorkoutDraft((p) => ({
-              ...p,
-              activeWarmupIdx: Math.min(p.warmupItems.length - 1, safeWarmupIdx + 1),
-            }))
+            void updateWorkoutDraft(
+              (p) => ({
+                ...p,
+                activeWarmupIdx: Math.min(p.warmupItems.length - 1, safeWarmupIdx + 1),
+              }),
+              { debounce: true },
+            )
           }
           aria-label="下一项热身"
           className="tap-scale inline-flex h-12 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] disabled:opacity-30"
@@ -629,10 +694,13 @@ export function SessionRunner() {
           type="button"
           disabled={payload.activeStretchIdx <= 0}
           onClick={() =>
-            void updateWorkoutDraft((p) => ({
-              ...p,
-              activeStretchIdx: Math.max(0, p.activeStretchIdx - 1),
-            }))
+            void updateWorkoutDraft(
+              (p) => ({
+                ...p,
+                activeStretchIdx: Math.max(0, p.activeStretchIdx - 1),
+              }),
+              { debounce: true },
+            )
           }
           aria-label="上一项拉伸"
           className="tap-scale inline-flex h-12 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] disabled:opacity-30"
@@ -642,6 +710,7 @@ export function SessionRunner() {
 
         <button
           type="button"
+          disabled={autoFinishing}
           onClick={() => {
             audio.unlock();
             const idx = payload.activeStretchIdx;
@@ -659,24 +728,33 @@ export function SessionRunner() {
               void completeStretchStep(idx, 'manual');
             }
           }}
-          className={`tap-scale flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-black ${
+          className={`tap-scale flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-2xl px-4 text-sm font-black disabled:opacity-50 ${
             currentStretch.completed
               ? 'border border-[var(--timer)]/40 bg-[var(--timer-soft)] text-[var(--timer)]'
               : 'border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)]'
           }`}
         >
           <CheckCircle2 className="h-4 w-4 text-[var(--timer)]" />
-          <span>{currentStretch.completed ? '已完成（点击取消）' : '手动标记本项完成'}</span>
+          <span>
+            {currentStretch.completed
+              ? '已完成（点击取消）'
+              : currentStretch.sets > 1
+                ? `完成第 ${(currentStretch.completedSets ?? 0) + 1}/${currentStretch.sets} 组`
+                : '手动标记本项完成'}
+          </span>
         </button>
 
         <button
           type="button"
           disabled={payload.activeStretchIdx >= payload.stretchItems.length - 1}
           onClick={() =>
-            void updateWorkoutDraft((p) => ({
-              ...p,
-              activeStretchIdx: Math.min(p.stretchItems.length - 1, p.activeStretchIdx + 1),
-            }))
+            void updateWorkoutDraft(
+              (p) => ({
+                ...p,
+                activeStretchIdx: Math.min(p.stretchItems.length - 1, p.activeStretchIdx + 1),
+              }),
+              { debounce: true },
+            )
           }
           aria-label="下一项拉伸"
           className="tap-scale inline-flex h-12 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-primary)] disabled:opacity-30"
@@ -693,7 +771,6 @@ export function SessionRunner() {
         ? warmupBottomDock
         : stretchBottomDock;
 
-  const belowHalf = progress.isUnderHalf;
   const scrollResetKey = `${payload.phase}-${
     payload.phase === 'warmup'
       ? (payload.activeWarmupIdx ?? 0)
@@ -701,6 +778,8 @@ export function SessionRunner() {
         ? payload.activeExerciseIdx
         : payload.activeStretchIdx
   }`;
+
+  const modalBusy = submitting || autoFinishing;
 
   return (
     <>
@@ -714,6 +793,7 @@ export function SessionRunner() {
           setNoteInput(payload.note);
           setAdvanceAdHoc(!payload.isAdHoc);
           setConfirmDiscard(false);
+          setRunnerStopSignal((n) => n + 1);
           setFinishModalOpen(true);
         }}
         finishLabel="结束训练"
@@ -751,7 +831,7 @@ export function SessionRunner() {
               })
             }
             onSelectIdx={(idx) =>
-              void updateWorkoutDraft((p) => ({ ...p, activeWarmupIdx: idx }))
+              void updateWorkoutDraft((p) => ({ ...p, activeWarmupIdx: idx }), { debounce: true })
             }
             onToggleStep={(idx, forceComplete) =>
               void updateWorkoutDraft((p) => ({
@@ -767,24 +847,12 @@ export function SessionRunner() {
                 }),
               }))
             }
-            onCompleteSet={(idx) =>
-              void updateWorkoutDraft((p) => ({
-                ...p,
-                warmupItems: p.warmupItems.map((it, i) => {
-                  if (i !== idx) return it;
-                  const nextSets = Math.min(it.sets, (it.completedSets ?? 0) + 1);
-                  return {
-                    ...it,
-                    completedSets: nextSets,
-                    completed: nextSets >= it.sets,
-                  };
-                }),
-              }))
-            }
+            onCompleteStep={completeWarmupStep}
             onOpenGuide={(ex) => setGuideModal({ exercise: ex })}
             onFinishWarmup={() => void updateWorkoutDraft((p) => ({ ...p, phase: 'main' }))}
             audio={audio}
             onFlash={triggerFlash}
+            stopSignal={runnerStopSignal}
           />
         )}
 
@@ -800,8 +868,9 @@ export function SessionRunner() {
             audio={audio}
             onFlash={triggerFlash}
             onMetronomeSetDone={handleMetronomeSetDone}
+            onMetronomeSetRestart={handleMetronomeSetRestart}
             onSelectExercise={(idx) =>
-              void updateWorkoutDraft((p) => ({ ...p, activeExerciseIdx: idx }))
+              void updateWorkoutDraft((p) => ({ ...p, activeExerciseIdx: idx }), { debounce: true })
             }
             onToggleSet={toggleMainSet}
             onAdjustSet={adjustMainSet}
@@ -818,381 +887,61 @@ export function SessionRunner() {
               })
             }
             onSyncDefaultWeight={handleSyncDefaultWeight}
+            stopSignal={runnerStopSignal}
           />
         )}
 
         {payload.phase === 'stretch' && (
-          <div className="space-y-2 pb-2">
-            {/* 拉伸步骤胶囊 */}
-            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
-              {payload.stretchItems.map((item, idx) => {
-                const isActive = idx === payload.activeStretchIdx;
-                return (
-                  <button
-                    key={item.id}
-                    ref={isActive ? activeStretchPillRef : null}
-                    type="button"
-                    onClick={() => {
-                      void updateWorkoutDraft((p) => ({ ...p, activeStretchIdx: idx }));
-                    }}
-                    className={`tap-scale inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${
-                      isActive
-                        ? 'bg-[var(--timer)] text-[var(--timer-fg)]'
-                        : item.completed
-                          ? 'bg-[var(--timer-soft)] text-[var(--timer)]'
-                          : 'border border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    {item.completed && <Check className="h-3 w-3" />}
-                    <span className="max-w-[115px] truncate">{item.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {currentStretch && (
-              <div className="space-y-2">
-                <div className="surface-card space-y-2 rounded-2xl p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="rounded-md bg-[var(--timer-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--timer)]">
-                        拉伸 {payload.activeStretchIdx + 1}/{payload.stretchItems.length}
-                      </span>
-                      <h2 className="mt-1 truncate text-base font-black">{currentStretch.name}</h2>
-                      {currentStretchEnName && (
-                        <p className="truncate text-[11px] leading-tight font-medium text-[var(--text-muted)]">
-                          {currentStretchEnName}
-                        </p>
-                      )}
-                      <p className="text-xs text-[var(--text-secondary)]">
-                        {currentStretch.sets > 1
-                          ? `第 ${Math.min(currentStretchCompletedSets + 1, currentStretch.sets)}/${currentStretch.sets} 组 · `
-                          : ''}
-                        {currentStretch.perSide ? '每侧 ' : ''}
-                        {currentStretch.reps && !currentStretch.durationSec
-                          ? `${currentStretch.reps} 次`
-                          : `${currentStretch.durationSec ?? 35} 秒 · 4-6 慢呼吸放松`}
-                      </p>
-                    </div>
-                    {currentStretchEx && (
-                      <button
-                        type="button"
-                        onClick={() => setGuideModal({ exercise: currentStretchEx })}
-                        aria-label="查看完整图解"
-                        className="tap-scale inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[11px] font-bold text-[var(--text-secondary)]"
-                      >
-                        <Info className="h-3.5 w-3.5 text-[var(--timer)]" />
-                        <span>图解</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {currentStretch.reps && !currentStretch.durationSec ? (
-                    <GuidedVisualPacer
-                      media={resolveExerciseMedia(currentStretchEx)}
-                      name={currentStretch.name}
-                      kind={currentStretchEx?.kind}
-                      targetTags={currentStretchEx?.targetTags}
-                      stepKey={currentStretchStepKey}
-                      targetReps={currentStretch.reps}
-                      perSide={currentStretch.perSide}
-                      alternating={Boolean(currentStretch.alternating)}
-                      cadence={getWarmupCadence(currentStretch.exerciseId)}
-                      tone="timer"
-                      audio={audio}
-                      onFlash={triggerFlash}
-                      onComplete={() => void completeStretchStep(payload.activeStretchIdx, 'guided')}
-                      nextStepName={stretchNextStepName}
-                    />
-                  ) : (
-                    <GuidedVisualTimer
-                      media={resolveExerciseMedia(currentStretchEx)}
-                      name={currentStretch.name}
-                      kind={currentStretchEx?.kind}
-                      targetTags={currentStretchEx?.targetTags}
-                      stepKey={currentStretchStepKey}
-                      mode="timed"
-                      durationSec={currentStretch.durationSec ?? 35}
-                      perSide={currentStretch.perSide}
-                      enableBreathGuide
-                      tone="timer"
-                      audio={audio}
-                      onFlash={triggerFlash}
-                      onComplete={() => void completeStretchStep(payload.activeStretchIdx, 'guided')}
-                      nextStepName={stretchNextStepName}
-                    />
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => setStretchCuesOpen((v) => !v)}
-                    className="flex w-full items-center justify-between rounded-xl bg-[var(--bg-page)] px-3 py-1.5 text-[11px] font-bold text-[var(--text-secondary)]"
-                  >
-                    <span>动作要点与发力口诀</span>
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform ${stretchCuesOpen ? 'rotate-180' : ''}`}
-                    />
-                  </button>
-                  {stretchCuesOpen && (
-                    <ul className="space-y-1 rounded-xl bg-[var(--bg-page)] px-3 py-2 text-xs text-[var(--text-secondary)]">
-                      {currentStretch.cues.map((cue, idx) => (
-                        <li key={idx} className="flex gap-2 leading-relaxed">
-                          <span className="font-mono font-bold text-[var(--timer)]">{idx + 1}.</span>
-                          <span>{cue}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
+          <StretchPacerPanel
+            items={payload.stretchItems}
+            activeIdx={payload.activeStretchIdx}
+            customExercises={customExercises}
+            audio={audio}
+            onFlash={triggerFlash}
+            onSelectIdx={(idx) =>
+              void updateWorkoutDraft((p) => ({ ...p, activeStretchIdx: idx }), { debounce: true })
+            }
+            onCompleteStep={(idx, source, expected) =>
+              void completeStretchStep(idx, source, expected)
+            }
+            onOpenGuide={(ex) => setGuideModal({ exercise: ex })}
+            stopSignal={runnerStopSignal}
+          />
         )}
       </RunnerShell>
 
-      {/* 结束训练弹窗（含放弃草稿二次确认保护） */}
-      {finishModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"
-          onClick={() => setFinishModalOpen(false)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div
-            className="w-full max-w-md space-y-4 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div>
-              <h3 className="text-lg font-black">结束本次训练</h3>
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                主训已完成 <strong className="text-[var(--text-primary)]">{progress.completedSets}/{progress.totalSets}</strong> 组
-                （{Math.round(progress.ratio * 100)}%）· 热身 {progress.warmupDone}/{progress.warmupTotal} · 拉伸{' '}
-                {progress.stretchDone}/{progress.stretchTotal}
-              </p>
-            </div>
+      <SessionFinishModal
+        open={finishModalOpen}
+        payload={payload}
+        progress={progress}
+        noteInput={noteInput}
+        advanceAdHoc={advanceAdHoc}
+        confirmDiscard={confirmDiscard}
+        busy={modalBusy}
+        onNoteChange={setNoteInput}
+        onAdvanceAdHocChange={setAdvanceAdHoc}
+        onConfirmDiscardChange={setConfirmDiscard}
+        onClose={() => setFinishModalOpen(false)}
+        onSubmit={async ({ outcome, advancesQueue }) => {
+          if (modalBusy) return;
+          setSubmitting(true);
+          try {
+            await finishWorkout({ outcome, advancesQueue, note: noteInput });
+          } finally {
+            setSubmitting(false);
+          }
+        }}
+        onDiscard={async () => {
+          if (modalBusy) return;
+          setSubmitting(true);
+          try {
+            await discardWorkoutDraft();
+          } finally {
+            setSubmitting(false);
+          }
+        }}
+      />
 
-            <div>
-              <label className="mb-1 block text-xs font-bold text-[var(--text-secondary)]">
-                本次备注（可选）
-              </label>
-              <textarea
-                rows={2}
-                value={noteInput}
-                onChange={(e) => setNoteInput(e.target.value)}
-                placeholder="例如：状态不错、最后一组力竭、右肩略紧…"
-                className="w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
-              />
-            </div>
-
-            {payload.isAdHoc && !payload.originalAdvancesQueue && (
-              <label className="flex items-center gap-2 rounded-2xl bg-[var(--bg-page)] px-3.5 py-2.5 text-xs font-semibold">
-                <input
-                  type="checkbox"
-                  checked={advanceAdHoc}
-                  onChange={(e) => setAdvanceAdHoc(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--accent)]"
-                />
-                <span>从本节继续往后排（推进队列指针）</span>
-              </label>
-            )}
-
-            {payload.originalAdvancesQueue ? (
-              <div className="space-y-2">
-                {progress.completedSets < progress.totalSets && (
-                  <p className="rounded-2xl bg-[var(--rehab-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--rehab)]">
-                    还剩 {progress.totalSets - progress.completedSets} 组未完成，本次保存将原地合并到今日记录，剩余组数稍后仍可继续补练。
-                  </p>
-                )}
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={async () => {
-                    if (submitting) return;
-                    setSubmitting(true);
-                    try {
-                      await finishWorkout({
-                        outcome: 'completed',
-                        advancesQueue: true,
-                        note: noteInput,
-                      });
-                    } finally {
-                      setSubmitting(false);
-                    }
-                  }}
-                  className="tap-scale min-h-[50px] w-full rounded-2xl bg-[var(--accent)] text-sm font-black text-[var(--accent-fg)] disabled:opacity-50"
-                >
-                  {submitting ? '正在保存…' : '保存补练进度（合并到今日记录）'}
-                </button>
-              </div>
-            ) : belowHalf ? (
-              <div className="space-y-2">
-                <p className="rounded-2xl bg-[var(--rehab-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--rehab)]">
-                  本次完成组数不足 50%，可先打卡稍后回家补练，或直接算完成：
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={async () => {
-                      if (submitting) return;
-                      setSubmitting(true);
-                      try {
-                        await finishWorkout({
-                          outcome: 'incomplete',
-                          advancesQueue: false,
-                          note: noteInput,
-                        });
-                      } finally {
-                        setSubmitting(false);
-                      }
-                    }}
-                    className="tap-scale min-h-[48px] rounded-2xl bg-[var(--accent)] px-3 text-xs font-black text-[var(--accent-fg)] disabled:opacity-50"
-                  >
-                    先打卡，稍后补练本节
-                  </button>
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={async () => {
-                      if (submitting) return;
-                      setSubmitting(true);
-                      try {
-                        await finishWorkout({
-                          outcome: 'completed',
-                          advancesQueue: payload.isAdHoc ? advanceAdHoc : true,
-                          note: noteInput,
-                        });
-                      } finally {
-                        setSubmitting(false);
-                      }
-                    }}
-                    className="tap-scale min-h-[48px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs font-bold disabled:opacity-50"
-                  >
-                    算完成（推进队列）
-                  </button>
-                </div>
-              </div>
-            ) : progress.completedSets < progress.totalSets ? (
-              <div className="space-y-2">
-                <p className="rounded-2xl bg-[var(--rehab-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--rehab)]">
-                  尚余 {progress.totalSets - progress.completedSets} 组未完成，先保存打卡后今天随时可在今日页继续补练并合并记录。
-                </p>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={async () => {
-                    if (submitting) return;
-                    setSubmitting(true);
-                    try {
-                      await finishWorkout({
-                        outcome: 'completed',
-                        advancesQueue: payload.isAdHoc ? advanceAdHoc : true,
-                        note: noteInput,
-                      });
-                    } finally {
-                      setSubmitting(false);
-                    }
-                  }}
-                  className="tap-scale min-h-[50px] w-full rounded-2xl bg-[var(--accent)] text-sm font-black text-[var(--accent-fg)] disabled:opacity-50"
-                >
-                  {submitting ? '正在保存…' : '保存并完成（剩余稍后仍可补练）'}
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={async () => {
-                    if (submitting) return;
-                    setSubmitting(true);
-                    try {
-                      await finishWorkout({
-                        outcome: 'incomplete',
-                        advancesQueue: false,
-                        note: noteInput,
-                      });
-                    } finally {
-                      setSubmitting(false);
-                    }
-                  }}
-                  className="tap-scale min-h-[46px] w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-xs font-bold text-[var(--text-primary)] disabled:opacity-50"
-                >
-                  先打卡，稍后补练（暂不推队列）
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={async () => {
-                  if (submitting) return;
-                  setSubmitting(true);
-                  try {
-                    await finishWorkout({
-                      outcome: 'completed',
-                      advancesQueue: payload.isAdHoc ? advanceAdHoc : true,
-                      note: noteInput,
-                    });
-                  } finally {
-                    setSubmitting(false);
-                  }
-                }}
-                className="tap-scale min-h-[50px] w-full rounded-2xl bg-[var(--accent)] text-sm font-black text-[var(--accent-fg)] disabled:opacity-50"
-              >
-                {submitting
-                  ? '正在保存…'
-                  : payload.editingLogId
-                    ? '保存补练记录并完成'
-                    : '保存训练记录并完成'}
-              </button>
-            )}
-
-            <div className="border-t border-[var(--border-subtle)] pt-3">
-              {!confirmDiscard ? (
-                <div className="flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDiscard(true)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[var(--danger)]"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    <span>放弃草稿（不保存）</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFinishModalOpen(false)}
-                    className="rounded-xl px-3 py-1.5 text-xs font-bold text-[var(--text-secondary)]"
-                  >
-                    继续训练
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-3.5 py-2.5">
-                  <span className="text-xs font-bold text-[var(--danger)]">
-                    确定放弃本次未保存草稿？
-                  </span>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void discardWorkoutDraft()}
-                      className="rounded-xl bg-[var(--danger)] px-3 py-1.5 text-xs font-black text-white"
-                    >
-                      确认放弃
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDiscard(false)}
-                      className="rounded-xl bg-[var(--bg-card)] px-3 py-1.5 text-xs font-bold"
-                    >
-                      取消
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 动作标准示范弹窗 */}
       <ExerciseGuideModal
         exercise={guideModal?.exercise ?? null}
         tier={guideModal?.tier}

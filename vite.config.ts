@@ -145,7 +145,14 @@ export default defineConfig(({ command, mode }) => {
       workbox: {
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,m4a}'],
-        globIgnores: ['exercises/**'],
+        // includeAssets 与 manifest.icons 会由 vite-plugin-pwa 自动注入 precache，排除以避免在 sw.js 重复登记
+        globIgnores: [
+          'exercises/**',
+          'icon.svg',
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+        ],
         runtimeCaching: [
           {
             urlPattern: /\/version\.json(?:\?.*)?$/i,

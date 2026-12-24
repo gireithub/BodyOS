@@ -27,17 +27,17 @@ describe('anatomy illustration prompt specs integrity (97/97 coverage)', () => {
       expect(ANATOMY_SPEC_MAP[entry.targetKey], `invalid reuse target for ${key}`).toBeDefined();
       expect(ANATOMY_SPEC_MAP[key], `reuse key ${key} duplicates a unique spec`).toBeUndefined();
     }
+  });
 
-    // 所有尚未入库专属新图的 fallbackKey 在磁盘上必须存在
-    for (const spec of ANATOMY_SPECS) {
-      if (!spec.fallbackKey) continue;
-      const fallbackPath = path.resolve(
-        process.cwd(),
-        'public/exercises/anatomy',
-        `${spec.fallbackKey}.jpg`,
-      );
-      expect(fs.existsSync(fallbackPath), `missing fallback image for ${spec.key}: ${fallbackPath}`).toBe(true);
-    }
+  it('has all 91 dedicated webp files on disk and zero orphan or legacy files', () => {
+    const anatomyDir = path.resolve(process.cwd(), 'public/exercises/anatomy');
+    const files = fs
+      .readdirSync(anatomyDir)
+      .filter((f) => !f.startsWith('.'))
+      .sort();
+
+    const expectedFiles = ANATOMY_SPECS.map((s) => `${s.key}.webp`).sort();
+    expect(files).toEqual(expectedFiles);
   });
 
   it('covers 100% of built-in base exercises (90) and distinct L4 variants (7) with zero orphans', () => {

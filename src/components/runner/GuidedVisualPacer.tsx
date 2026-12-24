@@ -24,7 +24,6 @@ export interface GuidedVisualPacerProps {
   onFlash: (tone?: FlashTone) => void;
   onStart?: () => void;
   onComplete: () => void;
-  nextStepName?: string;
   restEndTimestamp?: number;
   stopSignal?: number;
 }
@@ -57,7 +56,6 @@ export function GuidedVisualPacer({
   onFlash,
   onStart,
   onComplete,
-  nextStepName,
   restEndTimestamp,
   stopSignal = 0,
 }: GuidedVisualPacerProps) {
@@ -78,7 +76,6 @@ export function GuidedVisualPacer({
     playSetComplete: audio.playSetComplete,
     playLastRepsCue: audio.playLastRepsCue,
     playRepTick: audio.playRepTick,
-    nextStepName,
   });
 
   const { stop } = pacer;
@@ -100,8 +97,7 @@ export function GuidedVisualPacer({
   const isWaitState = pacer.status === 'prep' || pacer.status === 'switch-side';
   const isSwitchTone = pacer.status === 'switch-side';
   const showFooter = pacer.status !== 'idle';
-  const isRestBorder =
-    pacer.status === 'idle' && Boolean(restEndTimestamp && restEndTimestamp > Date.now());
+  const isRestBorder = pacer.status === 'idle' && Boolean(restEndTimestamp);
   const progressPct =
     pacer.targetReps > 0 ? Math.min(100, Math.round((pacer.currentRep / pacer.targetReps) * 100)) : 0;
   const alternatingSide =

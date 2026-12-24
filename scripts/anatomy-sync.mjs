@@ -4,15 +4,15 @@
  *
  * 功能：
  * 1. 扫描 assets/anatomy-inbox/ 中的新图（.png / .jpg / .jpeg / .webp），按动作 key 匹配；
- * 2. 使用 macOS 内置 sips 校验分辨率（>=640x360）与 16:9 比例（1.55~1.95），压缩为 960px 宽轻量 JPEG；
- * 3. 输出至 public/exercises/anatomy/<key>.jpg，并将已导入原图移至 assets/anatomy-inbox/_imported/；
+ * 2. 使用 sharp 跨平台校验分辨率（>=640x360）与 16:9 比例（1.55~1.95），压缩为 960px 宽轻量 WebP；
+ * 3. 输出至 public/exercises/anatomy/<key>.webp，并将已导入原图移至 assets/anatomy-inbox/_imported/；
  * 4. 根据磁盘实有文件 + ANATOMY_REUSE_MAP 自动重写 src/catalog/media.ts（零手改、零死链）；
  * 5. 自动刷新 docs/ANATOMY_PROMPTS.md（含进度统计与全部可复制 Prompt）和本地审图画廊 scripts/anatomy-review.html。
  */
 
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import sharp from 'sharp';
 import {
   ANATOMY_REUSE_MAP,
   ANATOMY_SPEC_MAP,
@@ -34,6 +34,7 @@ const PROMPTS_MD_PATH = path.join(ROOT, 'docs/ANATOMY_PROMPTS.md');
 const REVIEW_HTML_PATH = path.join(ROOT, 'scripts/anatomy-review.html');
 
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+const MIN_WEBP_BYTES = 1024;
 
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has('--dry-run');
@@ -61,20 +62,16 @@ function resolveSpecKeyFromFilename(filename) {
   return ANATOMY_SPEC_MAP[normalized] ? normalized : null;
 }
 
-function readImageDimensions(filePath) {
-  const out = execFileSync('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', filePath], {
-    encoding: 'utf8',
-  });
-  const wMatch = /pixelWidth:\s*(\d+)/.exec(out);
-  const hMatch = /pixelHeight:\s*(\d+)/.exec(out);
-  if (!wMatch || !hMatch) return null;
+async function readImageDimensions(filePath) {
+  const meta = await sharp(filePath).metadata();
+  if (!meta.width || !meta.height) return null;
   return {
-    width: Number.parseInt(wMatch[1], 10),
-    height: Number.parseInt(hMatch[1], 10),
+    width: meta.width,
+    height: meta.height,
   };
 }
 
-function ingestInbox() {
+async function ingestInbox() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   if (!fs.existsSync(INBOX_DIR)) {
     return { imported: [], skipped: [], errors: [] };
@@ -99,9 +96,9 @@ function ingestInbox() {
 
     let dims;
     try {
-      dims = readImageDimensions(srcPath);
+      dims = await readImageDimensions(srcPath);
     } catch (err) {
-      errors.push(`${entry.name}：sips 读取尺寸失败 (${err.message})`);
+      errors.push(`${entry.name}：sharp 读取尺寸失败 (${err.message})`);
       continue;
     }
 
@@ -120,20 +117,22 @@ function ingestInbox() {
       continue;
     }
 
-    const outPath = path.join(OUT_DIR, `${key}.jpg`);
+    const outPath = path.join(OUT_DIR, `${key}.webp`);
     if (dryRun) {
-      imported.push(`${entry.name} → public/exercises/anatomy/${key}.jpg (${dims.width}×${dims.height}) [dry-run]`);
+      imported.push(
+        `${entry.name} → public/exercises/anatomy/${key}.webp (${dims.width}×${dims.height}) [dry-run]`,
+      );
       continue;
     }
 
     try {
-      execFileSync(
-        'sips',
-        ['-s', 'format', 'jpeg', '-s', 'formatOptions', '86', '-Z', '960', srcPath, '--out', outPath],
-        { stdio: 'ignore' },
-      );
+      await sharp(srcPath)
+        .resize({ width: 960, withoutEnlargement: true })
+        .webp({ quality: 82, effort: 6 })
+        .toFile(outPath);
+
       const stat = fs.statSync(outPath);
-      if (stat.size <= 4096) {
+      if (stat.size <= MIN_WEBP_BYTES) {
         fs.unlinkSync(outPath);
         errors.push(`${entry.name} → ${key}：压缩产物异常过小 (${stat.size} B)`);
         continue;
@@ -145,7 +144,7 @@ function ingestInbox() {
       }
 
       imported.push(
-        `${entry.name} → public/exercises/anatomy/${key}.jpg (${Math.round(stat.size / 1024)} KB)`,
+        `${entry.name} → public/exercises/anatomy/${key}.webp (${Math.round(stat.size / 1024)} KB)`,
       );
     } catch (err) {
       errors.push(`${entry.name} → ${key}：压缩失败 (${err.message})`);
@@ -159,11 +158,11 @@ function getPresentKeys() {
   if (!fs.existsSync(OUT_DIR)) return new Set();
   const keys = new Set();
   for (const name of fs.readdirSync(OUT_DIR)) {
-    if (!name.endsWith('.jpg')) continue;
-    const stem = name.slice(0, -4);
+    if (!name.endsWith('.webp')) continue;
+    const stem = name.slice(0, -5);
     if (ANATOMY_SPEC_MAP[stem]) {
       const stat = fs.statSync(path.join(OUT_DIR, name));
-      if (stat.size > 4096) {
+      if (stat.size > MIN_WEBP_BYTES) {
         keys.add(stem);
       }
     }
@@ -173,11 +172,6 @@ function getPresentKeys() {
 
 function formatTsKey(id) {
   return /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(id) ? id : `'${id}'`;
-}
-
-function hasAnatomyFileOnDisk(fileKey) {
-  const filePath = path.join(OUT_DIR, `${fileKey}.jpg`);
-  return fs.existsSync(filePath) && fs.statSync(filePath).size > 4096;
 }
 
 function renderMediaCall(fileKey, options) {
@@ -193,25 +187,14 @@ function renderMediaCall(fileKey, options) {
 function generateMediaTs(presentKeys) {
   const baseLines = [];
   const l4Lines = [];
-  let fallbackCount = 0;
 
   for (const spec of ANATOMY_SPECS) {
-    let entryLine = null;
-    if (presentKeys.has(spec.key)) {
-      entryLine = `  ${formatTsKey(spec.exerciseId)}: ${renderMediaCall(spec.key, {
-        layout: spec.layout,
-        thumbFocus: spec.thumbFocus,
-        phaseLabels: spec.phaseLabels,
-      })},`;
-    } else if (spec.fallbackKey && hasAnatomyFileOnDisk(spec.fallbackKey)) {
-      fallbackCount += 1;
-      entryLine = `  ${formatTsKey(spec.exerciseId)}: ${renderMediaCall(spec.fallbackKey, {
-        layout: spec.fallbackLayout ?? spec.layout,
-        thumbFocus: spec.fallbackThumbFocus ?? spec.thumbFocus,
-        phaseLabels: spec.fallbackPhaseLabels,
-      })},`;
-    }
-    if (!entryLine) continue;
+    if (!presentKeys.has(spec.key)) continue;
+    const entryLine = `  ${formatTsKey(spec.exerciseId)}: ${renderMediaCall(spec.key, {
+      layout: spec.layout,
+      thumbFocus: spec.thumbFocus,
+      phaseLabels: spec.phaseLabels,
+    })},`;
     if (spec.isL4) {
       l4Lines.push(entryLine);
     } else {
@@ -238,11 +221,10 @@ function generateMediaTs(presentKeys) {
   const totalUnique = ANATOMY_SPECS.length;
   const totalSlots = totalUnique + Object.keys(ANATOMY_REUSE_MAP).length;
   const coveredSlots = baseLines.length + l4Lines.length;
-  const fallbackNote = fallbackCount > 0 ? `，含 ${fallbackCount} 项旧图兜底待补新图` : '';
 
   return `// AUTO-GENERATED by \`npm run anatomy:sync\` — DO NOT EDIT MANUALLY.
-// 源文件：scripts/anatomy-specs.mjs + public/exercises/anatomy/*.jpg
-// 当前入库进度：${presentKeys.size}/${totalUnique} 独立图解（覆盖 ${coveredSlots}/${totalSlots} 动作位${fallbackNote}）
+// 源文件：scripts/anatomy-specs.mjs + public/exercises/anatomy/*.webp
+// 当前入库进度：${presentKeys.size}/${totalUnique} 独立图解（覆盖 ${coveredSlots}/${totalSlots} 动作位）
 
 import type { ExerciseMedia } from '../types/models';
 
@@ -255,7 +237,7 @@ function anatomy(
   },
 ): ExerciseMedia {
   return {
-    src: \`exercises/anatomy/\${fileKey}.jpg\`,
+    src: \`exercises/anatomy/\${fileKey}.webp\`,
     layout: options.layout,
     source: 'anatomy-illustrated',
     thumbFocus: options.thumbFocus,
@@ -264,7 +246,7 @@ function anatomy(
 }
 
 /**
- * 定制暗黑扁平矢量解剖分步图解映射（exercises/anatomy/*.jpg）。
+ * 定制暗黑扁平矢量解剖分步图解映射（exercises/anatomy/*.webp）。
  * 尚未入库的动作自动回退至极简占位图标与动作口诀，保证零破图。
  */
 export const EXERCISE_MEDIA: Record<string, ExerciseMedia> = {
@@ -300,7 +282,7 @@ function generatePromptsMarkdown(presentKeys) {
     '',
     '**1. 按顺序自动续跑（推荐，每批 3–5 张最稳）：**',
     '```text',
-    '按 scripts/anatomy-specs.mjs 规范，继续串行生成下 4 张未入库的解剖图解（参考 public/exercises/anatomy/decline-deficit-pushup.jpg 风格），逐张目视检查无文字且姿势准确后放入 assets/anatomy-inbox/，运行 npm run anatomy:sync 和 npm test，并出审图文档给我验收。',
+    '按 scripts/anatomy-specs.mjs 规范，继续串行生成下 4 张未入库的解剖图解（参考 public/exercises/anatomy/decline-deficit-pushup.webp 风格），逐张目视检查无文字且姿势准确后放入 assets/anatomy-inbox/，运行 npm run anatomy:sync 和 npm test，并出审图文档给我验收。',
     '```',
     '',
     '**2. 指定先做某个模块（如 Batch 2 脚踝康复 / Batch 3 热身 / Batch 4 拉伸）：**',
@@ -325,7 +307,7 @@ function generatePromptsMarkdown(presentKeys) {
     '   - 若目标工具不支持传参考图，直接复制下方纯文本 Prompt 即可。',
     '3. **一键压缩校验并应用到项目**：',
     '   - 将生成图按目标文件名命名（如 `archer-pushup.png`、`decline-deficit-pushup--L4.png`），放入 `assets/anatomy-inbox/`；',
-    '   - 运行 `npm run anatomy:sync` → 自动校验 16:9、压成 960px 轻量 JPEG（~65KB）放入 `public/exercises/anatomy/`、自动更新 `src/catalog/media.ts`、刷新本手册状态并生成本地审图页 `scripts/anatomy-review.html`。',
+    '   - 运行 `npm run anatomy:sync` → 使用 `sharp` 自动校验 16:9、压成 960px 轻量 WebP（~25–40KB）放入 `public/exercises/anatomy/`、自动更新 `src/catalog/media.ts`、刷新本手册状态并生成本地审图页 `scripts/anatomy-review.html`。',
     '',
     '## 三、Master Style 风格锚定规范',
     '',
@@ -364,18 +346,14 @@ function generatePromptsMarkdown(presentKeys) {
 
     for (const spec of batchSpecs) {
       const done = presentKeys.has(spec.key);
-      const statusBadge = done
-        ? '✅ 已入库'
-        : spec.fallbackKey
-          ? `⬜ 待生成（当前使用 \`${spec.fallbackKey}.jpg\` 兜底）`
-          : '⬜ 待生成';
+      const statusBadge = done ? '✅ 已入库' : '⬜ 待生成';
       const layoutBadge = spec.layout === 'two-panel' ? '16:9 左右双格' : '16:9 单格特写';
       const uniBadge = spec.unilateral ? ' · 单侧严格高亮' : '';
       lines.push(
-        `### ${statusBadge} \`${spec.key}.jpg\` · ${spec.zhName}`,
+        `### ${statusBadge} \`${spec.key}.webp\` · ${spec.zhName}`,
         '',
         `- **动作 ID**：\`${spec.exerciseId}\`${spec.isL4 ? '（L4 进阶变式）' : ''} ｜ **版式**：${layoutBadge}${uniBadge}`,
-        `- **收件箱命名**：\`assets/anatomy-inbox/${spec.key}.png\`（或 \`.jpg\`）`,
+        `- **收件箱命名**：\`assets/anatomy-inbox/${spec.key}.png\`（或 \`.jpg\` / \`.webp\`）`,
         '',
         '```text',
         buildAnatomyPrompt(spec, { withReference: true }),
@@ -396,7 +374,7 @@ function generatePromptsMarkdown(presentKeys) {
 
   for (const [key, r] of reuseEntries) {
     const ready = presentKeys.has(r.targetKey) ? '✅ 已生效' : '⏳ 待目标图入库';
-    lines.push(`| \`${key}\` | \`${r.targetKey}.jpg\` | ${ready} | ${r.reason} |`);
+    lines.push(`| \`${key}\` | \`${r.targetKey}.webp\` | ${ready} | ${r.reason} |`);
   }
 
   lines.push('');
@@ -415,9 +393,9 @@ function generateReviewHtml(presentKeys) {
   const cards = [];
   for (const spec of ANATOMY_SPECS) {
     if (!presentKeys.has(spec.key)) continue;
-    const relImg = `../public/exercises/anatomy/${spec.key}.jpg`;
+    const relImg = `../public/exercises/anatomy/${spec.key}.webp`;
     const sizeKb = Math.round(
-      fs.statSync(path.join(OUT_DIR, `${spec.key}.jpg`)).size / 1024,
+      fs.statSync(path.join(OUT_DIR, `${spec.key}.webp`)).size / 1024,
     );
     const leftLabel = spec.phaseLabels?.[0] ?? '起始位';
     const rightLabel = spec.phaseLabels?.[1] ?? '底部/顶峰位';
@@ -432,7 +410,7 @@ function generateReviewHtml(presentKeys) {
       <article class="card">
         <header>
           <div>
-            <h3>${escapeHtml(spec.zhName)} <code>${escapeHtml(spec.key)}.jpg</code></h3>
+            <h3>${escapeHtml(spec.zhName)} <code>${escapeHtml(spec.key)}.webp</code></h3>
             <p class="meta">Batch ${spec.batch} · ${isTwo ? '左右双格' : '单格特写'}${spec.unilateral ? ' · 单侧严格高亮' : ''} · ${sizeKb} KB</p>
           </div>
           <div class="thumb-box" title="80×56 缩略图裁切预览">
@@ -489,8 +467,8 @@ function generateReviewHtml(presentKeys) {
 `;
 }
 
-function main() {
-  const { imported, skipped, errors } = ingestInbox();
+async function main() {
+  const { imported, skipped, errors } = await ingestInbox();
 
   if (imported.length > 0) {
     console.log('✅ 本次导入压缩：');
@@ -531,7 +509,7 @@ function main() {
     console.log('');
     console.log('🎯 下一批推荐生成（运行 `npm run anatomy:prompt -- --next 5 --ref` 获取完整 Prompt）：');
     for (const spec of nextPending) {
-      console.log(`   - ${spec.key}.jpg  (${spec.zhName} · Batch ${spec.batch})`);
+      console.log(`   - ${spec.key}.webp  (${spec.zhName} · Batch ${spec.batch})`);
     }
   }
 
@@ -540,4 +518,4 @@ function main() {
   }
 }
 
-main();
+await main();

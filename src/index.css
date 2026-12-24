@@ -176,3 +176,22 @@ body {
 .animate-flash-ring {
   animation: bodyos-flash-ring 420ms ease-out forwards;
 }
+
+/* 4-6 深呼吸引导条纯 CSS 动画（吸气蓄满 0→1，呼气舒缓收缩 1→0，GPU 合成） */
+@keyframes bodyos-breath-inhale {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes bodyos-breath-exhale {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}

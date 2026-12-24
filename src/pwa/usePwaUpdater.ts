@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { clearOfflineResourceCaches } from '../storage/db';
+import { resetAppShellForUpdate } from '../storage/cacheStorage';
 import {
   fetchRemoteVersionManifestResult,
   getCurrentAppVersion,
@@ -63,7 +63,7 @@ function createDefaultDeps(): PwaUpdaterDeps {
       typeof navigator !== 'undefined' && 'serviceWorker' in navigator
         ? (navigator.serviceWorker as unknown as SwContainerLike)
         : undefined,
-    clearCaches: clearOfflineResourceCaches,
+    clearCaches: resetAppShellForUpdate,
     reloadPage: () => {
       if (typeof window !== 'undefined') {
         window.location.reload();

@@ -1,7 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, Download, Home, RotateCcw } from 'lucide-react';
 import { db } from '../storage/db';
-import { exportFullBackup } from '../sync/backup';
 import { toLocalDate } from '../sync/clock';
 
 interface ErrorBoundaryProps {
@@ -38,6 +37,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   private handleEmergencyExport = async () => {
     try {
+      const { exportFullBackup } = await import('../sync/backup');
       const json = await exportFullBackup(db);
       const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);

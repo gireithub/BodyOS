@@ -71,7 +71,7 @@ export function RunnerShell({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    scrollContainerRef.current?.scrollTo({ top: 0 });
+    scrollContainerRef.current?.scrollTo?.({ top: 0 });
   }, [scrollResetKey]);
 
   const flashColor =

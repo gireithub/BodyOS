@@ -1,17 +1,21 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import {
+  atomicMergeLogsMonth,
   BodyOSDB,
   ensureSeeded,
   getLocalSetting,
   loadPlansFile,
   loadStateFile,
   putStateUnit,
+  saveCycleSettlement,
   setLocalSetting,
   tombstoneStateUnit,
 } from '../db';
 import { TEMPLATE_VERSION } from '../../catalog/defaultPlans';
 import { isSeedUnit, makeSeedUnit } from '../../sync/clock';
+import { mergeLogsMonthFiles } from '../../sync/merge';
+import { CURRENT_SCHEMA_VERSION } from '../../types/models';
 
 describe('Dexie storage & seed-epoch guard', () => {
   it('seeds default units with epoch-zero timestamp without advancing clock or marking dirty', async () => {
@@ -159,6 +163,63 @@ describe('Dexie storage & seed-epoch guard', () => {
     expect(isSeedUnit(plans.sessions.D1)).toBe(false);
     expect(await getLocalSetting<string>(testDb, 'maxSeenClock')).toBeUndefined();
     expect((await testDb.syncFiles.toArray()).length).toBe(0);
+
+    await testDb.delete();
+  });
+
+  it('keeps auto-open enabled when versionchange closes the connection', async () => {
+    const testDb = new BodyOSDB(`BodyOS_vc_${Math.random().toString(36).slice(2)}`);
+    await ensureSeeded(testDb);
+
+    // Simulate Dexie versionchange event firing from another tab
+    testDb.on.versionchange.fire({} as IDBVersionChangeEvent);
+
+    // Subsequent transactions must auto-reopen cleanly instead of throwing DatabaseClosedError
+    const state = await loadStateFile(testDb);
+    expect(state.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+
+    await testDb.delete();
+  });
+
+  it('preserves winning local settlement month on cross-month settlement-cycle-N merge', async () => {
+    const testDb = new BodyOSDB(`BodyOS_cross_${Math.random().toString(36).slice(2)}`);
+    await ensureSeeded(testDb);
+
+    // Local has newer settlement in 2026-03
+    await saveCycleSettlement(
+      testDb,
+      { date: '2026-03-31', cycle: 1, decisions: [] },
+      Date.parse('2026-04-02T10:00:00.000Z'),
+    );
+
+    // Remote has older settlement for same cycle 1 in 2026-04
+    await atomicMergeLogsMonth(
+      testDb,
+      {
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        month: '2026-04',
+        workouts: [],
+        rehab: [],
+        checkIns: [],
+        queueEvents: [],
+        settlements: [
+          {
+            id: 'settlement-cycle-1',
+            date: '2026-04-01',
+            cycle: 1,
+            decisions: [],
+            updatedAt: '2026-04-01T08:00:00.000Z',
+            updatedBy: 'dev-remote',
+          },
+        ],
+      },
+      mergeLogsMonthFiles,
+      { sha: 'sha-04', syncedAt: '2026-04-02T12:00:00.000Z' },
+    );
+
+    const stored = await testDb.settlements.get('settlement-cycle-1');
+    expect(stored?.date).toBe('2026-03-31');
+    expect(stored?.month).toBe('2026-03');
 
     await testDb.delete();
   });

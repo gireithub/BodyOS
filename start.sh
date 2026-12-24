@@ -13,6 +13,7 @@ if [[ -f "${REPO_ROOT}/start.conf" ]]; then
   # shellcheck source=/dev/null
   source "${REPO_ROOT}/start.conf"
 fi
+_SK_CONF_LOADED=1
 
 # ==============================================================================
 # [start-kit module: 00_core]
@@ -1627,6 +1628,7 @@ SKIP_DIRS = {
     ".wrangler",
     "backups",
     "logs",
+    ".local",
 }
 
 SENSITIVE_BASENAMES = {
@@ -1709,7 +1711,7 @@ CONTENT_RULES = [
     (
         "Hardcoded personal home path",
         re.compile(
-            r"(?:/Users/|/home/)(?!(?:user|username|yourname|your-user|example|ubuntu|runner|root|dev|app)\b)[A-Za-z0-9._-]+/"
+            r"(?:/Users/|/home/)(?!(?:user|username|yourname|your-user|example|ubuntu|runner|root|dev|app|test|demo)\b)[A-Za-z0-9._-]+/"
         ),
     ),
 ]
@@ -2169,7 +2171,7 @@ start_dev_node() {
   echo "💡 按 Ctrl + C 可停止服务"
 
   local dev_cmd="${DEV_NODE_CMD:-npx vite --host --port ${port} --strictPort --open}"
-  run_interruptible bash -c "cd '${REPO_ROOT}' && exec ${dev_cmd}"
+  run_interruptible bash -c "cd '${REPO_ROOT}' && export PORT='${port}' && port='${port}' && exec ${dev_cmd}"
 
   if declare -F hook_post_dev >/dev/null 2>&1; then
     hook_post_dev
